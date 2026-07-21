@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 import Navbar from "@/components/Navbar";
 import SideDecorations from "@/components/SideDecorations";
+import GlobalNotificationManager from "@/components/GlobalNotificationManager";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -21,6 +22,7 @@ export default function RootLayout({
     <html lang="uk">
       <body className={inter.className}>
         <Providers>
+          <GlobalNotificationManager />
           <Navbar />
           <SideDecorations />
           <main className="container">
