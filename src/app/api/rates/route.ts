@@ -45,7 +45,33 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         create: { id: "singleton", usdRate: currentUsd, eurRate: currentEur, currencyName, currencyVersion }
       });
 
-      // 1. Очищення застарілих лотів системних черв'яків (> 30 хвилин, окрім БОСА)
+      // 1. Податок на розкіш та багатство (> 50,000 Dirt)
+      const wealthyUsers = await prisma.user.findMany({ where: { balance: { gt: 50000 } } });
+      let totalTaxCollected = 0;
+      for (const u of wealthyUsers) {
+        const excess = u.balance - 50000;
+        const tax = Math.round(excess * 0.015);
+        if (tax > 0) {
+          totalTaxCollected += tax;
+          await prisma.user.update({
+            where: { id: u.id },
+            data: { balance: { decrement: tax } }
+          });
+        }
+      }
+
+      // 2. Виплата Облігацій ЦБ при настанні терміну
+      const maturedBonds = await prisma.bond.findMany({ where: { dueDate: { lt: new Date() } } });
+      for (const bond of maturedBonds) {
+        const payout = Math.round(bond.amount * (1 + bond.interestRate / 100));
+        await prisma.user.update({
+          where: { id: bond.userId },
+          data: { balance: { increment: payout } }
+        });
+        await prisma.bond.delete({ where: { id: bond.id } });
+      }
+
+      // 3. Очищення застарілих лотів системних черв'яків (> 30 хвилин, окрім БОСА)
       const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000);
       await prisma.worm.deleteMany({
         where: {
@@ -56,7 +82,7 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         }
       });
 
-      // 2. Коригування Ключової Ставки та ВВП Центрабанку
+      // 4. Ключова ставка, ВВП та Кількісне Посилення (Quantitative Tightening)
       const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
       if (cb) {
         const rateDelta = (Math.random() * 0.8 - 0.35);
@@ -77,13 +103,17 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
 
         await prisma.centralBank.update({
           where: { id: "singleton" },
-          data: { keyRate: newKeyRate, gdp: newGdp }
+          data: {
+            keyRate: newKeyRate,
+            gdp: newGdp,
+            bailoutFund: { increment: totalTaxCollected }
+          }
         });
 
-        // Викуп черв'яків із P2P-ринку у Резерв ЦБ при надлишку коштів
-        if (cb.bailoutFund > 60000) {
+        // Інтервенція ЦБ у разі високої інфляції
+        if (currentUsd > 75.0 && cb.bailoutFund > 50000) {
           const p2pWorm = await prisma.worm.findFirst({
-            where: { isForSale: true, ownerId: { not: null }, price: { lte: 15000 } }
+            where: { isForSale: true, ownerId: { not: null } }
           });
           if (p2pWorm && p2pWorm.price) {
             await prisma.worm.update({
@@ -94,15 +124,11 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
               where: { id: p2pWorm.ownerId! },
               data: { balance: { increment: p2pWorm.price } }
             });
-            await prisma.centralBank.update({
-              where: { id: "singleton" },
-              data: { bailoutFund: { decrement: p2pWorm.price } }
-            });
           }
         }
       }
 
-      // 3. Конфіскація черв'яків за неплатежами у Черв'ячний Резерв ЦБ
+      // 5. Конфіскація черв'яків за неплатежами
       const overdueLoans = await prisma.loan.findMany({
         where: { dueDate: { lt: new Date() } },
         include: { user: { include: { worms: true } } }
@@ -124,28 +150,7 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         await prisma.loan.delete({ where: { id: loan.id } });
       }
 
-      // 4. Санація банків-банкрутів
-      const bankruptBanks = await prisma.bank.findMany({ where: { OR: [{ isBankrupt: true }, { reserve: { lt: 1000 } }] } });
-      for (const bank of bankruptBanks) {
-        if (cb && cb.bailoutFund >= 10000) {
-          await prisma.bank.update({
-            where: { id: bank.id },
-            data: {
-              reserve: { increment: 10000 },
-              isBankrupt: false,
-              isClosedByCB: false,
-              interestRate: 5.0
-            }
-          });
-
-          await prisma.centralBank.update({
-            where: { id: "singleton" },
-            data: { bailoutFund: { decrement: 10000 } }
-          });
-        }
-      }
-
-      // 5. Поповнення асортименту новими лотами
+      // 6. Поповнення асортименту новими лотами
       const prefixes = [
         "Кібер", "Кристалічний", "Атомний", "Магматичний", "Квантовий",
         "Титановий", "Золотий Імператорський", "Нано", "Алхімічний", "Неоновий", "Тіньовий"
@@ -204,7 +209,7 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
 
       await prisma.worm.createMany({ data: newWorms });
 
-      // 6. Нарахування прибутку та XP
+      // 7. Нарахування прибутку та XP
       const avgRate = (currentUsd + currentEur) / 2;
       const amortizationFactor = 0.8 + (avgRate / 40.0) * 0.4;
       const activeUsers = await prisma.user.findMany({

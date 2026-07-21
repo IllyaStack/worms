@@ -15,11 +15,12 @@ model User {
   username         String        @unique
   passwordHash     String
   balance          Float         @default(100)
-  avatarUrl        String?       // Нове: аватарка профілю
+  avatarUrl        String?       // Аватарка профілю
   bannedUntil      DateTime?     // Поле для тимчасового бану за непогашений кредит
   worms            Worm[]
-  equipments       Equipment[]   // Нове: екіпірування в інвентарі
-  loans            Loan[]        // Нове: кредити
+  equipments       Equipment[]   // Екіпірування в інвентарі
+  loans            Loan[]        // Кредити
+  bonds            Bond[]        // Облігації ЦБ
   createdBanks     Bank[]        @relation("CreatedBanks")
   newspapers       Newspaper[]
   coalitionId      String?
@@ -35,7 +36,7 @@ model User {
 model Worm {
   id           String     @id @default(uuid())
   name         String
-  imageUrl     String?    // Нове: картинка/аватарка черв'яка
+  imageUrl     String?    // Картинка/аватарка черв'яка
   rarity       Rarity     @default(COMMON)
   hashRate     Float
   price        Float?
@@ -113,6 +114,16 @@ model Loan {
   updatedAt    DateTime @updatedAt
 }
 
+model Bond {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  amount       Float
+  interestRate Float    @default(12.0)
+  dueDate      DateTime
+  createdAt    DateTime @default(now())
+}
+
 model Newspaper {
   id          String    @id @default(uuid())
   name        String    @unique
@@ -177,7 +188,7 @@ model SystemState {
   id              String   @id @default("singleton")
   usdRate         Float    @default(40.0) // Поточний курс USD
   eurRate         Float    @default(42.0) // Поточний курс EUR
-  currencyName    String   @default("Dirt") // Назва валюти (може змінюватися при банкрутстві ЦБ)
+  currencyName    String   @default("Dirt") // Назва валюти
   currencyVersion Int      @default(1)
   updatedAt       DateTime @updatedAt
 }
@@ -195,6 +206,6 @@ enum Rarity {
   EPIC
   LEGENDARY
   BOSS
-  ANICHKIN // Новий тип для особливого черв'яка
+  ANICHKIN // Особливий черв'як
   CHARLIE_KIRKA // Колекційний черв'як "Чарлі Кирка" (hashRate = 0)
 }

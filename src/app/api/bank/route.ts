@@ -15,6 +15,9 @@ export async function GET() {
     const myLoans = userId
       ? await prisma.loan.findMany({ where: { userId }, include: { bank: true } })
       : [];
+    const myBonds = userId
+      ? await prisma.bond.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } })
+      : [];
 
     const cbReserveWorms = await prisma.worm.findMany({
       where: { ownerId: null, isForSale: false },
@@ -22,7 +25,7 @@ export async function GET() {
       orderBy: { createdAt: 'desc' }
     });
 
-    return NextResponse.json({ centralBank: cb, banks, myLoans, cbReserveWorms });
+    return NextResponse.json({ centralBank: cb, banks, myLoans, myBonds, cbReserveWorms });
   } catch (error) {
     return NextResponse.json({ message: "Error" }, { status: 500 });
   }
@@ -35,6 +38,43 @@ export async function POST(req: Request) {
     const userId = (session.user as any).id;
 
     const { action, amount, bankId, loanId } = await req.json();
+
+    if (action === "BUY_BOND") {
+      const bondAmount = Number(amount);
+      if (!bondAmount || bondAmount < 500) {
+        return NextResponse.json({ message: "Мінімальна сума придбання облігацій: 500 Dirt" }, { status: 400 });
+      }
+
+      const user = await prisma.user.findUnique({ where: { id: userId } });
+      if (!user || user.balance < bondAmount) {
+        return NextResponse.json({ message: "Недостатньо коштів на балансі!" }, { status: 400 });
+      }
+
+      const dueDate = new Date(Date.now() + 15 * 60 * 1000); // 15 хвилин термін
+
+      const bond = await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { balance: { decrement: bondAmount } }
+        });
+
+        await tx.centralBank.update({
+          where: { id: "singleton" },
+          data: { bailoutFund: { increment: bondAmount } }
+        });
+
+        return await tx.bond.create({
+          data: {
+            userId,
+            amount: bondAmount,
+            interestRate: 12.0,
+            dueDate
+          }
+        });
+      });
+
+      return NextResponse.json({ message: "Антиінфляційні Облігації успішно придбано!", bond });
+    }
 
     if (action === "TAKE") {
       const takeAmount = Number(amount);
@@ -67,7 +107,7 @@ export async function POST(req: Request) {
           });
         }
 
-        const dueDate = new Date(Date.now() + 5 * 60 * 1000); // 5 хвилин термін погашення
+        const dueDate = new Date(Date.now() + 5 * 60 * 1000);
 
         const loan = await tx.loan.create({
           data: {

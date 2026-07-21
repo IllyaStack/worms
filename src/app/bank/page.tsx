@@ -11,8 +11,9 @@ interface RatePoint {
 }
 
 export default function BankPage() {
-  const [data, setData] = useState<{ centralBank: any; banks: any[]; myLoans: any[]; cbReserveWorms?: any[] } | null>(null);
+  const [data, setData] = useState<{ centralBank: any; banks: any[]; myLoans: any[]; myBonds?: any[]; cbReserveWorms?: any[] } | null>(null);
   const [loanAmount, setLoanAmount] = useState<number>(1000);
+  const [bondAmount, setBondAmount] = useState<number>(2000);
   const [selectedBankId, setSelectedBankId] = useState<string>("");
   const [bankMode, setBankMode] = useState<"MINUTELY" | "HOURLY" | "MONTHLY">("MINUTELY");
   const [newBankName, setNewBankName] = useState("");
@@ -48,28 +49,7 @@ export default function BankPage() {
     { label: "Зараз", cbRate: currentCbRate, bankRate: Number((currentCbRate * 1.5).toFixed(1)) }
   ];
 
-  const hourlyData: RatePoint[] = [
-    { label: "-6 год", cbRate: 4.5, bankRate: 7.5 },
-    { label: "-5 год", cbRate: 4.8, bankRate: 7.8 },
-    { label: "-4 год", cbRate: 5.0, bankRate: 8.0 },
-    { label: "-3 год", cbRate: 5.5, bankRate: 8.5 },
-    { label: "-2 год", cbRate: 6.0, bankRate: 9.0 },
-    { label: "-1 год", cbRate: 5.7, bankRate: 8.7 },
-    { label: "Поточна", cbRate: currentCbRate, bankRate: Number((currentCbRate * 1.5).toFixed(1)) }
-  ];
-
-  const monthlyData: RatePoint[] = [
-    { label: "Лют", cbRate: 4.0, bankRate: 7.0 },
-    { label: "Бер", cbRate: 4.5, bankRate: 7.5 },
-    { label: "Кві", cbRate: 4.2, bankRate: 7.2 },
-    { label: "Тра", cbRate: 5.0, bankRate: 8.0 },
-    { label: "Чер", cbRate: 6.5, bankRate: 9.5 },
-    { label: "Лип", cbRate: 5.8, bankRate: 8.8 },
-    { label: "Зараз", cbRate: currentCbRate, bankRate: Number((currentCbRate * 1.5).toFixed(1)) }
-  ];
-
-  const chartData = bankMode === "MINUTELY" ? minutelyData : bankMode === "HOURLY" ? hourlyData : monthlyData;
-
+  const chartData = minutelyData;
   const width = 750;
   const height = 280;
   const paddingLeft = 55;
@@ -113,6 +93,32 @@ export default function BankPage() {
     }
   };
 
+  const handleBuyBond = async () => {
+    if (!session) return alert("Будь ласка, увійдіть у систему!");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/bank", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "BUY_BOND",
+          amount: bondAmount
+        })
+      });
+      const result = await res.json();
+      if (res.ok) {
+        alert(result.message);
+        fetchBankData();
+      } else {
+        alert(result.message);
+      }
+    } catch (e) {
+      alert("Помилка придбання облігацій");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleRepayLoan = async (loanId: string) => {
     setLoading(true);
     try {
@@ -138,41 +144,13 @@ export default function BankPage() {
     }
   };
 
-  const handleCreateBank = async () => {
-    if (!session) return alert("Спочатку увійдіть у систему!");
-    setLoading(true);
-    try {
-      const res = await fetch("/api/bank/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newBankName,
-          interestRate: newBankRate,
-          initialReserve: newBankReserve
-        })
-      });
-      const result = await res.json();
-      if (res.ok) {
-        alert("Комерційний банк успішно засновано під контролем ЦБ!");
-        setNewBankName("");
-        fetchBankData();
-      } else {
-        alert("Помилка: " + result.message);
-      }
-    } catch (e) {
-      alert("Помилка створення банку");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const reserveWormsCount = data?.cbReserveWorms?.length || 0;
   const reserveTotalHash = data?.cbReserveWorms ? data.cbReserveWorms.reduce((acc, w) => acc + w.hashRate, 0) : 0;
 
   return (
     <div className="container">
-      <h2>🏛️ Центральний Банк Землі та Банківська Система</h2>
-      <p style={{ color: "var(--text-muted)" }}>Управління кредитами, моніторинг облікових ставок, створення банків та Черв'ячний Резерв ЦБ.</p>
+      <h2>🏛️ Центральний Банк Землі та Монетарні Інструменти</h2>
+      <p style={{ color: "var(--text-muted)" }}>Управління кредитами, Антиінфляційні Облігації ЦБ, Податок на багатство та Черв'ячний Резерв.</p>
 
       {data ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "2rem", marginTop: "2rem" }}>
@@ -191,7 +169,7 @@ export default function BankPage() {
               <h1 style={{ fontSize: "2.5rem", color: "var(--secondary)", margin: "0.5rem 0" }}>
                 {Math.floor(data.centralBank?.bailoutFund || 0)} Dirt
               </h1>
-              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>Для рефінансування банкрутів</p>
+              <p style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>Поповнюється Податком на Розкіш (1.5%)</p>
             </div>
 
             <div className="glass-panel" style={{ padding: "2rem", textAlign: "center", border: "1px solid var(--border)" }}>
@@ -201,6 +179,45 @@ export default function BankPage() {
               </h1>
               <p style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>Загальний внутрішній продукт</p>
             </div>
+          </div>
+
+          {/* 📜 Антиінфляційні Облігації ЦБ */}
+          <div className="glass-panel" style={{ padding: "2rem", border: "2px solid var(--secondary)" }}>
+            <h3>📜 Придбати Антиінфляційні Облігації Ґрунту (+12% прибутку)</h3>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginTop: "4px" }}>
+              Заморожуйте кошти на 15 черв'ячних днів (15 хвилин) для боротьби з гіперінфляцією та гарантовано отримайте +12% прибутку від ЦБ!
+            </p>
+
+            <div style={{ display: "flex", gap: "1rem", marginTop: "1rem", maxWidth: "500px" }}>
+              <input
+                type="number"
+                value={bondAmount}
+                onChange={(e) => setBondAmount(Number(e.target.value))}
+                min={500}
+                step={500}
+              />
+              <button className="btn" onClick={handleBuyBond} disabled={loading} style={{ whiteSpace: "nowrap" }}>
+                Придбати Облігації
+              </button>
+            </div>
+
+            {/* Активні облігації */}
+            {data.myBonds && data.myBonds.length > 0 && (
+              <div style={{ marginTop: "1.5rem" }}>
+                <h4 style={{ color: "var(--primary)" }}>Ваші куплені облігації ({data.myBonds.length}):</h4>
+                <div className="grid" style={{ marginTop: "0.8rem" }}>
+                  {data.myBonds.map(b => (
+                    <div key={b.id} className="glass-panel" style={{ padding: "1rem", fontSize: "0.85rem" }}>
+                      <p>Сума: <b>{b.amount} Dirt</b></p>
+                      <p>Прибуток (+12%): <b>{Math.round(b.amount * 1.12)} Dirt</b></p>
+                      <p style={{ color: "var(--primary)", marginTop: "4px" }}>
+                        Виплата: <b>{new Date(b.dueDate).toLocaleTimeString()}</b>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 🏛️ Золото-Черв'ячний Резерв Центрабанку */}
@@ -233,34 +250,8 @@ export default function BankPage() {
 
           {/* Графік Облікових Ставок */}
           <div className="glass-panel" style={{ padding: "2rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-              <h3>📈 Графік Ключової Ставки та Ставок Банків (%)</h3>
-              <div style={{ display: "flex", gap: "0.5rem" }}>
-                <button
-                  className={`btn ${bankMode === "MINUTELY" ? "" : "btn-secondary"}`}
-                  onClick={() => setBankMode("MINUTELY")}
-                  style={{ padding: "4px 10px", fontSize: "0.8rem" }}
-                >
-                  ⏱️ Похвилинно
-                </button>
-                <button
-                  className={`btn ${bankMode === "HOURLY" ? "" : "btn-secondary"}`}
-                  onClick={() => setBankMode("HOURLY")}
-                  style={{ padding: "4px 10px", fontSize: "0.8rem" }}
-                >
-                  ⏳ Погодинно
-                </button>
-                <button
-                  className={`btn ${bankMode === "MONTHLY" ? "" : "btn-secondary"}`}
-                  onClick={() => setBankMode("MONTHLY")}
-                  style={{ padding: "4px 10px", fontSize: "0.8rem" }}
-                >
-                  📅 Місячно
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", gap: "1.5rem", marginBottom: "1rem", fontSize: "0.85rem" }}>
+            <h3>📈 Графік Ключової Ставки та Ставок Банків (%)</h3>
+            <div style={{ display: "flex", gap: "1.5rem", margin: "1rem 0", fontSize: "0.85rem" }}>
               <span style={{ color: "var(--primary)", fontWeight: "bold" }}>● Ключова Ставка ЦБ</span>
               <span style={{ color: "var(--secondary)", fontWeight: "bold" }}>● Середня Ставка Комерційних Банків</span>
             </div>
@@ -271,22 +262,8 @@ export default function BankPage() {
                   const yVal = getY(val);
                   return (
                     <g key={val}>
-                      <line
-                        x1={paddingLeft}
-                        y1={yVal}
-                        x2={width - paddingRight}
-                        y2={yVal}
-                        stroke="var(--border)"
-                        strokeDasharray="4"
-                      />
-                      <text
-                        x={paddingLeft - 10}
-                        y={yVal + 4}
-                        textAnchor="end"
-                        fill="var(--text-muted)"
-                        fontSize="12"
-                        fontWeight="bold"
-                      >
+                      <line x1={paddingLeft} y1={yVal} x2={width - paddingRight} y2={yVal} stroke="var(--border)" strokeDasharray="4" />
+                      <text x={paddingLeft - 10} y={yVal + 4} textAnchor="end" fill="var(--text-muted)" fontSize="12" fontWeight="bold">
                         {val}%
                       </text>
                     </g>
@@ -323,7 +300,7 @@ export default function BankPage() {
             </div>
           </div>
 
-          {/* Форма взяття кредиту */}
+          {/* Кредити */}
           <div className="glass-panel" style={{ padding: "2rem" }}>
             <h3>💳 Взяти Кредит у Землі</h3>
             <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem", maxWidth: "500px" }}>
@@ -357,113 +334,6 @@ export default function BankPage() {
               <button className="btn" onClick={handleTakeLoan} disabled={loading}>
                 {loading ? "Обробка..." : "Отримати Кредит"}
               </button>
-            </div>
-          </div>
-
-          {/* Форма Заснування Приватного Банку */}
-          <div className="glass-panel" style={{ padding: "2rem" }}>
-            <h3>🏦 Заснувати Приватний Комерційний Банк</h3>
-            <p style={{ color: "var(--text-muted)", marginBottom: "1rem" }}>
-              Вартість франшизи ліцензії ЦБ: <b>50,000 Dirt</b>. Ви контролюєте процентну ставку та резерв банку.
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "1rem", maxWidth: "500px" }}>
-              <input
-                type="text"
-                placeholder="Назва Банку (напр. 'Черв'якФінанс')"
-                value={newBankName}
-                onChange={(e) => setNewBankName(e.target.value)}
-              />
-
-              <div style={{ display: "flex", gap: "1rem" }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: "0.85rem", fontWeight: "bold" }}>Процентна Ставка (%):</label>
-                  <input
-                    type="number"
-                    value={newBankRate}
-                    onChange={(e) => setNewBankRate(Number(e.target.value))}
-                    step="0.5"
-                    min="1"
-                    max="35"
-                  />
-                </div>
-
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: "0.85rem", fontWeight: "bold" }}>Стартовий Резерв (Dirt):</label>
-                  <input
-                    type="number"
-                    value={newBankReserve}
-                    onChange={(e) => setNewBankReserve(Number(e.target.value))}
-                    step="1000"
-                    min="5000"
-                  />
-                </div>
-              </div>
-
-              <button className="btn" onClick={handleCreateBank} disabled={loading}>
-                Заснувати Банк (50,000 Dirt + Резерв)
-              </button>
-            </div>
-          </div>
-
-          {/* Активні кредити */}
-          <div className="glass-panel" style={{ padding: "2rem" }}>
-            <h3>📜 Мої Активні Кредити</h3>
-            <p style={{ fontSize: "0.85rem", color: "var(--rarity-boss)", marginTop: "0.4rem" }}>
-              ⚠️ Увага: Кредити мають термін погашення (5 хвилин). У разі невиплати виконавча служба конфіскує вашого черв'яка у Резерв ЦБ!
-            </p>
-            {data.myLoans.length === 0 ? (
-              <p style={{ color: "var(--text-muted)", marginTop: "1rem" }}>У вас немає активних кредитів.</p>
-            ) : (
-              <div className="grid" style={{ marginTop: "1rem" }}>
-                {data.myLoans.map(loan => {
-                  const repayTotal = Math.round(loan.amount * (1 + loan.interestRate / 100));
-                  const isOverdue = new Date(loan.dueDate) < new Date();
-                  return (
-                    <div key={loan.id} className="glass-panel" style={{ padding: "1.2rem", border: isOverdue ? "2px solid var(--rarity-boss)" : undefined }}>
-                      <p><b>Кредитор:</b> {loan.bank ? loan.bank.name : "Центральний Банк"}</p>
-                      <p>Сума: <b>{loan.amount} Dirt</b></p>
-                      <p>Ставка: <b>{loan.interestRate}%</b></p>
-                      <p style={{ color: "var(--primary)", fontWeight: "bold" }}>До сплати: {repayTotal} Dirt</p>
-                      <p style={{ fontSize: "0.8rem", color: isOverdue ? "var(--rarity-boss)" : "var(--text-muted)" }}>
-                        Термін: <b>{new Date(loan.dueDate).toLocaleTimeString()}</b> {isOverdue ? "(ПРОСТРОЧЕНО!)" : ""}
-                      </p>
-                      <button
-                        className="btn"
-                        onClick={() => handleRepayLoan(loan.id)}
-                        disabled={loading}
-                        style={{ marginTop: "1rem", width: "100%" }}
-                      >
-                        Погасити Кредит
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Комерційні Банки */}
-          <div className="glass-panel" style={{ padding: "2rem" }}>
-            <h3>🏦 Комерційні Банки системи</h3>
-            <div className="grid" style={{ marginTop: "1rem" }}>
-              {data.banks.map(bank => (
-                <div
-                  key={bank.id}
-                  className="glass-panel"
-                  style={{
-                    padding: "1.5rem",
-                    border: bank.isBankrupt || bank.isClosedByCB ? "2px solid var(--rarity-boss)" : "1px solid var(--border)"
-                  }}
-                >
-                  <h4 style={{ margin: 0, color: bank.isBankrupt || bank.isClosedByCB ? "var(--rarity-boss)" : "var(--primary)" }}>
-                    {bank.name} {bank.isBankrupt ? "💥 (БАНКРУТ)" : bank.isClosedByCB ? "⚖️ (ЗАКРИТО ЦБ)" : ""}
-                  </h4>
-                  <p style={{ marginTop: "0.5rem" }}>Резерв: <b>{Math.floor(bank.reserve)} Dirt</b></p>
-                  <p>Процентна ставка: <b>{bank.interestRate}%</b></p>
-                  {bank.owner && <p style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>Власник: 👤 {bank.owner.username}</p>}
-                </div>
-              ))}
             </div>
           </div>
         </div>

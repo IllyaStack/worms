@@ -24,16 +24,15 @@ export default function Marketplace() {
 
   const fetchData = async () => {
     try {
-      if (tab === "worms") {
-        const res = await fetch("/api/worms/market");
-        if (res.ok) setWorms(await res.json());
-      } else if (tab === "equipment") {
-        const res = await fetch("/api/equipment");
-        if (res.ok) setEquipments(await res.json());
-      } else if (tab === "p2p") {
-        const res = await fetch("/api/worms/p2p");
-        if (res.ok) setP2pWorms(await res.json());
-      }
+      const [wRes, eRes, pRes] = await Promise.all([
+        fetch("/api/worms/market"),
+        fetch("/api/equipment"),
+        fetch("/api/worms/p2p")
+      ]);
+
+      if (wRes.ok) setWorms(await wRes.json());
+      if (eRes.ok) setEquipments(await eRes.json());
+      if (pRes.ok) setP2pWorms(await pRes.json());
     } catch (e) {
       console.error(e);
     } finally {
@@ -118,7 +117,6 @@ export default function Marketplace() {
     }
   };
 
-  // Розрахунок пагінації
   const currentItemsList = tab === "worms" ? worms : tab === "equipment" ? equipments : p2pWorms;
   const totalPages = Math.ceil(currentItemsList.length / itemsPerPage) || 1;
   const paginatedItems = currentItemsList.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -133,25 +131,25 @@ export default function Marketplace() {
           </span>
         </div>
 
-        {/* Переключатель вкладок */}
+        {/* Переключатель вкладок із підрахунком лотів у дужках */}
         <div style={{ display: 'flex', gap: '0.8rem', overflowX: 'auto' }}>
           <button 
             className={`btn ${tab === 'worms' ? '' : 'btn-secondary'}`}
             onClick={() => setTab('worms')}
           >
-            🐛 Системні Черв'яки
+            🐛 Системні Черв'яки ({worms.length})
           </button>
           <button 
             className={`btn ${tab === 'equipment' ? '' : 'btn-secondary'}`}
             onClick={() => setTab('equipment')}
           >
-            🛠️ Екіпірування
+            🛠️ Екіпірування ({equipments.length})
           </button>
           <button 
             className={`btn ${tab === 'p2p' ? '' : 'btn-secondary'}`}
             onClick={() => setTab('p2p')}
           >
-            🏷️ Вживані від Гравців (P2P)
+            🏷️ Вживані від Гравців (P2P) ({p2pWorms.length})
           </button>
         </div>
       </div>
