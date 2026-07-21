@@ -45,6 +45,21 @@ async function ensureNewspapersExist() {
   console.log("[Init] Газети ініціалізовано.");
 }
 
+async function ensureCoalitionLeaders() {
+  const coalitionsWithoutLeader = await prisma.coalition.findMany({
+    where: { leaderId: null },
+    include: { members: { take: 1 } }
+  });
+  for (const c of coalitionsWithoutLeader) {
+    if (c.members.length > 0) {
+      await prisma.coalition.update({
+        where: { id: c.id },
+        data: { leaderId: c.members[0].id }
+      });
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // MONETARY POLICY — Core engine
 // ---------------------------------------------------------------------------
@@ -498,6 +513,7 @@ let tickCounter = 0;
 (async () => {
   await ensureEconomyInitialized();
   await ensureNewspapersExist();
+  await ensureCoalitionLeaders();
 })();
 
 cron.schedule('* * * * *', async () => {

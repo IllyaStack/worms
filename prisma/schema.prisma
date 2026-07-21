@@ -24,14 +24,17 @@ model User {
   createdBanks     Bank[]        @relation("CreatedBanks")
   newspapers       Newspaper[]
   coalitionId      String?
-  coalition        Coalition?    @relation(fields: [coalitionId], references: [id])
-  sentOffers       TradeOffer[]  @relation("SentOffers")
-  receivedOffers   TradeOffer[]  @relation("ReceivedOffers")
-  sentMessages     ChatMessage[] @relation("SentMessages")
-  receivedMessages ChatMessage[] @relation("ReceivedMessages")
+  coalition        Coalition?         @relation("CoalitionMembers", fields: [coalitionId], references: [id])
+  ledCoalitions    Coalition[]        @relation("CoalitionLeader")
+  coalitionRequests CoalitionRequest[]
+  sentOffers       TradeOffer[]       @relation("SentOffers")
+  receivedOffers   TradeOffer[]       @relation("ReceivedOffers")
+  sentMessages     ChatMessage[]      @relation("SentMessages")
+  receivedMessages ChatMessage[]      @relation("ReceivedMessages")
+  tradeMessages    TradeMessage[]
   articleReports   ArticleReport[]
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 }
 
 model Worm {
@@ -55,15 +58,29 @@ model Worm {
 }
 
 model Coalition {
-  id          String   @id @default(uuid())
-  name        String   @unique
+  id          String             @id @default(uuid())
+  name        String             @unique
   description String?
-  treasury    Float    @default(0)
-  leaderId    String
-  members     User[]
+  treasury    Float              @default(0)
+  leaderId    String?
+  leader      User?              @relation("CoalitionLeader", fields: [leaderId], references: [id])
+  members     User[]             @relation("CoalitionMembers")
+  requests    CoalitionRequest[]
   chat        ChatMessage[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model CoalitionRequest {
+  id          String    @id @default(uuid())
+  coalitionId String
+  coalition   Coalition @relation(fields: [coalitionId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      String    @default("PENDING") // "PENDING", "ACCEPTED", "REJECTED"
+  createdAt   DateTime  @default(now())
+
+  @@unique([coalitionId, userId])
 }
 
 model ChatMessage {
@@ -187,18 +204,29 @@ model Equipment {
 }
 
 model TradeOffer {
-  id              String      @id @default(uuid())
+  id              String         @id @default(uuid())
   senderId        String
-  sender          User        @relation("SentOffers", fields: [senderId], references: [id])
+  sender          User           @relation("SentOffers", fields: [senderId], references: [id])
   receiverId      String
-  receiver        User        @relation("ReceivedOffers", fields: [receiverId], references: [id])
+  receiver        User           @relation("ReceivedOffers", fields: [receiverId], references: [id])
   offeredWormId   String
-  offeredWorm     Worm        @relation("OfferedWorms", fields: [offeredWormId], references: [id])
+  offeredWorm     Worm           @relation("OfferedWorms", fields: [offeredWormId], references: [id])
   requestedWormId String
-  requestedWorm   Worm        @relation("RequestedWorms", fields: [requestedWormId], references: [id])
-  status          TradeStatus @default(PENDING)
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  requestedWorm   Worm           @relation("RequestedWorms", fields: [requestedWormId], references: [id])
+  status          TradeStatus    @default(PENDING)
+  messages        TradeMessage[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model TradeMessage {
+  id           String     @id @default(uuid())
+  tradeOfferId String
+  tradeOffer   TradeOffer @relation(fields: [tradeOfferId], references: [id], onDelete: Cascade)
+  senderId     String
+  sender       User       @relation(fields: [senderId], references: [id])
+  text         String
+  createdAt    DateTime   @default(now())
 }
 
 model SystemState {

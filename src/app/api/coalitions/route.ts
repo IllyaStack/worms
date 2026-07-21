@@ -7,8 +7,12 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    const session = await getServerSession(authOptions);
+    const userId = (session?.user as any)?.id;
+
     const coalitions = await prisma.coalition.findMany({
       include: {
+        leader: { select: { id: true, username: true } },
         members: {
           include: {
             worms: {
@@ -16,9 +20,21 @@ export async function GET() {
               orderBy: { hashRate: 'desc' }
             }
           }
+        },
+        requests: {
+          where: { status: "PENDING" },
+          include: { user: { select: { id: true, username: true } } }
         }
       }
     });
+
+    const myRequests = userId
+      ? await prisma.coalitionRequest.findMany({
+          where: { userId, status: "PENDING" },
+          select: { coalitionId: true }
+        })
+      : [];
+    const requestedCoalitionIds = new Set(myRequests.map(r => r.coalitionId));
 
     const result = coalitions.map(c => {
       const totalPower = c.members.reduce((acc, m) => {
@@ -40,10 +56,14 @@ export async function GET() {
         name: c.name,
         description: c.description,
         treasury: c.treasury,
+        leaderId: c.leaderId,
+        leaderName: c.leader?.username || "Невідомий",
         memberCount: c.members.length,
         totalPower: Math.round(totalPower * 10) / 10,
         strongestWorm,
-        members: c.members.map(m => ({ id: m.id, username: m.username }))
+        members: c.members.map(m => ({ id: m.id, username: m.username })),
+        pendingRequests: c.requests.map(r => ({ id: r.id, userId: r.userId, username: r.user.username })),
+        hasRequested: requestedCoalitionIds.has(c.id)
       };
     });
 
@@ -61,11 +81,17 @@ export async function POST(req: Request) {
     if (!session?.user) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     const userId = (session.user as any).id;
 
-    const { action, name, description, coalitionId, depositAmount } = await req.json();
+    const { action, name, description, coalitionId, requestId, targetUserId, depositAmount } = await req.json();
 
+    // 1. Створення Коаліції
     if (action === "CREATE") {
       if (!name || name.trim().length < 3) {
         return NextResponse.json({ message: "Назва коаліції має бути від 3 символів" }, { status: 400 });
+      }
+
+      const user = await prisma.user.findUnique({ where: { id: userId } });
+      if (user?.coalitionId) {
+        return NextResponse.json({ message: "Ви вже перебуваєте у коаліції! Спочатку покиньте її." }, { status: 400 });
       }
 
       const existing = await prisma.coalition.findUnique({ where: { name } });
@@ -88,7 +114,7 @@ export async function POST(req: Request) {
       await prisma.news.create({
         data: {
           title: `🛡️ Створено нову Коаліцію: ${name}!`,
-          content: `Лідер ${session.user.name} заснував коаліцію '${name}'. Гравці можуть приєднуватися для отримання пільг!`,
+          content: `Лідер ${session.user.name} заснував коаліцію '${name}'. Подавайте запити на вступ!`,
           category: "COALITION"
         }
       });
@@ -96,18 +122,106 @@ export async function POST(req: Request) {
       return NextResponse.json(coalition);
     }
 
-    if (action === "JOIN") {
+    // 2. Подання запиту на вступ
+    if (action === "REQUEST_JOIN") {
       const coalition = await prisma.coalition.findUnique({ where: { id: coalitionId } });
       if (!coalition) return NextResponse.json({ message: "Коаліцію не знайдено" }, { status: 400 });
 
-      await prisma.user.update({
-        where: { id: userId },
-        data: { coalitionId }
+      const user = await prisma.user.findUnique({ where: { id: userId } });
+      if (user?.coalitionId) {
+        return NextResponse.json({ message: "Ви вже у коаліції!" }, { status: 400 });
+      }
+
+      // Перевіряємо чи є вже PENDING запит
+      const existingReq = await prisma.coalitionRequest.findUnique({
+        where: { coalitionId_userId: { coalitionId, userId } }
       });
 
-      return NextResponse.json({ message: "Ви успішно приєдналися до коаліції!" });
+      if (existingReq && existingReq.status === "PENDING") {
+        return NextResponse.json({ message: "Ви вже надіслали запит до цієї коаліції!" }, { status: 400 });
+      }
+
+      await prisma.coalitionRequest.upsert({
+        where: { coalitionId_userId: { coalitionId, userId } },
+        update: { status: "PENDING" },
+        create: { coalitionId, userId, status: "PENDING" }
+      });
+
+      return NextResponse.json({ message: "Запит на вступ успішно надіслано лідеру коаліції!" });
     }
 
+    // 3. Прийняти/відхилити запит (тільки лідер коаліції!)
+    if (action === "ACCEPT_REQUEST" || action === "REJECT_REQUEST") {
+      const request = await prisma.coalitionRequest.findUnique({
+        where: { id: requestId },
+        include: { coalition: true }
+      });
+
+      if (!request) return NextResponse.json({ message: "Запит не знайдено" }, { status: 400 });
+
+      // Перевірка лідера
+      if (request.coalition.leaderId !== userId) {
+        return NextResponse.json({ message: "Лише лідер коаліції може приймати або відхиляти запити!" }, { status: 403 });
+      }
+
+      if (action === "ACCEPT_REQUEST") {
+        await prisma.$transaction([
+          prisma.user.update({
+            where: { id: request.userId },
+            data: { coalitionId: request.coalitionId }
+          }),
+          prisma.coalitionRequest.update({
+            where: { id: requestId },
+            data: { status: "ACCEPTED" }
+          })
+        ]);
+        return NextResponse.json({ message: "Гравець приєднаний до коаліції!" });
+      } else {
+        await prisma.coalitionRequest.update({
+          where: { id: requestId },
+          data: { status: "REJECTED" }
+        });
+        return NextResponse.json({ message: "Запит відхилено." });
+      }
+    }
+
+    // 4. Покинути коаліцію
+    if (action === "LEAVE") {
+      const user = await prisma.user.findUnique({ where: { id: userId }, include: { coalition: true } });
+      if (!user?.coalitionId) return NextResponse.json({ message: "Ви не в коаліції" }, { status: 400 });
+
+      if (user.coalition?.leaderId === userId) {
+        return NextResponse.json({ message: "Лідер не може просто покинути коаліцію! Передайте лідерство або розпустіть її." }, { status: 400 });
+      }
+
+      await prisma.user.update({
+        where: { id: userId },
+        data: { coalitionId: null }
+      });
+
+      return NextResponse.json({ message: "Ви успішно покинули коаліцію." });
+    }
+
+    // 5. Виключити члена (тільки лідер)
+    if (action === "KICK") {
+      const user = await prisma.user.findUnique({ where: { id: userId }, include: { coalition: true } });
+      if (!user?.coalitionId || user.coalition?.leaderId !== userId) {
+        return NextResponse.json({ message: "Лише лідер коаліції може виключати учасників!" }, { status: 403 });
+      }
+
+      if (targetUserId === userId) {
+        return NextResponse.json({ message: "Лідер не може виключити сам себе!" }, { status: 400 });
+      }
+
+      await prisma.user.update({
+        where: { id: targetUserId },
+        data: { coalitionId: null }
+      });
+
+      return NextResponse.json({ message: "Учасника виключено з коаліції." });
+    }
+
+    // 6. Поповнення казни
     if (action === "DEPOSIT") {
       const amount = Number(depositAmount);
       if (!amount || amount <= 0) return NextResponse.json({ message: "Невірна сума" }, { status: 400 });

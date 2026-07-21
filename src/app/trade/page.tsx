@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import WormLoader from "@/components/WormLoader";
+import TradeChatBox from "@/components/TradeChatBox";
 
 type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "BOSS" | "ANICHKIN" | "CHARLIE_KIRKA";
 
@@ -333,6 +334,8 @@ export default function TradePage() {
                           {actionLoading === offer.id + "REJECT" ? "⏳..." : "❌ Відхилити"}
                         </button>
                       </div>
+                      {/* Приватний чат конкретного трейду */}
+                      <TradeChatBox tradeOfferId={offer.id} offerStatus={offer.status} />
                     </div>
                   ))}
                 </div>
@@ -378,10 +381,12 @@ export default function TradePage() {
                             disabled={actionLoading === offer.id + "CANCEL"}
                             style={{ borderColor: "#888", color: "#888" }}
                           >
-                            🚫 Скасувати Пропозицію
+                            {actionLoading === offer.id + "CANCEL" ? "⏳..." : "🚫 Скасувати Пропозицію"}
                           </button>
                         </div>
                       )}
+                      {/* Приватний чат конкретного трейду */}
+                      <TradeChatBox tradeOfferId={offer.id} offerStatus={offer.status} />
                     </div>
                   ))}
                 </div>
