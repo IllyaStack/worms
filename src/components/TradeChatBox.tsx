@@ -15,25 +15,60 @@ export default function TradeChatBox({ tradeOfferId, offerStatus }: { tradeOffer
   const [messages, setMessages] = useState<TradeMessage[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
+  const [toastAlert, setToastAlert] = useState<string | null>(null);
+  
   const { data: session } = useSession();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastMsgIdRef = useRef<string | null>(null);
   const currentUserId = (session?.user as any)?.id;
+
+  // Запитуємо дозвіл на сповіщення при моунті
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      if (Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    }
+  }, []);
 
   const fetchMessages = async () => {
     try {
       const res = await fetch(`/api/trade/chat?tradeOfferId=${tradeOfferId}`);
       if (res.ok) {
         const data = await res.json();
-        setMessages(data.messages || []);
+        const msgs: TradeMessage[] = data.messages || [];
+        
+        if (msgs.length > 0) {
+          const latest = msgs[msgs.length - 1];
+          // Якщо прийшло нове повідомлення не від поточного юзера
+          if (lastMsgIdRef.current && lastMsgIdRef.current !== latest.id && latest.senderId !== currentUserId) {
+            const alertText = `💬 ${latest.sender.username}: ${latest.text}`;
+            setToastAlert(alertText);
+
+            // Браузерне push-сповіщення
+            if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+              new Notification(`💬 Нове повідомлення у трейді!`, {
+                body: `${latest.sender.username}: ${latest.text}`,
+                icon: "/favicon.ico"
+              });
+            }
+
+            // Ховаємо тост через 5 секунд
+            setTimeout(() => setToastAlert(null), 5000);
+          }
+          lastMsgIdRef.current = latest.id;
+        }
+
+        setMessages(msgs);
       }
     } catch (e) {}
   };
 
   useEffect(() => {
     fetchMessages();
-    const interval = setInterval(fetchMessages, 4000);
+    const interval = setInterval(fetchMessages, 3000);
     return () => clearInterval(interval);
-  }, [tradeOfferId]);
+  }, [tradeOfferId, currentUserId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -66,9 +101,31 @@ export default function TradeChatBox({ tradeOfferId, offerStatus }: { tradeOffer
 
   return (
     <div style={{ marginTop: "1rem", borderTop: "1px solid var(--border)", paddingTop: "1rem" }}>
-      <h4 style={{ margin: "0 0 0.5rem", fontSize: "0.9rem", color: "var(--primary)" }}>
-        💬 Приватний Обговорення Трейду ({messages.length})
-      </h4>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+        <h4 style={{ margin: 0, fontSize: "0.9rem", color: "var(--primary)" }}>
+          💬 Приватний Чат Трейду ({messages.length})
+        </h4>
+        {toastAlert && (
+          <span style={{
+            fontSize: "0.75rem", background: "#ff3333", color: "#fff",
+            padding: "2px 8px", borderRadius: "12px", fontWeight: "bold",
+            animation: "pulse 1s infinite"
+          }}>
+            🔔 Нове повідомлення!
+          </span>
+        )}
+      </div>
+
+      {/* Тост сповіщення про нове повідомлення */}
+      {toastAlert && (
+        <div style={{
+          background: "rgba(0,112,255,0.15)", border: "1px solid var(--primary)",
+          borderRadius: "8px", padding: "6px 12px", marginBottom: "0.5rem",
+          fontSize: "0.8rem", color: "var(--primary)", fontWeight: "bold"
+        }}>
+          {toastAlert}
+        </div>
+      )}
 
       {/* Вікно повідомлень */}
       <div style={{
@@ -91,7 +148,7 @@ export default function TradeChatBox({ tradeOfferId, offerStatus }: { tradeOffer
             return (
               <div key={m.id} style={{
                 alignSelf: isMe ? "flex-end" : "flex-start",
-                maxWidth: "80%",
+                maxWidth: "85%",
                 background: isMe ? "rgba(0, 112, 255, 0.12)" : "rgba(255, 255, 255, 0.9)",
                 border: `1px solid ${isMe ? "var(--primary)" : "var(--border)"}`,
                 borderRadius: "8px",
