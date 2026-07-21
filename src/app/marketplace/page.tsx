@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import WormCard from "@/components/WormCard";
+import WormLoader from "@/components/WormLoader";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
@@ -156,7 +157,7 @@ export default function Marketplace() {
       </div>
 
       {loading ? (
-        <div style={{ textAlign: 'center', marginTop: '3rem' }}>Завантаження ринку...</div>
+        <WormLoader text="Завантаження товарів маркетплейсу..." />
       ) : tab === "worms" ? (
         worms.length === 0 ? (
           <div className="glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>

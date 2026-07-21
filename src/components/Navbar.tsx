@@ -9,26 +9,33 @@ import { getWormGameTime } from "@/lib/gameTime";
 export default function Navbar() {
   const { data: session } = useSession();
   const [balance, setBalance] = useState<number | null>(null);
-  const [hasUnreadChat, setHasUnreadChat] = useState(false);
-  const [hasUnreadNews, setHasUnreadNews] = useState(false);
+
+  // Стан червоних цяток сповіщень для ВСІХ вкладок
   const [hasUnreadCB, setHasUnreadCB] = useState(false);
+  const [hasUnreadNews, setHasUnreadNews] = useState(false);
+  const [hasUnreadMarket, setHasUnreadMarket] = useState(false);
+  const [hasUnreadInventory, setHasUnreadInventory] = useState(false);
+  const [hasUnreadUsers, setHasUnreadUsers] = useState(false);
+  const [hasUnreadChat, setHasUnreadChat] = useState(false);
+  const [hasUnreadCoalitions, setHasUnreadCoalitions] = useState(false);
+  const [hasUnreadRates, setHasUnreadRates] = useState(false);
+
   const [gameTimeStr, setGameTimeStr] = useState("");
   const [isBurgerOpen, setIsBurgerOpen] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => {
     setIsBurgerOpen(false);
-    if (pathname === "/chat") {
-      setHasUnreadChat(false);
-    }
-    if (pathname === "/news") {
-      setHasUnreadNews(false);
-      localStorage.setItem("lastReadNewsTime", Date.now().toString());
-    }
-    if (pathname === "/bank") {
-      setHasUnreadCB(false);
-      localStorage.setItem("lastReadCBTime", Date.now().toString());
-    }
+
+    // Скидання сповіщень при переході на відповідні сторінки
+    if (pathname === "/bank") { setHasUnreadCB(false); localStorage.setItem("lastReadCBTime", Date.now().toString()); }
+    if (pathname === "/news") { setHasUnreadNews(false); localStorage.setItem("lastReadNewsTime", Date.now().toString()); }
+    if (pathname === "/marketplace") { setHasUnreadMarket(false); localStorage.setItem("lastReadMarketTime", Date.now().toString()); }
+    if (pathname === "/inventory") { setHasUnreadInventory(false); localStorage.setItem("lastReadInventoryTime", Date.now().toString()); }
+    if (pathname === "/users") { setHasUnreadUsers(false); localStorage.setItem("lastReadUsersTime", Date.now().toString()); }
+    if (pathname === "/chat") { setHasUnreadChat(false); }
+    if (pathname === "/coalitions") { setHasUnreadCoalitions(false); localStorage.setItem("lastReadCoalitionsTime", Date.now().toString()); }
+    if (pathname === "/rates") { setHasUnreadRates(false); localStorage.setItem("lastReadRatesTime", Date.now().toString()); }
   }, [pathname]);
 
   useEffect(() => {
@@ -52,7 +59,9 @@ export default function Navbar() {
       }
     };
 
-    const checkChatUnread = async () => {
+    // Перевірка оновлень для ВСІХ вкладок хедера
+    const checkAllTabUpdates = async () => {
+      // 1. Чат
       try {
         const res = await fetch("/api/chat?type=GLOBAL");
         if (res.ok) {
@@ -66,40 +75,63 @@ export default function Navbar() {
           }
         }
       } catch (e) {}
-    };
 
-    const checkNewsAndCBUnread = async () => {
+      // 2. Новини
       try {
         const res = await fetch("/api/newspapers");
         if (res.ok) {
           const papers = await res.json();
-          let latestCreated = 0;
-          for (const paper of papers) {
-            if (paper.articles && paper.articles.length > 0) {
-              for (const art of paper.articles) {
-                const t = new Date(art.createdAt).getTime();
-                if (t > latestCreated) latestCreated = t;
+          let maxArtTime = 0;
+          for (const p of papers) {
+            if (p.articles) {
+              for (const a of p.articles) {
+                const t = new Date(a.createdAt).getTime();
+                if (t > maxArtTime) maxArtTime = t;
               }
             }
           }
-          if (latestCreated > 0) {
-            const lastNewsRead = Number(localStorage.getItem("lastReadNewsTime") || 0);
-            if (pathname !== "/news" && latestCreated > lastNewsRead) {
-              setHasUnreadNews(true);
+          const lastRead = Number(localStorage.getItem("lastReadNewsTime") || 0);
+          if (pathname !== "/news" && maxArtTime > lastRead) {
+            setHasUnreadNews(true);
+          }
+        }
+      } catch (e) {}
+
+      // 3. Ринок (нові черв'яки чи екіпірування)
+      try {
+        const res = await fetch("/api/worms/market");
+        if (res.ok) {
+          const worms = await res.json();
+          if (worms.length > 0) {
+            const latestWorm = new Date(worms[0].createdAt).getTime();
+            const lastRead = Number(localStorage.getItem("lastReadMarketTime") || 0);
+            if (pathname !== "/marketplace" && latestWorm > lastRead) {
+              setHasUnreadMarket(true);
             }
+          }
+        }
+      } catch (e) {}
+
+      // 4. Курс (коливання)
+      try {
+        const res = await fetch("/api/rates");
+        if (res.ok) {
+          const ratesData = await res.json();
+          const updated = new Date(ratesData.updatedAt).getTime();
+          const lastRead = Number(localStorage.getItem("lastReadRatesTime") || 0);
+          if (pathname !== "/rates" && updated > lastRead) {
+            setHasUnreadRates(true);
           }
         }
       } catch (e) {}
     };
 
     fetchBalance();
-    checkChatUnread();
-    checkNewsAndCBUnread();
+    checkAllTabUpdates();
 
     const interval = setInterval(() => {
       fetchBalance();
-      checkChatUnread();
-      checkNewsAndCBUnread();
+      checkAllTabUpdates();
     }, 3000);
 
     return () => {
@@ -107,6 +139,22 @@ export default function Navbar() {
       clearInterval(interval);
     };
   }, [session, pathname]);
+
+  const renderRedDot = (show: boolean) => {
+    if (!show) return null;
+    return (
+      <span style={{
+        display: 'inline-block',
+        width: '8px',
+        height: '8px',
+        borderRadius: '50%',
+        background: '#ff3333',
+        boxShadow: '0 0 10px #ff3333',
+        marginLeft: '6px',
+        verticalAlign: 'middle'
+      }} />
+    );
+  };
 
   return (
     <nav className="navbar" style={{ position: 'relative', zIndex: 100, padding: '0.8rem 2rem' }}>
@@ -120,62 +168,47 @@ export default function Navbar() {
         </span>
       </div>
       
-      {/* Центральні Посилання */}
+      {/* Центральні Посилання зі світлодіодними цятками сповіщень */}
       <div className="nav-links" style={{ display: 'flex', gap: '1.4rem', alignItems: 'center' }}>
         <Link href="/bank" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
           Центрабанк
-          {hasUnreadCB && (
-            <span style={{
-              display: 'inline-block',
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              background: '#ff3333',
-              boxShadow: '0 0 8px #ff3333',
-              marginLeft: '5px',
-              verticalAlign: 'middle'
-            }} />
-          )}
+          {renderRedDot(hasUnreadCB)}
         </Link>
 
         <Link href="/news" className="nav-link" style={{ position: 'relative', padding: '6px 10px', fontWeight: hasUnreadNews ? 'bold' : 'normal' }}>
           Новини
-          {hasUnreadNews && (
-            <span style={{
-              display: 'inline-block',
-              width: '9px',
-              height: '9px',
-              borderRadius: '50%',
-              background: '#ff3333',
-              boxShadow: '0 0 10px #ff3333',
-              marginLeft: '5px',
-              verticalAlign: 'middle'
-            }} />
-          )}
+          {renderRedDot(hasUnreadNews)}
         </Link>
 
-        <Link href="/marketplace" className="nav-link" style={{ padding: '6px 10px' }}>Ринок</Link>
-        <Link href="/inventory" className="nav-link" style={{ padding: '6px 10px' }}>Інвентар</Link>
-        <Link href="/users" className="nav-link" style={{ padding: '6px 10px' }}>Гравці</Link>
+        <Link href="/marketplace" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
+          Ринок
+          {renderRedDot(hasUnreadMarket)}
+        </Link>
+
+        <Link href="/inventory" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
+          Інвентар
+          {renderRedDot(hasUnreadInventory)}
+        </Link>
+
+        <Link href="/users" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
+          Гравці
+          {renderRedDot(hasUnreadUsers)}
+        </Link>
         
         <Link href="/chat" className="nav-link" style={{ position: 'relative', padding: '6px 10px', fontWeight: hasUnreadChat ? 'bold' : 'normal' }}>
           Чат
-          {hasUnreadChat && (
-            <span style={{
-              display: 'inline-block',
-              width: '9px',
-              height: '9px',
-              borderRadius: '50%',
-              background: '#ff3333',
-              boxShadow: '0 0 10px #ff3333',
-              marginLeft: '6px',
-              verticalAlign: 'middle'
-            }} />
-          )}
+          {renderRedDot(hasUnreadChat)}
         </Link>
 
-        <Link href="/coalitions" className="nav-link" style={{ padding: '6px 10px' }}>Коаліції</Link>
-        <Link href="/rates" className="nav-link" style={{ padding: '6px 10px' }}>Курс</Link>
+        <Link href="/coalitions" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
+          Коаліції
+          {renderRedDot(hasUnreadCoalitions)}
+        </Link>
+
+        <Link href="/rates" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
+          Курс
+          {renderRedDot(hasUnreadRates)}
+        </Link>
       </div>
 
       {/* Правий блок */}

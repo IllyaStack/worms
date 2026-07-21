@@ -21,21 +21,29 @@ export async function POST(req: Request) {
     }
 
     const firstRarity = worms[0].rarity;
-    if (worms.some(w => w.rarity !== firstRarity) || firstRarity === Rarity.BOSS || firstRarity === Rarity.ANICHKIN || firstRarity === Rarity.LEGENDARY || firstRarity === Rarity.CHARLIE_KIRKA) {
-      return NextResponse.json({ message: "Цих черв'яків неможливо скрафтити" }, { status: 400 });
+    if (worms.some(w => w.rarity !== firstRarity) || firstRarity === Rarity.BOSS || firstRarity === Rarity.CHARLIE_KIRKA) {
+      return NextResponse.json({ message: "Цих черв'яків неможливо скрафтити (Черв'як-Бос та Чарлі Кирка не крафтяться)" }, { status: 400 });
     }
 
-    const nextRarityIndex = rarityHierarchy.indexOf(firstRarity) + 1;
-    const nextRarity = rarityHierarchy[nextRarityIndex];
+    let nextRarity: Rarity = Rarity.EPIC;
+    if (firstRarity === Rarity.ANICHKIN) {
+      nextRarity = Rarity.LEGENDARY;
+    } else if (firstRarity === Rarity.LEGENDARY) {
+      nextRarity = Rarity.ANICHKIN;
+    } else {
+      const nextRarityIndex = Math.min(rarityHierarchy.length - 1, rarityHierarchy.indexOf(firstRarity) + 1);
+      nextRarity = rarityHierarchy[nextRarityIndex];
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       await tx.worm.deleteMany({ where: { id: { in: wormIds } } });
       
-      const newHashRate = worms.reduce((acc, w) => acc + w.hashRate, 0) * 1.5; 
-      const names = ["Синтезований", "Штучний", "Гібрид", "Мутант", "Омега"];
+      const baseHash = worms.reduce((acc, w) => acc + w.hashRate, 0);
+      const newHashRate = Math.max(10, baseHash * 1.8); 
+      const names = ["Мутований Анічкін", "Синтезований Анічкін", "Кристальний Гібрид", "Омега Анічкін"];
       const newWorm = await tx.worm.create({
         data: {
-          name: names[Math.floor(Math.random() * names.length)] + " " + Math.floor(Math.random() * 1000),
+          name: names[Math.floor(Math.random() * names.length)] + " #" + Math.floor(Math.random() * 1000),
           rarity: nextRarity,
           hashRate: Math.round(newHashRate * 10) / 10,
           ownerId: userId,
