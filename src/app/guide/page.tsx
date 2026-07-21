@@ -1,59 +1,264 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 
 export default function GuidePage() {
+  const [activeTab, setActiveTab] = useState<string>("overview");
+
   return (
-    <div className="container">
-      <h2>📖 Повний Довідник: Як Працює Економіка та Фінансові Ризики</h2>
-      <p style={{ color: "var(--text-muted)" }}>Офіційні правила, формули виробітку, витрати на утримання та механіка захисту від інфляції.</p>
+    <div className="container" style={{ width: "100%", maxWidth: "1000px", margin: "0 auto", padding: "1rem" }}>
+      <h2>📖 Повний Економічний Довідник & Монетарна Енциклопедія</h2>
+      <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+        Детальний розбір механік: монетарна політика ЦБ, емісія Dirt, норматив RRR, формування інфляції, робота банків, коаліцій та преси.
+      </p>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "2rem", marginTop: "2rem" }}>
-        
-        {/* 1. Виробіток та Досвід */}
-        <div className="glass-panel" style={{ padding: "2rem" }}>
-          <h3>🐛 1. Майнінг Землі, Досвід (XP) та Рівні Черв'яків</h3>
-          <p style={{ marginTop: "0.5rem", lineHeight: "1.6" }}>
-            Кожен черв'як щохвилини видобуває Землю (`Dirt`). Працюючі черв'яки накопичують **+5 XP щохвилини**.
-            Кожні 100 XP черв'як підвищує свій рівень (**Level Up**), що назавжди збільшує його виробіток на **+10%**.
-          </p>
-        </div>
+      {/* Навігаційні вкладки довідника */}
+      <div style={{
+        display: "flex", gap: "0.5rem", overflowX: "auto", marginTop: "1.5rem", paddingBottom: "0.5rem",
+        WebkitOverflowScrolling: "touch"
+      }}>
+        {[
+          { id: "overview", label: "⏱️ Часовий Цикл & Тіки" },
+          { id: "money", label: "💰 Грошова Маса M2" },
+          { id: "centralbank", label: "🏛️ Монетарна Політика ЦБ" },
+          { id: "inflation", label: "📈 Інфляція & Деномінація" },
+          { id: "banks", label: "🏦 Комерційні Банки & RRR" },
+          { id: "coalitions", label: "🛡️ Коаліції & Лідери" },
+          { id: "press", label: "📰 Преса & Регулятор" },
+          { id: "tips", label: "💡 Стратегії Гравців" },
+        ].map(tab => (
+          <button
+            key={tab.id}
+            className={`btn ${activeTab === tab.id ? "" : "btn-secondary"}`}
+            onClick={() => setActiveTab(tab.id)}
+            style={{ whiteSpace: "nowrap", fontSize: "0.82rem", padding: "8px 14px" }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-        {/* 2. Витрати на Утримання */}
-        <div className="glass-panel" style={{ padding: "2rem", borderLeft: "5px solid var(--primary)" }}>
-          <h3>💸 2. Обов'язкові Витрати на Утримання (Upkeep Costs)</h3>
-          <p style={{ marginTop: "0.5rem", lineHeight: "1.6" }}>
-            Для забезпечення стійкості економіки кожна організація має щохвилинні операційні витрати:
-          </p>
-          <ul style={{ marginTop: "0.8rem", paddingLeft: "1.2rem", lineHeight: "1.8" }}>
-            <li><b>Коаліції:</b> <b>50 Dirt/хв</b> списується з казны коаліції. При вичерпанні казны коаліцію може бути розформовано.</li>
-            <li><b>Комерційні Банки:</b> <b>100 Dirt/хв</b> списується з резерву банку. При вичерпанні резервів банк стає банкрутом.</li>
-            <li><b>Приватні Газети:</b> <b>25 Dirt/хв</b> списується з балансу власника. При нестачі коштів газета призупиняє випуск.</li>
-          </ul>
-        </div>
+      {/* ЗМІСТ ДОЗВІДНИКА */}
+      <div style={{ marginTop: "1.5rem" }}>
 
-        {/* 3. Кредити та Боргові Ризики */}
-        <div className="glass-panel" style={{ padding: "2rem", borderLeft: "5px solid var(--rarity-boss)" }}>
-          <h3>🚨 3. Кредити та Ризики Невиплати</h3>
-          <p style={{ marginTop: "0.5rem", lineHeight: "1.6" }}>
-            Усі кредити видаються строго на <b>5 хвилин</b>:
-          </p>
-          <ul style={{ marginTop: "0.8rem", paddingLeft: "1.2rem", lineHeight: "1.8" }}>
-            <li>Якщо кредит не погашено вчасно, виконавча служба **конфіскує черв'яка** боржника у рахунок сплати.</li>
-            <li>Якщо у боржника немає черв'яків — акаунт підпадає під **тимчасовий бан (5 хвилин)**.</li>
-          </ul>
-        </div>
+        {/* === 1. ЧАСОВИЙ ЦИКЛ === */}
+        {activeTab === "overview" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>⏱️ Ігровий Часовий Цикл (1 хвилина = 1 день)</h3>
+            <p style={{ lineHeight: "1.6", color: "var(--text-main)" }}>
+              Економіка гри функціонує в режимі реального часу. Кожна <b>1 реальна хвилина</b> прирівнюється до <b>1 черв'ячного дня</b>.
+              Щохвилини у фоновому режимі спрацьовує системний воркер (Tick), який виконує такі операції:
+            </p>
 
-        {/* 4. ВВП та Інфляція */}
-        <div className="glass-panel" style={{ padding: "2rem" }}>
-          <h3>🌐 4. ВВП (GDP) та Інфляційне Регулювання</h3>
-          <p style={{ marginTop: "0.5rem", lineHeight: "1.6" }}>
-            <b>ВВП (GDP)</b> враховує 100% усіх активів країни: баланси гравців + резерви банків + казна коаліцій + фонд ЦБ + капіталізацію черв'яків.
-            При стрибках курсу долара/євро вище 150 ЦБ проводить **деномінацію** та запускає нову версію валюти (`Dirt v2.0`).
-          </p>
-        </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1rem", marginTop: "1.2rem" }}>
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--border)" }}>
+                <b style={{ color: "var(--primary)" }}>⚡ Кожен тік (хвилину):</b>
+                <ul style={{ paddingLeft: "1.2rem", marginTop: "6px", fontSize: "0.85rem", lineHeight: "1.6" }}>
+                  <li>Нарахування виробітку Dirt за майнінг черв'яків.</li>
+                  <li>Додавання **+5 XP** кожному працюючому черв'яку.</li>
+                  <li>Оновлення курсів USD/EUR та інфляції EMA (70/30).</li>
+                  <li>Реакція ЦБ: зміна Ключової Ставки, емісія QE чи інтервенція QT.</li>
+                  <li>Стягнення Luxury Tax (1.5% з балансів &gt; 50k Dirt).</li>
+                  <li>Видобуток Dirt черв'яками з Резерву ЦБ у Bailout Fund.</li>
+                </ul>
+              </div>
 
-        <div style={{ textAlign: "center", marginTop: "1rem" }}>
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1rem", borderRadius: "10px", border: "1px solid var(--border)" }}>
+                <b style={{ color: "var(--secondary)" }}>🕒 Періодичні події:</b>
+                <ul style={{ paddingLeft: "1.2rem", marginTop: "6px", fontSize: "0.85rem", lineHeight: "1.6" }}>
+                  <li><b>Кожні 3 тіки (3 хв):</b> автоматична генерація статей у всіх видавництвах.</li>
+                  <li><b>30 хвилин:</b> очищення застарілих системних лотів на маркеті.</li>
+                  <li><b>5 хвилин:</b> термін погашення кредитів (прострочення = конфіскація черв'яка або бан).</li>
+                  <li><b>15 хвилин:</b> виплати за Антиінфляційними Облігаціями ЦБ (+12%).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* === 2. ГРОШОВА МАСА M2 === */}
+        {activeTab === "money" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>💰 Грошова Маса (M2) та Емісія Валюти Dirt</h3>
+            <p style={{ lineHeight: "1.6" }}>
+              Загальна грошова маса в обігу (показник **M2**) обчислюється як сума всіх ліквідних коштів у грі:
+            </p>
+            <div style={{ background: "rgba(0,112,255,0.08)", padding: "1rem", borderRadius: "10px", margin: "1rem 0", fontWeight: "bold", textAlign: "center" }}>
+              M2 = Баланси Гравців + Резерви Комерційних Банків + Казни Коаліцій
+            </div>
+
+            <h4 style={{ marginTop: "1.5rem" }}>Джерела надходження Dirt в економіку:</h4>
+            <ol style={{ paddingLeft: "1.2rem", lineHeight: "1.8", fontSize: "0.9rem" }}>
+              <li><b>Майнінг Черв'яків Гравців:</b> Прибуток = `(hashRate + equipmentBonus) × amortFactor`. При зростанні курсу USD виробіток м'яко амортизується для запобігання гіперінфляції.</li>
+              <li><b>Видобуток Стратегічного Резерву ЦБ:</b> Черв'яки, що знаходяться у резерві ЦБ, щохвилини видобувають Dirt безпосередньо у **Bailout Fund**, забезпечуючи ліквідність держави.</li>
+              <li><b>Програма QE (Кількісне Пом'якшення):</b> При дефляції (інфляція &lt; -1.0%) ЦБ друкує нові Dirt (до 0.5% M2) та розподіляє їх серед активних гравців.</li>
+              <li><b>Бонус Коаліцій:</b> Учасники коаліцій отримують **+5%** надбавку до виробітку.</li>
+            </ol>
+          </div>
+        )}
+
+        {/* === 3. ЦЕНТРАЛЬНИЙ БАНК ТА МОНЕТАРНА ПОЛІТИКА === */}
+        {activeTab === "centralbank" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>🏛️ Монетарна Політика Центрального Банку</h3>
+            <p style={{ lineHeight: "1.6" }}>
+              Центральний Банк діє як автоматичний макроекономічний регулятор, використовуючи 5 основних інструментів:
+            </p>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.2rem", marginTop: "1rem" }}>
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1.2rem", borderRadius: "12px", borderLeft: "4px solid #ffb000" }}>
+                <h4 style={{ margin: "0 0 6px" }}>1. Облікова (Ключова) Ставка ЦБ</h4>
+                <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
+                  При інфляції &gt; 3% ЦБ підвищує ставку (до 25%). Кредити дорожчають, зменшуючи пропозицію грошей та стримуючи ціни.
+                  При дефляції &lt; -1% ставка знижується для стимулювання позик.
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1.2rem", borderRadius: "12px", borderLeft: "4px solid #00ffaa" }}>
+                <h4 style={{ margin: "0 0 6px" }}>2. Стратегічний Резерв Черв'яків & QT (Кількісне Посилення)</h4>
+                <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
+                  ЦБ утримує Стратегічний Резерв з таргетним лімітом у <b>15 черв'яків</b> та подушкою ліквідності не менше <b>25,000 Dirt</b>.
+                  Під час високої інфляції (&gt; 3%) ЦБ <b>НЕ купує</b>, а <b>виставляє черв'яків на ринок (QT)</b>. Гроші від їх покупки гравцями вилучаються з обігу у Bailout Fund (Money Burning).
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1.2rem", borderRadius: "12px", borderLeft: "4px solid #0070ff" }}>
+                <h4 style={{ margin: "0 0 6px" }}>3. Програма QE (Кількісне Пом'якшення / Друк Грошей)</h4>
+                <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
+                  Запускається лише при падінні інфляції нижче -1.0%. ЦБ випускає нові Dirt та розподіляє їх пропорційно балансам гравців.
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1.2rem", borderRadius: "12px", borderLeft: "4px solid #a000ff" }}>
+                <h4 style={{ margin: "0 0 6px" }}>4. Антиінфляційні Облігації ЦБ ("Облігації Ґрунту")</h4>
+                <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
+                  Гравці заморожують Dirt на <b>15 хвилин</b> під <b>+12% прибутку</b>. Виплати (основна сума + 12%) здійснюються строго з ліквідного Bailout Fund ЦБ.
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1.2rem", borderRadius: "12px", borderLeft: "4px solid #ff0055" }}>
+                <h4 style={{ margin: "0 0 6px" }}>5. Податок на Розкіш (Luxury Wealth Tax)</h4>
+                <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
+                  З балансів понад 50,000 Dirt щохвилини автоматично стягується **1.5% надлишку** у Bailout Fund ЦБ, запобігаючи надмірній концентрації капіталу.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* === 4. ІНФЛЯЦІЯ ТА ДЕНОМІНАЦІЯ === */}
+        {activeTab === "inflation" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>📈 Інфляційні Механізми та Деномінація Валюти</h3>
+            <p style={{ lineHeight: "1.6" }}>
+              Курси USD та EUR змінюються щохвилини під впливом сумарного виробітку черв'яків, обсягу емісії та ринкового попиту:
+            </p>
+            <div style={{ background: "rgba(0,0,0,0.04)", padding: "1rem", borderRadius: "10px", margin: "1rem 0", fontSize: "0.85rem" }}>
+              <code>rawInflation = ((currentUSD - prevUSD) / prevUSD) × 100</code><br />
+              <code>smoothedInflation = prevInflation × 0.7 + rawInflation × 0.3 (EMA)</code>
+            </div>
+
+            <h4 style={{ marginTop: "1.5rem" }}>💥 Деномінація при Гіперінфляції (USD &gt; 150.0):</h4>
+            <p style={{ lineHeight: "1.6", color: "var(--text-muted)", fontSize: "0.9rem" }}>
+              Якщо через надмірну емісію курс USD перевищує 150.0 Dirt, ЦБ оголошує надзвичайний стан та проводить **деномінацію**:
+            </p>
+            <ul style={{ paddingLeft: "1.2rem", lineHeight: "1.8", fontSize: "0.9rem" }}>
+              <li>Усі баланси гравців та банків діляться на 10.</li>
+              <li>Курси скидаються до базових: 1 USD = 40 Dirt, 1 EUR = 42.5 Dirt.</li>
+              <li>Випускається нова версія валюти (наприклад: <code>Dirt v2.0</code>, <code>Dirt v3.0</code>).</li>
+            </ul>
+          </div>
+        )}
+
+        {/* === 5. КОМЕРЦІЙНІ БАНКИ ТА RRR === */}
+        {activeTab === "banks" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>🏦 Комерційні Банки & Норматив Резервування (RRR)</h3>
+            <p style={{ lineHeight: "1.6" }}>
+              Будь-який гравець із балансом понад 50,000 Dirt може заснувати власну банківську установу та видавати кредити під відсоток.
+            </p>
+
+            <h4 style={{ marginTop: "1.2rem" }}>Норматив Обов'язкових Резервів (RRR - 25%):</h4>
+            <p style={{ lineHeight: "1.6", fontSize: "0.9rem" }}>
+              Кожен банк зобов'язаний утримувати у своєму резерві не менше **25% від загальної суми виданих кредитів**.
+            </p>
+
+            <div style={{ background: "rgba(255,0,85,0.08)", border: "1px solid var(--rarity-boss)", padding: "1rem", borderRadius: "10px", marginTop: "1rem" }}>
+              <b style={{ color: "var(--rarity-boss)" }}>🏚️ Умова Банкрутства Банку:</b>
+              <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                Якщо резерви банку падають нижче **1,000 Dirt**, Центральний Банк автоматично відкликає ліцензію банку, оголошує його банкрутом та публікує новину в офіційній пресі.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* === 6. КОАЛІЦІЇ === */}
+        {activeTab === "coalitions" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>🛡️ Коаліції, Лідери та Запити на Вступ</h3>
+            <p style={{ lineHeight: "1.6" }}>
+              Коаліції об'єднують гравців для досягнення максимального виробітку Dirt та ведення спільної економічної політики.
+            </p>
+
+            <ul style={{ paddingLeft: "1.2rem", lineHeight: "1.8", fontSize: "0.9rem" }}>
+              <li><b>Лідерство:</b> Засновник коаліції стає її лідером (👑). Лише лідер приймає або відхиляє запити на вступ та може виключати учасників.</li>
+              <li><b>Приватні Запити:</b> Вступ відбувається строго через подання запиту (`CoalitionRequest`), який схвалює лідер.</li>
+              <li><b>Приватний Чат:</b> Чат коаліції захищений та доступний строго членам даної коаліції.</li>
+              <li><b>Пільги:</b> Усі члени коаліції отримують **+5% надбавку** до виробітку черв'яків.</li>
+            </ul>
+          </div>
+        )}
+
+        {/* === 7. ПРЕСА ТА СКАРГИ === */}
+        {activeTab === "press" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>📰 Преса, Регулювання та Подання Скарг</h3>
+            <p style={{ lineHeight: "1.6" }}>
+              У грі працюють офіційні урядові випуски та приватні газетні видавництва гравців (вартість ліцензії — 10,000 Dirt).
+            </p>
+
+            <h4 style={{ marginTop: "1.2rem" }}>Правила Регулятора Преси:</h4>
+            <ol style={{ paddingLeft: "1.2rem", lineHeight: "1.8", fontSize: "0.9rem" }}>
+              <li><b>Дедуплікація скарг:</b> 1 гравець має право подати лише 1 скаргу на кожну конкретну статтю.</li>
+              <li><b>Вилучення статті:</b> Після 3 скарг від різних людей конкретна стаття вилучається з випуску (`isDeleted: true`).</li>
+              <li><b>Закриття видавництва:</b> Приватна газета закривається регулятором лише при отриманні **5 унікальних скарг від різних людей** на її статті. Штраф розблокування: **15,000 Dirt** у Bailout Fund.</li>
+              <li><b>Офіційні газети:</b> Офіційні газети недоторканні від закриття (але 5% їх статей можуть містити приховані похибки для аналізу гравцями).</li>
+            </ol>
+          </div>
+        )}
+
+        {/* === 8. ПОРАДИ ТА СТРАТЕГІЇ === */}
+        {activeTab === "tips" && (
+          <div className="glass-panel" style={{ padding: "1.8rem" }}>
+            <h3 style={{ color: "var(--primary)", margin: "0 0 1rem" }}>💡 Стратегії Багатства та Захисту від Інфляції</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "1rem" }}>
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1rem", borderRadius: "10px" }}>
+                <b>📈 Захист від інфляції</b>
+                <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                  Купуйте Облігації ЦБ (+12% за 15 хв) або вкладайте ліквідні Dirt у прокачку рівнів черв'яків (+10% permanent).
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1rem", borderRadius: "10px" }}>
+                <b>🔄 Торгівля на P2P</b>
+                <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                  Обговорюйте угоди в приватному чаті трейду. Після завершення обміну чат зберігається для аудиту.
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,0,0,0.03)", padding: "1rem", borderRadius: "10px" }}>
+                <b>⚖️ Контроль Боргів</b>
+                <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                  Завжди гасіть кредити до закінчення 5 хвилин. Невиплата призведе до конфіскації черв'яка ЦБ!
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Кнопка переходу до Агентства */}
+        <div style={{ textAlign: "center", marginTop: "2rem" }}>
           <Link href="/agency" className="btn">
             🛡️ Перейти в Агентство Оцінки Ризиків
           </Link>
