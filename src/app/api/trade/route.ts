@@ -58,8 +58,22 @@ export async function PUT(req: Request) {
     const { offerId, action } = await req.json(); 
 
     const offer = await prisma.tradeOffer.findUnique({ where: { id: offerId } });
-    if (!offer || offer.receiverId !== userId || offer.status !== "PENDING") {
+    if (!offer || offer.status !== "PENDING") {
       return NextResponse.json({ message: "Invalid offer" }, { status: 400 });
+    }
+
+    // Скасувати може тільки відправник
+    if (action === "CANCEL") {
+      if (offer.senderId !== userId) {
+        return NextResponse.json({ message: "Лише відправник може скасувати пропозицію" }, { status: 403 });
+      }
+      await prisma.tradeOffer.update({ where: { id: offerId }, data: { status: "CANCELLED" } });
+      return NextResponse.json({ message: "Скасовано" });
+    }
+
+    // Прийняти/Відхилити може лише отримувач
+    if (offer.receiverId !== userId) {
+      return NextResponse.json({ message: "Немає доступу" }, { status: 403 });
     }
 
     if (action === "REJECT") {
