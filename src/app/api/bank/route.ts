@@ -10,7 +10,11 @@ export async function GET() {
     const session = await getServerSession(authOptions);
     const userId = (session?.user as any)?.id;
 
-    const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
+    const [cb, state] = await Promise.all([
+      prisma.centralBank.findUnique({ where: { id: "singleton" } }),
+      prisma.systemState.findUnique({ where: { id: "singleton" } })
+    ]);
+
     const banks = await prisma.bank.findMany({
       include: {
         owner: { select: { username: true } },
@@ -27,11 +31,11 @@ export async function GET() {
 
     const cbReserveWorms = await prisma.worm.findMany({
       where: { ownerId: null, isForSale: false },
-      take: 20,
+      take: 50,
       orderBy: { hashRate: 'desc' }
     });
 
-    return NextResponse.json({ centralBank: cb, banks, myLoans, myBonds, cbReserveWorms });
+    return NextResponse.json({ centralBank: cb, systemState: state, banks, myLoans, myBonds, cbReserveWorms });
   } catch (error) {
     return NextResponse.json({ message: "Error" }, { status: 500 });
   }

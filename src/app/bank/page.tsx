@@ -92,11 +92,101 @@ export default function BankPage() {
   const activeBanks = banks.filter(b => !b.isBankrupt && !b.isClosedByCB);
   const bankruptBanks = banks.filter(b => b.isBankrupt || b.isClosedByCB);
 
+  const state = data?.systemState;
+  const inflation = state?.inflationRate ?? 0;
+  const qeActive = cb?.qeActive ?? false;
+  const reserveCount = cbReserveWorms.length;
+
+  let cbPriority = {
+    title: "🟢 Стійкий Нейтральний Режим (Price Stability)",
+    badge: "ЦІНОВА СТАБІЛЬНІСТЬ",
+    color: "#00ff88",
+    bg: "rgba(0, 255, 136, 0.08)",
+    border: "rgba(0, 255, 136, 0.4)",
+    objective: "Головна задача: Забезпечення цінової стабільності Dirt та нагляд за нормативом RRR (25%) банків.",
+    actions: `ЦБ утримує нейтральну облікову ставку (${cbRate}%), виплачує відсотки по облігаціях (+12%) та планово підтримує резерви.`
+  };
+
+  if (qeActive || inflation < -1.0) {
+    cbPriority = {
+      title: "🔵 Кількісне Пом'якшення (QE / Стимулювання Ринку)",
+      badge: "ЕМІСІЯ ТА СТИМУЛЮВАННЯ",
+      color: "#0070ff",
+      bg: "rgba(0, 112, 255, 0.08)",
+      border: "rgba(0, 112, 255, 0.4)",
+      objective: "Головна задача: Подолання дефляційної спіралі та вливання ліквідності в економіку.",
+      actions: `ЦБ знизив ключову ставку до ${cbRate}%, активував емісію Dirt та надає стимулювальні субсидії гравцям.`
+    };
+  } else if (inflation > 5.0) {
+    cbPriority = {
+      title: "🔴 Боротьба з Гіперінфляцією (QT / Знеструмлення Ринку)",
+      badge: "КРИЗОВИЙ АНТИІНФЛЯЦІЙНИЙ СТАН",
+      color: "#ff3333",
+      bg: "rgba(255, 51, 51, 0.08)",
+      border: "rgba(255, 51, 51, 0.4)",
+      objective: "Головна задача: Негайне вилучення надлишкових Dirt з обігу для порятунку купівельної спроможності.",
+      actions: `ЦБ підняв облікову ставку до ${cbRate}%, призупинив викуп майна та проводитиме QT — продаж черв'яків зі Резерву для спалення Dirt.`
+    };
+  } else if (inflation > 3.0) {
+    cbPriority = {
+      title: "🟡 Помірне Стримування Інфляції (Tightening)",
+      badge: "ПОСИЛЕННЯ МОНЕТАРНОЇ ПОЛІТИКИ",
+      color: "#ffb000",
+      bg: "rgba(255, 176, 0, 0.08)",
+      border: "rgba(255, 176, 0, 0.4)",
+      objective: "Головна задача: Запобігання розгону інфляції та зв'язування вільної ліквідності у державні облігації.",
+      actions: `ЦБ підвищив ключову ставку до ${cbRate}% та закликає гравців купувати Антиінфляційні Облігації (+12% за 15 хв).`
+    };
+  } else if (reserveCount < 15 && (cb?.bailoutFund ?? 0) > 25000) {
+    cbPriority = {
+      title: "🟢 Раціональне Накопичення Стратегічного Резерву",
+      badge: "НАКОПИЧЕННЯ АКТИВІВ",
+      color: "#00ffaa",
+      bg: "rgba(0, 255, 170, 0.08)",
+      border: "rgba(0, 255, 170, 0.4)",
+      objective: `Головна задача: Поповнення Стратегічного Резерву черв'яків ЦБ (поточно: ${reserveCount}/15).`,
+      actions: `ЦБ викуповує з ринку найвигідніші за ціною лоти, які формують золотовалютний резерв держави та видобувають Dirt у Bailout Fund.`
+    };
+  }
+
   return (
-    <div className="container">
-      <div style={{ marginBottom: "2rem" }}>
-        <h1 style={{ color: "var(--primary)", margin: 0 }}>🏛️ Центральний Банк Черв'яків</h1>
-        <p style={{ color: "var(--text-muted)", marginTop: "4px" }}>
+    <div className="container" style={{ width: "100%", maxWidth: "1000px", margin: "0 auto", padding: "1rem" }}>
+      {/* 🎯 Верхній Активний Баннер Пріоритету та Задачі ЦБ */}
+      {!loading && (
+        <div className="glass-panel" style={{
+          padding: "1.2rem 1.5rem",
+          marginBottom: "1.5rem",
+          background: cbPriority.bg,
+          border: `2px solid ${cbPriority.border}`,
+          borderRadius: "16px"
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.8rem", marginBottom: "0.5rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span style={{ fontSize: "0.75rem", fontWeight: "bold", background: cbPriority.color, color: "#000", padding: "3px 10px", borderRadius: "12px", textTransform: "uppercase" }}>
+                {cbPriority.badge}
+              </span>
+              <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>● Поточний статус ЦБ</span>
+            </div>
+            <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+              Інфляція: <b>{inflation >= 0 ? "+" : ""}{inflation.toFixed(2)}%</b> | Ставка: <b>{cbRate}%</b>
+            </span>
+          </div>
+
+          <h3 style={{ margin: "0 0 0.4rem", color: cbPriority.color, fontSize: "1.2rem" }}>
+            {cbPriority.title}
+          </h3>
+          <p style={{ margin: "0 0 4px", fontSize: "0.95rem", fontWeight: "bold", color: "var(--text-main)" }}>
+            🎯 {cbPriority.objective}
+          </p>
+          <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
+            ⚙️ <b>Поточна діяльність:</b> {cbPriority.actions}
+          </p>
+        </div>
+      )}
+
+      <div style={{ marginBottom: "1.5rem" }}>
+        <h1 style={{ color: "var(--primary)", margin: 0, fontSize: "1.6rem" }}>🏛️ Центральний Банк Черв'яків</h1>
+        <p style={{ color: "var(--text-muted)", marginTop: "4px", fontSize: "0.9rem" }}>
           Монетарна система, боротьба з інфляцією, кредити, облігації та державний резерв.
         </p>
       </div>
