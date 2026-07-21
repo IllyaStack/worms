@@ -28,7 +28,7 @@ export async function POST(req: Request) {
 
       const newBank = await tx.bank.create({
         data: {
-          name: name || `${session.user.name}'s Bank`,
+          name: name || `${session.user?.name || 'Player'}'s Bank`,
           reserve,
           interestRate: Number(interestRate) || 8.0,
           ownerId: userId
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     await prisma.news.create({
       data: {
         title: `🏦 Засновано новий Приватний Банк: ${bank.name}!`,
-        content: `Гравець ${session.user.name} створив комерційний банк з резервом у ${reserve} Dirt під контролем Центрабанку.`,
+        content: `Гравець ${session.user?.name || 'Player'} створив комерційний банк з резервом у ${reserve} Dirt під контролем Центрабанку.`,
         category: "BANK"
       }
     });

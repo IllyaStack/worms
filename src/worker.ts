@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { PrismaClient, Rarity } from './generated/prisma/client.ts';
+import { PrismaClient, Rarity } from './generated/prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
 import cron from 'node-cron';

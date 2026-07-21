@@ -34,7 +34,7 @@ export async function POST(req: Request) {
 
       // Визначаємо нагороду
       const rand = Math.random();
-      let rarity = Rarity.COMMON;
+      let rarity: Rarity = Rarity.COMMON;
       let hashRate = 1;
       let name = "";
 
