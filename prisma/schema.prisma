@@ -79,12 +79,15 @@ model ChatMessage {
 }
 
 model CentralBank {
-  id          String   @id @default("singleton")
-  keyRate     Float    @default(5.0)  // Ключова ставка (%)
-  bailoutFund Float    @default(100000)// Фонд порятунку банків
-  gdp         Float    @default(500000)// ВВП країни черв'яків
-  totalLoans  Float    @default(0)
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default("singleton")
+  keyRate       Float    @default(5.0)   // Ключова ставка (%)
+  bailoutFund   Float    @default(100000)// Фонд порятунку банків
+  gdp           Float    @default(500000)// ВВП країни черв'яків
+  totalLoans    Float    @default(0)
+  totalPrinted  Float    @default(0)    // Всього надруковано грошей ЦБ (QE)
+  reserveRatio  Float    @default(25.0) // Норматив обов'язкових резервів банків (%)
+  qeActive      Boolean  @default(false)// Чи активна програма кількісного пом'якшення
+  updatedAt     DateTime @updatedAt
 }
 
 model Bank {
@@ -186,12 +189,16 @@ model TradeOffer {
 
 model SystemState {
   id              String   @id @default("singleton")
-  usdRate         Float    @default(40.0) // Поточний курс USD
-  eurRate         Float    @default(42.0) // Поточний курс EUR
-  currencyName    String   @default("Dirt") // Назва валюти
+  usdRate         Float    @default(40.0)
+  eurRate         Float    @default(42.0)
+  prevUsdRate     Float    @default(40.0)  // Попередній курс для розрахунку тренду
+  inflationRate   Float    @default(0.0)   // Поточний рівень інфляції (%)
+  moneySupply     Float    @default(0.0)   // Загальна грошова маса в обігу
+  currencyName    String   @default("Dirt")
   currencyVersion Int      @default(1)
   updatedAt       DateTime @updatedAt
 }
+
 
 enum TradeStatus {
   PENDING
