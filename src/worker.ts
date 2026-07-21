@@ -129,8 +129,7 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
 
   const newGdp = Math.round(totalUserMoney + totalBankReserves + totalCoalitionMoney + bailout + (totalSupplyRate * 200));
 
-  // Динамічна щохвилинна зміна ключової ставки ЦБ
-  const rateDelta = (Math.random() * 0.8 - 0.35); // від -0.35% до +0.45%
+  const rateDelta = (Math.random() * 0.8 - 0.35);
   let newKeyRate = Math.min(30.0, Math.max(2.0, cb.keyRate + rateDelta));
 
   await prisma.centralBank.update({
@@ -138,30 +137,30 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
     data: { keyRate: newKeyRate, gdp: newGdp }
   });
 
-  // Завжди ротувати маркетплейс (Черв'яки & Екіпірування)
-  const systemWormsCount = await prisma.worm.count({ where: { ownerId: null, isForSale: true } });
-  if (systemWormsCount < 10) {
-    const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий"];
-    const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий"];
+  // Додавання маси лотів: 3 нові черв'яки + 3 нові екіпірування щохвилини
+  const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий", "Атомний", "Гігантський"];
+  const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий", "Бурильник"];
 
+  const newWorms = [];
+  for (let i = 0; i < 3; i++) {
     const rand = Math.random();
     let rarity: Rarity = Rarity.COMMON;
     let hashRate = 1;
     let price = 150;
 
-    if (rand > 0.97) {
+    if (rand > 0.96) {
       rarity = Rarity.ANICHKIN;
       hashRate = 0.1;
       price = 50000;
-    } else if (rand > 0.88) {
+    } else if (rand > 0.85) {
       rarity = Rarity.LEGENDARY;
       hashRate = Math.round((45 + Math.random() * 45) * 10) / 10;
       price = Math.round(hashRate * 120);
-    } else if (rand > 0.65) {
+    } else if (rand > 0.60) {
       rarity = Rarity.EPIC;
       hashRate = Math.round((12 + Math.random() * 13) * 10) / 10;
       price = Math.round(hashRate * 90);
-    } else if (rand > 0.35) {
+    } else if (rand > 0.30) {
       rarity = Rarity.RARE;
       hashRate = Math.round((4 + Math.random() * 4) * 10) / 10;
       price = Math.round(hashRate * 70);
@@ -175,31 +174,37 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
     const nameBase = names[Math.floor(Math.random() * names.length)];
     const name = rarity === Rarity.ANICHKIN ? `Особливий Анічкін #${Math.floor(Math.random() * 999)}` : `${namePrefix} ${nameBase} #${Math.floor(Math.random() * 999)}`;
 
-    await prisma.worm.create({
-      data: { name, rarity, hashRate, price, isForSale: true, ownerId: null }
+    newWorms.push({
+      name,
+      rarity,
+      hashRate,
+      price,
+      isForSale: true,
+      ownerId: null
     });
   }
 
-  const equipCount = await prisma.equipment.count({ where: { isForSale: true, ownerId: null } });
-  if (equipCount < 6) {
-    const templates = [
-      { name: "Типова Лопата", bonusRate: 2, price: 150 },
-      { name: "Посилена Шолом-Лопата", bonusRate: 5, price: 400 },
-      { name: "Електричний Бур", bonusRate: 12, price: 1000 },
-      { name: "Нітро-Гумусний Покращувач", bonusRate: 25, price: 2500 },
-      { name: "Лазерний Рихлитель 3000", bonusRate: 55, price: 6000 }
-    ];
-    const item = templates[Math.floor(Math.random() * templates.length)];
-    await prisma.equipment.create({
-      data: {
-        name: `${item.name} #${Math.floor(Math.random() * 999)}`,
-        bonusRate: item.bonusRate,
-        price: item.price,
-        isForSale: true,
-        ownerId: null
-      }
+  await prisma.worm.createMany({ data: newWorms });
+
+  const equipTemplates = [
+    { name: "Типова Лопата", bonusRate: 2, price: 150 },
+    { name: "Посилена Шолом-Лопата", bonusRate: 5, price: 400 },
+    { name: "Електричний Бур", bonusRate: 12, price: 1000 },
+    { name: "Нітро-Гумусний Покращувач", bonusRate: 25, price: 2500 },
+    { name: "Лазерний Рихлитель 3000", bonusRate: 55, price: 6000 }
+  ];
+  const newEquips = [];
+  for (let i = 0; i < 3; i++) {
+    const item = equipTemplates[Math.floor(Math.random() * equipTemplates.length)];
+    newEquips.push({
+      name: `${item.name} #${Math.floor(Math.random() * 999)}`,
+      bonusRate: item.bonusRate,
+      price: item.price,
+      isForSale: true,
+      ownerId: null
     });
   }
+  await prisma.equipment.createMany({ data: newEquips });
 
   // Перевірка прострочених кредитів
   const overdueLoans = await prisma.loan.findMany({
@@ -279,7 +284,7 @@ async function ensureBossExists() {
   }
 }
 
-console.log("Воркер запущено. Безперервна щохвилинна симуляція ставки ЦБ та оновлення лотів...");
+console.log("Воркер запущено. Масовий щохвилинний спавн 3 черв'яків + 3 екіпірувань...");
 ensureEconomyInitialized();
 ensureBossExists();
 

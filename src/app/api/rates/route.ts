@@ -5,8 +5,8 @@ import { Rarity } from "@/generated/prisma/client";
 export const dynamic = 'force-dynamic';
 
 async function autoTickIfStale(updatedAt: Date | undefined) {
-  // Оновлювати якщо минуло > 20 секунд
-  if (!updatedAt || (new Date().getTime() - new Date(updatedAt).getTime()) > 20000) {
+  // Оновлювати якщо минуло > 15 секунд
+  if (!updatedAt || (new Date().getTime() - new Date(updatedAt).getTime()) > 15000) {
     try {
       const allWorms = await prisma.worm.findMany({ where: { ownerId: { not: null } } });
       const totalSupplyRate = allWorms.reduce((acc, w) => acc + w.hashRate, 0);
@@ -66,30 +66,30 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         });
       }
 
-      // 2. Постійне щохвилинне поповнення та ротація маркетплейсу (Черв'яки & Екіпірування)
-      const systemWormsCount = await prisma.worm.count({ where: { ownerId: null, isForSale: true } });
-      if (systemWormsCount < 10) {
-        const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий"];
-        const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий"];
+      // 2. ГАРАНТОВАНЕ масове поповнення (по 3 нові черв'яки та 3 нових екіпірування щохвилини)
+      const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий", "Атомний", "Гігантський"];
+      const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий", "Бурильник"];
 
+      const newWorms = [];
+      for (let i = 0; i < 3; i++) {
         const rand = Math.random();
         let rarity: Rarity = Rarity.COMMON;
         let hashRate = 1;
         let price = 150;
 
-        if (rand > 0.97) {
+        if (rand > 0.96) {
           rarity = Rarity.ANICHKIN;
           hashRate = 0.1;
           price = 50000;
-        } else if (rand > 0.88) {
+        } else if (rand > 0.85) {
           rarity = Rarity.LEGENDARY;
           hashRate = Math.round((45 + Math.random() * 45) * 10) / 10;
           price = Math.round(hashRate * 120);
-        } else if (rand > 0.65) {
+        } else if (rand > 0.60) {
           rarity = Rarity.EPIC;
           hashRate = Math.round((12 + Math.random() * 13) * 10) / 10;
           price = Math.round(hashRate * 90);
-        } else if (rand > 0.35) {
+        } else if (rand > 0.30) {
           rarity = Rarity.RARE;
           hashRate = Math.round((4 + Math.random() * 4) * 10) / 10;
           price = Math.round(hashRate * 70);
@@ -103,31 +103,38 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         const nameBase = names[Math.floor(Math.random() * names.length)];
         const name = rarity === Rarity.ANICHKIN ? `Особливий Анічкін #${Math.floor(Math.random() * 999)}` : `${namePrefix} ${nameBase} #${Math.floor(Math.random() * 999)}`;
 
-        await prisma.worm.create({
-          data: { name, rarity, hashRate, price, isForSale: true, ownerId: null }
+        newWorms.push({
+          name,
+          rarity,
+          hashRate,
+          price,
+          isForSale: true,
+          ownerId: null
         });
       }
 
-      const equipCount = await prisma.equipment.count({ where: { isForSale: true, ownerId: null } });
-      if (equipCount < 6) {
-        const templates = [
-          { name: "Типова Лопата", bonusRate: 2, price: 150 },
-          { name: "Посилена Шолом-Лопата", bonusRate: 5, price: 400 },
-          { name: "Електричний Бур", bonusRate: 12, price: 1000 },
-          { name: "Нітро-Гумусний Покращувач", bonusRate: 25, price: 2500 },
-          { name: "Лазерний Рихлитель 3000", bonusRate: 55, price: 6000 }
-        ];
-        const item = templates[Math.floor(Math.random() * templates.length)];
-        await prisma.equipment.create({
-          data: {
-            name: `${item.name} #${Math.floor(Math.random() * 999)}`,
-            bonusRate: item.bonusRate,
-            price: item.price,
-            isForSale: true,
-            ownerId: null
-          }
+      await prisma.worm.createMany({ data: newWorms });
+
+      // Додаємо 3 нові одиниці екіпірування
+      const equipTemplates = [
+        { name: "Типова Лопата", bonusRate: 2, price: 150 },
+        { name: "Посилена Шолом-Лопата", bonusRate: 5, price: 400 },
+        { name: "Електричний Бур", bonusRate: 12, price: 1000 },
+        { name: "Нітро-Гумусний Покращувач", bonusRate: 25, price: 2500 },
+        { name: "Лазерний Рихлитель 3000", bonusRate: 55, price: 6000 }
+      ];
+      const newEquips = [];
+      for (let i = 0; i < 3; i++) {
+        const item = equipTemplates[Math.floor(Math.random() * equipTemplates.length)];
+        newEquips.push({
+          name: `${item.name} #${Math.floor(Math.random() * 999)}`,
+          bonusRate: item.bonusRate,
+          price: item.price,
+          isForSale: true,
+          ownerId: null
         });
       }
+      await prisma.equipment.createMany({ data: newEquips });
 
       // 3. Прострочені кредити
       const overdueLoans = await prisma.loan.findMany({
