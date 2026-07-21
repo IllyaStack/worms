@@ -26,6 +26,7 @@ export async function GET() {
     const newspapers = await prisma.newspaper.findMany({
       include: {
         articles: {
+          where: { isDeleted: false },
           orderBy: { createdAt: 'desc' },
           take: 50
         },
@@ -96,24 +97,58 @@ export async function POST(req: Request) {
       return NextResponse.json(article);
     }
 
-    // Подати скаргу на фейкову статтю
+    // Подати скаргу на статтю
     if (action === "REPORT") {
       const article = await prisma.article.findUnique({ where: { id: articleId }, include: { newspaper: true } });
-      if (!article) return NextResponse.json({ message: "Статтю не знайдено" }, { status: 400 });
+      if (!article || article.isDeleted) return NextResponse.json({ message: "Статтю не знайдено" }, { status: 400 });
+
+      // Перевіряємо чи користувач вже скаржився на цю статтю
+      const existingReport = await prisma.articleReport.findUnique({
+        where: { articleId_userId: { articleId, userId } }
+      });
+      if (existingReport) {
+        return NextResponse.json({ message: "Ви вже подали скаргу на цю статтю!" }, { status: 400 });
+      }
+
+      // Створюємо запис про скаргу та інкрементуємо
+      await prisma.articleReport.create({
+        data: { articleId, userId }
+      });
 
       const updatedArticle = await prisma.article.update({
         where: { id: articleId },
         data: { reportsCount: { increment: 1 } }
       });
 
-      if (updatedArticle.reportsCount >= 3 && article.isFake && !article.newspaper.isOfficial) {
-        await prisma.newspaper.update({
-          where: { id: article.newspaperId },
-          data: { isClosed: true }
+      // 1. Після 3 скарг від РІЗНИХ користувачів — статтю вилучають (isDeleted: true)
+      if (updatedArticle.reportsCount >= 3) {
+        await prisma.article.update({
+          where: { id: articleId },
+          data: { isDeleted: true }
         });
       }
 
-      return NextResponse.json({ message: "Дякуємо! Скаргу прийнято регулятором." });
+      // 2. Лише для ПРИВАТНИХ газет: якщо загальна кількість скарг від РІЗНИХ людей > 5 — газету закривають!
+      if (!article.newspaper.isOfficial) {
+        const uniqueReporters = await prisma.articleReport.findMany({
+          where: { article: { newspaperId: article.newspaperId } },
+          select: { userId: true },
+          distinct: ['userId']
+        });
+
+        if (uniqueReporters.length >= 5) {
+          await prisma.newspaper.update({
+            where: { id: article.newspaperId },
+            data: { isClosed: true }
+          });
+        }
+      }
+
+      return NextResponse.json({
+        message: updatedArticle.reportsCount >= 3
+          ? "Статтю вилучено з видавництва через численні скарги!"
+          : "Дякуємо! Скаргу прийнято регулятором."
+      });
     }
 
     // Сплатити штраф ЦБ за закриту газету (15,000 Dirt)

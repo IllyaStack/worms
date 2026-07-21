@@ -29,6 +29,7 @@ model User {
   receivedOffers   TradeOffer[]  @relation("ReceivedOffers")
   sentMessages     ChatMessage[] @relation("SentMessages")
   receivedMessages ChatMessage[] @relation("ReceivedMessages")
+  articleReports   ArticleReport[]
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 }
@@ -140,15 +141,28 @@ model Newspaper {
 }
 
 model Article {
-  id           String    @id @default(uuid())
+  id           String          @id @default(uuid())
   newspaperId  String
-  newspaper    Newspaper @relation(fields: [newspaperId], references: [id])
+  newspaper    Newspaper       @relation(fields: [newspaperId], references: [id])
   title        String
   content      String
-  category     String    // "FINANCE", "ANALYSIS", "YELLOW", "CB"
-  isFake       Boolean   @default(false)
-  reportsCount Int       @default(0)
-  createdAt    DateTime  @default(now())
+  category     String          // "FINANCE", "ANALYSIS", "YELLOW", "CB"
+  isFake       Boolean         @default(false)
+  isDeleted    Boolean         @default(false)
+  reportsCount Int             @default(0)
+  reports      ArticleReport[]
+  createdAt    DateTime        @default(now())
+}
+
+model ArticleReport {
+  id        String   @id @default(uuid())
+  articleId String
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([articleId, userId])
 }
 
 model News {

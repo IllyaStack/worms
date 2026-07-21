@@ -119,43 +119,44 @@ async function runMonetaryPolicy() {
     console.log(`[QE] Надруковано і розподілено ${moneyPrintedThisTick.toFixed(0)} Dirt серед гравців.`);
   }
 
-  // ── 5. CB Worm Buying — ЦБ купує черв'яків для Стратегічного Резерву ──────
-  // Купує COMMON / RARE / EPIC з P2P ринку (не BOSS / ANICHKIN / CHARLIE_KIRKA)
-  // Умова: bailout > 15,000 Dirt і є доступні черв'яки
-  if (cb.bailoutFund + bailoutDelta > 15000) {
-    // Скільки черв'яків купити за тік: 1–3, залежно від розміру фонду
-    const maxBuys = cb.bailoutFund > 100000 ? 3 : cb.bailoutFund > 50000 ? 2 : 1;
+  // ── 5. CB Worm Buying — ЦБ купує черв'яків із загального ринку ───────────
+  // Купує COMMON / RARE / EPIC з загального ринку (і системного, і від гравців)
+  // Умова: bailoutFund > 10,000 Dirt і є лоти на продаж
+  if (cb.bailoutFund + bailoutDelta > 10000) {
+    const maxBuys = cb.bailoutFund > 100000 ? 3 : cb.bailoutFund > 30000 ? 2 : 1;
 
     const wormsForSale = await prisma.worm.findMany({
       where: {
         isForSale: true,
-        ownerId: { not: null },
         rarity: { in: [Rarity.COMMON, Rarity.RARE, Rarity.EPIC] },
-        price: { not: null, lte: Math.min(5000, (cb.bailoutFund + bailoutDelta) * 0.05) }
+        price: { not: null, lte: Math.min(10000, (cb.bailoutFund + bailoutDelta) * 0.1) }
       },
-      orderBy: { hashRate: 'desc' }, // Купує найбільш продуктивних
+      orderBy: { hashRate: 'desc' },
       take: maxBuys
     });
 
     for (const worm of wormsForSale) {
-      if (!worm.price || !worm.ownerId) continue;
+      if (!worm.price) continue;
       if (cb.bailoutFund + bailoutDelta < worm.price) continue;
 
-      // Платимо продавцю з Bailout Fund, забираємо черв'яка до резерву ЦБ
-      await prisma.user.update({
-        where: { id: worm.ownerId },
-        data: { balance: { increment: worm.price } }
-      });
+      // Якщо черв'як від гравця — виплачуємо йому Dirt з Bailout Fund
+      if (worm.ownerId) {
+        await prisma.user.update({
+          where: { id: worm.ownerId },
+          data: { balance: { increment: worm.price } }
+        });
+      }
+
+      // Переміщуємо черв'яка в Резервний Фонд ЦБ
       await prisma.worm.update({
         where: { id: worm.id },
         data: { ownerId: null, isForSale: false, price: null }
       });
-      bailoutDelta -= worm.price;
 
-      console.log(`[CB Reserve] Куплено "${worm.name}" (${worm.rarity}) за ${worm.price} Dirt.`);
+      bailoutDelta -= worm.price;
+      console.log(`[CB Reserve] Куплено "${worm.name}" (${worm.rarity}) за ${worm.price} Dirt до резерву ЦБ.`);
     }
   }
-
 
   // ── 6. Luxury wealth tax (>50,000 Dirt) ─────────────────────────────────
   const richUsers = await prisma.user.findMany({ where: { balance: { gt: 50000 } }, select: { id: true, balance: true } });
@@ -187,18 +188,18 @@ async function runMonetaryPolicy() {
         }
       });
     } else if (bank.reserve < minReserve) {
-      // Warn (future: fine bank)
       console.log(`[RRR] Банк "${bank.name}" не дотримується нормативу резервів (${bank.reserve.toFixed(0)} < ${minReserve.toFixed(0)})`);
     }
   }
 
-  // ── 8. Bond maturity payouts ─────────────────────────────────────────────
+  // ── 8. Bond maturity payouts (Фінансовий патч: виплати з Bailout Fund) ───
   const maturedBonds = await prisma.bond.findMany({ where: { dueDate: { lt: new Date() } } });
   for (const bond of maturedBonds) {
     const payout = Math.round(bond.amount * (1 + bond.interestRate / 100));
     await prisma.user.update({ where: { id: bond.userId }, data: { balance: { increment: payout } } });
     await prisma.bond.delete({ where: { id: bond.id } });
-    bailoutDelta -= bond.amount; // return the principal from fund
+    // Віднімаємо ПОВНУ виплату (principal + 12% прибутку) з резерву ЦБ!
+    bailoutDelta -= payout;
   }
 
   // ── 9. Overdue loan enforcement ──────────────────────────────────────────

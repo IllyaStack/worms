@@ -198,3 +198,74 @@ input:focus {
   color: var(--primary);
   font-weight: bold;
 }
+
+/* 🎨 Бокові Декоративні Панелі Черв'яків (Десктоп) */
+.side-decor {
+  position: fixed;
+  top: 120px;
+  z-index: 10;
+  display: none; /* За замовчуванням приховано для мобільних */
+}
+
+@media (min-width: 1300px) {
+  .side-decor {
+    display: block;
+  }
+}
+
+.left-decor {
+  left: 20px;
+}
+
+.right-decor {
+  right: 20px;
+}
+
+.side-decor-card {
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 1rem 0.8rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+  transition: transform 0.3s ease;
+}
+
+.side-decor-card:hover {
+  transform: translateY(-5px) scale(1.03);
+}
+
+/* 📱 Повна Мобільна Адаптація */
+@media (max-width: 768px) {
+  .container {
+    padding: 1rem 0.8rem;
+  }
+
+  h1 {
+    font-size: 1.6rem !important;
+  }
+
+  h2 {
+    font-size: 1.3rem !important;
+  }
+
+  h3 {
+    font-size: 1.1rem !important;
+  }
+
+  .grid {
+    grid-template-columns: 1fr !important;
+    gap: 1rem !important;
+  }
+
+  .glass-panel {
+    padding: 1rem !important;
+    border-radius: 12px !important;
+  }
+
+  .btn {
+    padding: 8px 14px !important;
+    font-size: 0.8rem !important;
+  }
+}

@@ -50,6 +50,26 @@ export default function ChatPage() {
     }
   };
 
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.indexOf("image") !== -1) {
+        e.preventDefault();
+        const blob = item.getAsFile();
+        if (!blob) continue;
+        if (blob.size > 3 * 1024 * 1024) return alert("Скріншот занадто великий! Максимум 3 MB.");
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          setImageUrl(reader.result as string);
+        };
+        reader.readAsDataURL(blob);
+        break;
+      }
+    }
+  };
+
   const handleSend = async () => {
     if (!text.trim() && !imageUrl) return;
     if (!session) return alert("Спочатку увійдіть у систему!");
@@ -113,21 +133,25 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="container" style={{ maxWidth: "850px" }}>
+    <div className="container" style={{ maxWidth: "850px", width: "100%", padding: "1rem" }} onPaste={handlePaste}>
       <h2>💬 Чат Гравців з Підтримкою Скріншотів</h2>
-      <p style={{ color: "var(--text-muted)" }}>Обговорюйте угоди, показуйте скріншоти своїх черв'яків та тактики!</p>
+      <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+        Обговорюйте угоди, показуйте скріншоти свої черв'яків та тактики! <b>Вставка з буферу обміну (Ctrl+V) працює.</b>
+      </p>
 
       {/* Переключатель каналів */}
-      <div style={{ display: "flex", gap: "1rem", marginTop: "1.5rem" }}>
+      <div style={{ display: "flex", gap: "0.8rem", marginTop: "1.5rem" }}>
         <button
           className={`btn ${type === "GLOBAL" ? "" : "btn-secondary"}`}
           onClick={() => setType("GLOBAL")}
+          style={{ padding: "8px 16px", fontSize: "0.85rem" }}
         >
           🌐 Загальний Чат
         </button>
         <button
           className={`btn ${type === "COALITION" ? "" : "btn-secondary"}`}
           onClick={() => setType("COALITION")}
+          style={{ padding: "8px 16px", fontSize: "0.85rem" }}
         >
           🛡️ Чат Коаліції
         </button>
@@ -139,7 +163,7 @@ export default function ChatPage() {
         style={{
           marginTop: "1.5rem",
           height: "450px",
-          padding: "1.5rem",
+          padding: "1.2rem",
           overflowY: "auto",
           display: "flex",
           flexDirection: "column",
@@ -176,25 +200,29 @@ export default function ChatPage() {
       )}
 
       {/* Форма відправки */}
-      <div style={{ display: "flex", gap: "0.8rem", marginTop: "1rem", alignItems: "center" }}>
-        <label className="btn btn-secondary" style={{ cursor: "pointer", whiteSpace: "nowrap", padding: "10px 14px" }}>
-          📷 Скріншот
+      <div style={{ display: "flex", gap: "0.8rem", marginTop: "1rem", alignItems: "center", flexWrap: "wrap" }}>
+        <label className="btn btn-secondary" style={{ cursor: "pointer", whiteSpace: "nowrap", padding: "10px 14px", fontSize: "0.85rem" }}>
+          📷 Обрати Файл
           <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: "none" }} />
         </label>
         
         <input
           type="text"
-          placeholder="Введіть ваш текст або прикріпіть скріншот..."
+          placeholder="Введіть текст або вставте скріншот з буферу (Ctrl+V)..."
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          style={{ flex: 1 }}
+          onPaste={handlePaste}
+          style={{ flex: 1, minWidth: "200px" }}
         />
         
-        <button className="btn" onClick={handleSend}>
+        <button className="btn" onClick={handleSend} style={{ whiteSpace: "nowrap" }}>
           Надіслати
         </button>
       </div>
+      <p style={{ margin: "6px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>
+        💡 Підказка: Ви можете скопіювати будь-який скріншот і натиснути Ctrl+V у полі вводу.
+      </p>
     </div>
   );
 }
