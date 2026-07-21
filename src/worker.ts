@@ -118,7 +118,6 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
   const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
   if (!cb) return;
 
-  // Розрахунок абсолютно всієї грошової маси та активів (Повний ВВП)
   const users = await prisma.user.findMany({ select: { balance: true } });
   const banks = await prisma.bank.findMany({ select: { reserve: true } });
   const coalitions = await prisma.coalition.findMany({ select: { treasury: true } });
@@ -128,37 +127,78 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
   const totalCoalitionMoney = coalitions.reduce((acc, c) => acc + c.treasury, 0);
   const bailout = cb.bailoutFund;
 
-  // Повний ВВП (GDP) = усі баланси + усі резерви + фонд ЦБ + казна коаліцій + капіталізація виробітку черв'яків
   const newGdp = Math.round(totalUserMoney + totalBankReserves + totalCoalitionMoney + bailout + (totalSupplyRate * 200));
 
-  const moneySupplyM1 = totalUserMoney + totalBankReserves;
-
-  // Гнучка регуляція ключової ставки від USD, EUR, M1 та ВВП
-  let newKeyRate = cb.keyRate;
-  if (usdRate > 55 || eurRate > 58 || moneySupplyM1 > 500000) {
-    newKeyRate = Math.min(30.0, cb.keyRate + 0.6);
-  } else if (usdRate < 32 && eurRate < 35) {
-    newKeyRate = Math.max(2.0, cb.keyRate - 0.4);
-  }
+  // Динамічна щохвилинна зміна ключової ставки ЦБ
+  const rateDelta = (Math.random() * 0.8 - 0.35); // від -0.35% до +0.45%
+  let newKeyRate = Math.min(30.0, Math.max(2.0, cb.keyRate + rateDelta));
 
   await prisma.centralBank.update({
     where: { id: "singleton" },
     data: { keyRate: newKeyRate, gdp: newGdp }
   });
 
-  if (Math.abs(newKeyRate - cb.keyRate) >= 0.5) {
-    const officialPaper = await prisma.newspaper.findUnique({ where: { name: "Урядовий Фінансовий Вісник" } });
-    if (officialPaper) {
-      await prisma.article.create({
-        data: {
-          newspaperId: officialPaper.id,
-          title: `📊 Гнучка Політика ЦБ: ВВП = ${newGdp} Dirt | Ставка = ${newKeyRate.toFixed(1)}%`,
-          content: `Регулятор аналізує динаміку курсу USD (${usdRate.toFixed(1)}) та EUR (${eurRate.toFixed(1)}), а також грошову масу M1 (${Math.round(moneySupplyM1)} Dirt). Ключову ставку відкориговано.`,
-          category: "ANALYSIS",
-          isFake: false
-        }
-      });
+  // Завжди ротувати маркетплейс (Черв'яки & Екіпірування)
+  const systemWormsCount = await prisma.worm.count({ where: { ownerId: null, isForSale: true } });
+  if (systemWormsCount < 10) {
+    const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий"];
+    const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий"];
+
+    const rand = Math.random();
+    let rarity: Rarity = Rarity.COMMON;
+    let hashRate = 1;
+    let price = 150;
+
+    if (rand > 0.97) {
+      rarity = Rarity.ANICHKIN;
+      hashRate = 0.1;
+      price = 50000;
+    } else if (rand > 0.88) {
+      rarity = Rarity.LEGENDARY;
+      hashRate = Math.round((45 + Math.random() * 45) * 10) / 10;
+      price = Math.round(hashRate * 120);
+    } else if (rand > 0.65) {
+      rarity = Rarity.EPIC;
+      hashRate = Math.round((12 + Math.random() * 13) * 10) / 10;
+      price = Math.round(hashRate * 90);
+    } else if (rand > 0.35) {
+      rarity = Rarity.RARE;
+      hashRate = Math.round((4 + Math.random() * 4) * 10) / 10;
+      price = Math.round(hashRate * 70);
+    } else {
+      rarity = Rarity.COMMON;
+      hashRate = Math.round((1 + Math.random() * 2) * 10) / 10;
+      price = Math.round(hashRate * 50);
     }
+
+    const namePrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const nameBase = names[Math.floor(Math.random() * names.length)];
+    const name = rarity === Rarity.ANICHKIN ? `Особливий Анічкін #${Math.floor(Math.random() * 999)}` : `${namePrefix} ${nameBase} #${Math.floor(Math.random() * 999)}`;
+
+    await prisma.worm.create({
+      data: { name, rarity, hashRate, price, isForSale: true, ownerId: null }
+    });
+  }
+
+  const equipCount = await prisma.equipment.count({ where: { isForSale: true, ownerId: null } });
+  if (equipCount < 6) {
+    const templates = [
+      { name: "Типова Лопата", bonusRate: 2, price: 150 },
+      { name: "Посилена Шолом-Лопата", bonusRate: 5, price: 400 },
+      { name: "Електричний Бур", bonusRate: 12, price: 1000 },
+      { name: "Нітро-Гумусний Покращувач", bonusRate: 25, price: 2500 },
+      { name: "Лазерний Рихлитель 3000", bonusRate: 55, price: 6000 }
+    ];
+    const item = templates[Math.floor(Math.random() * templates.length)];
+    await prisma.equipment.create({
+      data: {
+        name: `${item.name} #${Math.floor(Math.random() * 999)}`,
+        bonusRate: item.bonusRate,
+        price: item.price,
+        isForSale: true,
+        ownerId: null
+      }
+    });
   }
 
   // Перевірка прострочених кредитів
@@ -173,19 +213,6 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
     if (loan.user.worms.length > 0) {
       const confiscated = loan.user.worms[0];
       await prisma.worm.delete({ where: { id: confiscated.id } });
-
-      const officialPaper = await prisma.newspaper.findUnique({ where: { name: "Урядовий Фінансовий Вісник" } });
-      if (officialPaper) {
-        await prisma.article.create({
-          data: {
-            newspaperId: officialPaper.id,
-            title: `⚖️ Конфіскація майна боржника ${loan.user.username}`,
-            content: `За невиплату кредиту сумою ${totalDebt} Dirt виконавча служба конфіскувала черв'яка '${confiscated.name}' у боржника ${loan.user.username}.`,
-            category: "FINANCE",
-            isFake: false
-          }
-        });
-      }
     } else {
       const banUntil = new Date(Date.now() + 5 * 60 * 1000);
       await prisma.user.update({
@@ -198,7 +225,6 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
   }
 
   // --- Витрати на утримання організацій (Upkeep Costs) ---
-  // 1. Утримання коаліцій (50 Dirt/хв з казны)
   const allCoalitions = await prisma.coalition.findMany();
   for (const col of allCoalitions) {
     if (col.treasury >= 50) {
@@ -209,7 +235,6 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
     }
   }
 
-  // 2. Утримання комерційних банків (100 Dirt/хв з резерву)
   const activeBanks = await prisma.bank.findMany({ where: { isBankrupt: false } });
   for (const b of activeBanks) {
     if (b.reserve > 100) {
@@ -220,7 +245,6 @@ async function runCentralBankAuditCycle(usdRate: number, eurRate: number, totalS
     }
   }
 
-  // 3. Утримання приватних газет (25 Dirt/хв з балансу власника)
   const playerPapers = await prisma.newspaper.findMany({ where: { isOfficial: false, isClosed: false, ownerId: { not: null } } });
   for (const p of playerPapers) {
     if (!p.ownerId) continue;
@@ -255,12 +279,11 @@ async function ensureBossExists() {
   }
 }
 
-console.log("Воркер запущено. Симуляція ВВП, витрат на утримання та P2P ринку...");
+console.log("Воркер запущено. Безперервна щохвилинна симуляція ставки ЦБ та оновлення лотів...");
 ensureEconomyInitialized();
 ensureBossExists();
 
 cron.schedule('* * * * *', async () => {
-  console.log("[Economy] Симуляція економіки, ВВП та витрат утримання...");
   const { currentUsd, currentEur, totalSupplyRate } = await updateRatesAndSupply();
   await runCentralBankAuditCycle(currentUsd, currentEur, totalSupplyRate);
 

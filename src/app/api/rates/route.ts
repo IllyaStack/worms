@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Rarity } from "@/generated/prisma/client";
 
 export const dynamic = 'force-dynamic';
 
 async function autoTickIfStale(updatedAt: Date | undefined) {
-  if (!updatedAt || (new Date().getTime() - new Date(updatedAt).getTime()) > 60000) {
+  // Оновлювати якщо минуло > 20 секунд
+  if (!updatedAt || (new Date().getTime() - new Date(updatedAt).getTime()) > 20000) {
     try {
       const allWorms = await prisma.worm.findMany({ where: { ownerId: { not: null } } });
       const totalSupplyRate = allWorms.reduce((acc, w) => acc + w.hashRate, 0);
@@ -43,7 +45,91 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         create: { id: "singleton", usdRate: currentUsd, eurRate: currentEur, currencyName, currencyVersion }
       });
 
-      // Прострочені кредити
+      // 1. Динамічне коригування Ключової Ставки Центрабанку
+      const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
+      if (cb) {
+        const rateDelta = (Math.random() * 0.8 - 0.35); // від -0.35% до +0.45%
+        let newKeyRate = Math.min(30.0, Math.max(2.0, cb.keyRate + rateDelta));
+        
+        const users = await prisma.user.findMany({ select: { balance: true } });
+        const banks = await prisma.bank.findMany({ select: { reserve: true } });
+        const coalitions = await prisma.coalition.findMany({ select: { treasury: true } });
+
+        const totalUserMoney = users.reduce((acc, u) => acc + u.balance, 0);
+        const totalBankReserves = banks.reduce((acc, b) => acc + b.reserve, 0);
+        const totalCoalitionMoney = coalitions.reduce((acc, c) => acc + c.treasury, 0);
+        const newGdp = Math.round(totalUserMoney + totalBankReserves + totalCoalitionMoney + cb.bailoutFund + (totalSupplyRate * 200));
+
+        await prisma.centralBank.update({
+          where: { id: "singleton" },
+          data: { keyRate: newKeyRate, gdp: newGdp }
+        });
+      }
+
+      // 2. Постійне щохвилинне поповнення та ротація маркетплейсу (Черв'яки & Екіпірування)
+      const systemWormsCount = await prisma.worm.count({ where: { ownerId: null, isForSale: true } });
+      if (systemWormsCount < 10) {
+        const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий"];
+        const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий"];
+
+        const rand = Math.random();
+        let rarity: Rarity = Rarity.COMMON;
+        let hashRate = 1;
+        let price = 150;
+
+        if (rand > 0.97) {
+          rarity = Rarity.ANICHKIN;
+          hashRate = 0.1;
+          price = 50000;
+        } else if (rand > 0.88) {
+          rarity = Rarity.LEGENDARY;
+          hashRate = Math.round((45 + Math.random() * 45) * 10) / 10;
+          price = Math.round(hashRate * 120);
+        } else if (rand > 0.65) {
+          rarity = Rarity.EPIC;
+          hashRate = Math.round((12 + Math.random() * 13) * 10) / 10;
+          price = Math.round(hashRate * 90);
+        } else if (rand > 0.35) {
+          rarity = Rarity.RARE;
+          hashRate = Math.round((4 + Math.random() * 4) * 10) / 10;
+          price = Math.round(hashRate * 70);
+        } else {
+          rarity = Rarity.COMMON;
+          hashRate = Math.round((1 + Math.random() * 2) * 10) / 10;
+          price = Math.round(hashRate * 50);
+        }
+
+        const namePrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const nameBase = names[Math.floor(Math.random() * names.length)];
+        const name = rarity === Rarity.ANICHKIN ? `Особливий Анічкін #${Math.floor(Math.random() * 999)}` : `${namePrefix} ${nameBase} #${Math.floor(Math.random() * 999)}`;
+
+        await prisma.worm.create({
+          data: { name, rarity, hashRate, price, isForSale: true, ownerId: null }
+        });
+      }
+
+      const equipCount = await prisma.equipment.count({ where: { isForSale: true, ownerId: null } });
+      if (equipCount < 6) {
+        const templates = [
+          { name: "Типова Лопата", bonusRate: 2, price: 150 },
+          { name: "Посилена Шолом-Лопата", bonusRate: 5, price: 400 },
+          { name: "Електричний Бур", bonusRate: 12, price: 1000 },
+          { name: "Нітро-Гумусний Покращувач", bonusRate: 25, price: 2500 },
+          { name: "Лазерний Рихлитель 3000", bonusRate: 55, price: 6000 }
+        ];
+        const item = templates[Math.floor(Math.random() * templates.length)];
+        await prisma.equipment.create({
+          data: {
+            name: `${item.name} #${Math.floor(Math.random() * 999)}`,
+            bonusRate: item.bonusRate,
+            price: item.price,
+            isForSale: true,
+            ownerId: null
+          }
+        });
+      }
+
+      // 3. Прострочені кредити
       const overdueLoans = await prisma.loan.findMany({
         where: { dueDate: { lt: new Date() } },
         include: { user: { include: { worms: true } } }
@@ -61,7 +147,7 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         await prisma.loan.delete({ where: { id: loan.id } });
       }
 
-      // Нарахування прибутку та XP
+      // 4. Нарахування прибутку та XP
       const avgRate = (currentUsd + currentEur) / 2;
       const amortizationFactor = 0.8 + (avgRate / 40.0) * 0.4;
       const activeUsers = await prisma.user.findMany({
