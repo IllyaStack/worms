@@ -11,9 +11,15 @@ export async function GET() {
     const userId = (session?.user as any)?.id;
 
     const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
-    const banks = await prisma.bank.findMany();
+    const banks = await prisma.bank.findMany({
+      include: {
+        owner: { select: { username: true } },
+        loans: { select: { id: true } }
+      },
+      orderBy: { createdAt: 'asc' }
+    });
     const myLoans = userId
-      ? await prisma.loan.findMany({ where: { userId }, include: { bank: true } })
+      ? await prisma.loan.findMany({ where: { userId }, include: { bank: { select: { name: true } } } })
       : [];
     const myBonds = userId
       ? await prisma.bond.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } })
@@ -21,8 +27,8 @@ export async function GET() {
 
     const cbReserveWorms = await prisma.worm.findMany({
       where: { ownerId: null, isForSale: false },
-      take: 12,
-      orderBy: { createdAt: 'desc' }
+      take: 20,
+      orderBy: { hashRate: 'desc' }
     });
 
     return NextResponse.json({ centralBank: cb, banks, myLoans, myBonds, cbReserveWorms });
