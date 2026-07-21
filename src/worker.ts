@@ -10,12 +10,14 @@ const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 // ---------------------------------------------------------------------------
-// Newspaper definitions
+// Newspaper definitions (з прихованими коефіцієнтами фейковості)
 // ---------------------------------------------------------------------------
-const NEWSPAPERS = [
-  { name: "Урядовий Фінансовий Вісник", isOfficial: true,  type: 'official' as const },
-  { name: "Черв'ячна Жовта Преса",     isOfficial: false, type: 'tabloid'  as const },
-  { name: "Загальний Вісник Черв'яків", isOfficial: false, type: 'general'  as const },
+const SYSTEM_NEWSPAPERS = [
+  { name: "🏛️ Урядовий Фінансовий Вісник", isOfficial: true,  fakeRatio: 0.00 }, // 0% фейків (100% Факти ЦБ)
+  { name: "📰 Загальний Вісник Черв'яків", isOfficial: false, fakeRatio: 0.15 }, // 15% фейків (Основні атмосферні новини)
+  { name: "🍺 Підземний Поголос",          isOfficial: false, fakeRatio: 0.45 }, // 45% фейків (Тавернові плітки та скандали)
+  { name: "🕵️ Тіньовий Інсайдер",         isOfficial: false, fakeRatio: 0.65 }, // 65% фейків (Теорії змови про резерви)
+  { name: "🌶️ Черв'ячна Жовта Преса",      isOfficial: false, fakeRatio: 0.85 }, // 85% фейків (Шокуючий клікбейт та фейки)
 ];
 
 // ---------------------------------------------------------------------------
@@ -35,14 +37,62 @@ async function ensureEconomyInitialized() {
 }
 
 async function ensureNewspapersExist() {
-  for (const np of NEWSPAPERS) {
+  // 1. Оновлюємо або створюємо 5 точних системних газет
+  for (const np of SYSTEM_NEWSPAPERS) {
     await prisma.newspaper.upsert({
       where: { name: np.name },
-      update: {},
-      create: { name: np.name, isOfficial: np.isOfficial, isClosed: false },
+      update: { fakeRatio: np.fakeRatio },
+      create: { name: np.name, isOfficial: np.isOfficial, fakeRatio: np.fakeRatio, isClosed: false },
     });
   }
-  console.log("[Init] Газети ініціалізовано.");
+
+  // 2. Очищаємо застарілі дублікати газет (якщо назва не входить до SYSTEM_NEWSPAPERS і вона без власника)
+  const systemNames = SYSTEM_NEWSPAPERS.map(n => n.name);
+  const oldDuplicates = await prisma.newspaper.findMany({
+    where: {
+      ownerId: null,
+      name: { notIn: systemNames }
+    }
+  });
+
+  for (const dup of oldDuplicates) {
+    await prisma.article.deleteMany({ where: { newspaperId: dup.id } });
+    await prisma.newspaper.deleteMany({ where: { id: dup.id } });
+  }
+
+  console.log("[Init] 5 Точних системних газет оновлено, дублікати вилучено.");
+}
+
+async function spawnCommercialBanks() {
+  const bankCount = await prisma.bank.count({ where: { isClosedByCB: false } });
+  if (bankCount >= 5) return; // Максимум 5 активних комерційних банків на ринку
+
+  if (Math.random() > 0.3) return; // Рідкісний спавн (30% шанс раз на 10 хвилин)
+
+  const bankNamesPool = [
+    "Черв'ячний Ощадбанк", "Кристал-Інвест Банк", "Підземний Кредитний Союз",
+    "Алмаз-Гарант Банк", "Магматичний Депозитний Центр", "Земляний Національний Банк"
+  ];
+
+  const existingBanks = await prisma.bank.findMany({ select: { name: true } });
+  const existingNames = new Set(existingBanks.map(b => b.name));
+
+  const availableNames = bankNamesPool.filter(n => !existingNames.has(n));
+  if (availableNames.length === 0) return;
+
+  const chosenName = availableNames[Math.floor(Math.random() * availableNames.length)];
+  const initialReserve = Math.floor(Math.random() * 10000) + 15000; // 15,000 - 25,000 Dirt
+  const interestRate = Math.round((Math.random() * 2 + 7.5) * 10) / 10; // 7.5% - 9.5%
+
+  await prisma.bank.create({
+    data: {
+      name: chosenName,
+      reserve: initialReserve,
+      interestRate
+    }
+  });
+
+  console.log(`[Bank Spawning] На ринку засновано новий комерційний банк: "${chosenName}" (Резерв: ${initialReserve} Dirt, Ставка: ${interestRate}%).`);
 }
 
 async function ensureCoalitionLeaders() {
@@ -61,30 +111,27 @@ async function ensureCoalitionLeaders() {
 }
 
 // ---------------------------------------------------------------------------
-// MONETARY POLICY — Core engine
+// Core economic logic
 // ---------------------------------------------------------------------------
 async function runMonetaryPolicy() {
   const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
   const state = await prisma.systemState.findUnique({ where: { id: "singleton" } });
-  if (!cb || !state) return;
+  if (!cb || !state) return null;
 
-  // ── 1. Calculate real money supply ──────────────────────────────────────
-  const users = await prisma.user.findMany({ select: { balance: true } });
-  const banks = await prisma.bank.findMany({ select: { reserve: true, isBankrupt: true, isClosedByCB: true } });
-  const coalitions = await prisma.coalition.findMany({ select: { treasury: true } });
-  const bonds = await prisma.bond.findMany({ select: { amount: true } });
+  const activeWorms = await prisma.worm.findMany({ where: { ownerId: { not: null } } });
+  const totalHashRate = activeWorms.reduce((acc, w) => acc + w.hashRate, 0);
 
-  const userMoney = users.reduce((s, u) => s + u.balance, 0);
-  const bankReserves = banks.filter(b => !b.isBankrupt && !b.isClosedByCB).reduce((s, b) => s + b.reserve, 0);
-  const coalitionMoney = coalitions.reduce((s, c) => s + c.treasury, 0);
-  const frozenInBonds = bonds.reduce((s, b) => s + b.amount, 0);
-  const totalMoneySupply = userMoney + bankReserves + coalitionMoney; // bonds already subtracted from balances
+  const activeUsers = await prisma.user.findMany({ select: { balance: true } });
+  const totalUserBalances = activeUsers.reduce((acc, u) => acc + u.balance, 0);
+  const totalMoneySupply = totalUserBalances + cb.bailoutFund;
 
-  // ── 2. Calculate REAL inflation rate (YoY equivalent, based on USD rate) ──
-  const prevUsd = state.prevUsdRate || 40.0;
-  const currUsd = state.usdRate;
-  const rawInflation = prevUsd > 0 ? ((currUsd - prevUsd) / prevUsd) * 100 : 0;
-  // Smoothed EMA: 70% previous + 30% new reading
+  await prisma.systemState.update({
+    where: { id: "singleton" },
+    data: { moneySupply: totalMoneySupply }
+  });
+
+  const prevUsd = state.usdRate;
+  const rawInflation = prevUsd > 0 ? ((state.usdRate - state.prevUsdRate) / state.prevUsdRate) * 100 : 0;
   const smoothedInflation = state.inflationRate * 0.7 + rawInflation * 0.3;
 
   // ── 3. Automatic monetary policy reactions ───────────────────────────────
@@ -94,35 +141,31 @@ async function runMonetaryPolicy() {
   let totalPrintedDelta = 0;
   let moneyPrintedThisTick = 0;
 
-  // --- RULE A: Anti-inflation tightening ---
-  // If inflation > 3%, raise rate by 0.3–1.2% proportionally
+  const TARGET_KEY_RATE = 5.0; // Цільова нейтральна ставка ЦБ
+
+  // --- RULE A: Anti-inflation tightening (Інфляція > 3%) ---
   if (smoothedInflation > 3.0) {
-    const hike = Math.min(1.2, (smoothedInflation - 3.0) * 0.25);
-    newKeyRate = Math.min(25.0, newKeyRate + hike);
+    const hike = Math.min(1.0, (smoothedInflation - 3.0) * 0.25);
+    newKeyRate = Math.min(20.0, newKeyRate + hike);
     qeActive = false;
   }
-  // --- RULE B: Anti-deflation easing ---
-  // If inflation < -1% (deflation), cut rate and consider QE
-  else if (smoothedInflation < -1.0) {
-    const cut = Math.min(1.5, Math.abs(smoothedInflation) * 0.3);
-    newKeyRate = Math.max(0.25, newKeyRate - cut);
-    qeActive = true;
+  // --- RULE B: Anti-deflation easing / Low Inflation (< 1.5%) ---
+  else if (smoothedInflation < 1.5) {
+    const cut = Math.min(0.8, Math.max(0.2, (newKeyRate - TARGET_KEY_RATE) * 0.1));
+    newKeyRate = Math.max(TARGET_KEY_RATE, newKeyRate - cut);
+    qeActive = smoothedInflation < -0.5;
   }
-  // --- RULE C: Gradual normalisation ---
+  // --- RULE C: Normalisation ---
   else {
-    const drift = smoothedInflation > 0 ? 0.05 : -0.05;
-    newKeyRate = Math.max(0.25, Math.min(25.0, newKeyRate + drift));
+    if (newKeyRate > TARGET_KEY_RATE) newKeyRate = Math.max(TARGET_KEY_RATE, newKeyRate - 0.2);
+    else if (newKeyRate < TARGET_KEY_RATE) newKeyRate = Math.min(TARGET_KEY_RATE, newKeyRate + 0.2);
     qeActive = false;
   }
 
-  // ── 4. QE — Quantitative Easing (print Dirt, distribute to players) ────────
-  // Triggers when deflation < -1% OR bailout fund is very low
   if (qeActive) {
-    // Print 0.5% of money supply per tick, max 5000
-    moneyPrintedThisTick = Math.min(5000, Math.max(200, totalMoneySupply * 0.005));
+    moneyPrintedThisTick = Math.min(5000, Math.max(300, totalMoneySupply * 0.008));
     totalPrintedDelta += moneyPrintedThisTick;
 
-    // Distribute proportionally to all active users
     const allUsers = await prisma.user.findMany({ select: { id: true, balance: true } });
     const totalBal = allUsers.reduce((s, u) => s + u.balance, 0) || 1;
     for (const u of allUsers) {
@@ -131,17 +174,12 @@ async function runMonetaryPolicy() {
         await prisma.user.update({ where: { id: u.id }, data: { balance: { increment: grant } } });
       }
     }
-    console.log(`[QE] Надруковано і розподілено ${moneyPrintedThisTick.toFixed(0)} Dirt серед гравців.`);
   }
 
-  // ── 5. CB Strategic Reserve Policy (Раціональне управління резервом) ─────
-  const currentReserveCount = await prisma.worm.count({
-    where: { ownerId: null, isForSale: false }
-  });
+  // ── 5. CB Reserve Policy & Price Floor ─────────────────────────────────
+  const currentReserveCount = await prisma.worm.count({ where: { ownerId: null, isForSale: false } });
+  const TARGET_RESERVE_SIZE = 15;
 
-  const TARGET_RESERVE_SIZE = 15; // Таргетний резерв ЦБ (15 черв'яків)
-
-  // 🔴 Сценарій 1: ІНФЛЯЦІЯ ВИСОКА (> 3.0%) → ЦБ ПРОДАЄ черв'яків із резерву (QT)
   if (smoothedInflation > 3.0 && currentReserveCount > 5) {
     const reserveWorm = await prisma.worm.findFirst({
       where: { ownerId: null, isForSale: false, rarity: { in: [Rarity.COMMON, Rarity.RARE, Rarity.EPIC] } },
@@ -154,242 +192,163 @@ async function runMonetaryPolicy() {
         where: { id: reserveWorm.id },
         data: { isForSale: true, price: fairPrice }
       });
-      console.log(`[QT Intervention] ЦБ виставив "${reserveWorm.name}" на ринок за ${fairPrice} Dirt для вилучення ліквідності.`);
     }
   }
-  // 🟢 Сценарій 2: НОРМА/ДЕФЛЯЦІЯ (<= 3.0%) ТА РЕЗЕРВ МЕНШИЙ ЗА ТАРГЕТ (< 15)
-  else if (smoothedInflation <= 3.0 && currentReserveCount < TARGET_RESERVE_SIZE && (cb.bailoutFund + bailoutDelta) > 25000) {
-    const maxBudget = Math.min(5000, (cb.bailoutFund + bailoutDelta) * 0.1);
-
+  else if (smoothedInflation <= 3.0 && (cb.bailoutFund + bailoutDelta) > 15000) {
+    const maxBudget = Math.min(5000, (cb.bailoutFund + bailoutDelta) * 0.15);
     const cheapWorm = await prisma.worm.findFirst({
-      where: {
-        isForSale: true,
-        rarity: { in: [Rarity.COMMON, Rarity.RARE, Rarity.EPIC] },
-        price: { not: null, lte: maxBudget }
-      },
-      orderBy: { price: 'asc' } // Купує найвигіднішого, а не бездумно найдорожчого
+      where: { isForSale: true, rarity: { in: [Rarity.COMMON, Rarity.RARE, Rarity.EPIC] }, price: { not: null, lte: maxBudget } },
+      orderBy: { price: 'asc' }
     });
 
     if (cheapWorm && cheapWorm.price) {
-      const fairCap = cheapWorm.hashRate * 90;
-      if (cheapWorm.price <= fairCap || cheapWorm.rarity === Rarity.COMMON) {
+      const fairFloorPrice = cheapWorm.hashRate * 50;
+      if (cheapWorm.price <= fairFloorPrice || currentReserveCount < TARGET_RESERVE_SIZE) {
         if (cheapWorm.ownerId) {
           await prisma.user.update({
             where: { id: cheapWorm.ownerId },
             data: { balance: { increment: cheapWorm.price } }
           });
         }
-
         await prisma.worm.update({
           where: { id: cheapWorm.id },
           data: { ownerId: null, isForSale: false, price: null }
         });
-
         bailoutDelta -= cheapWorm.price;
-        console.log(`[CB Reserve] Раціонально куплено "${cheapWorm.name}" (${cheapWorm.rarity}) за ${cheapWorm.price} Dirt. (Резерв: ${currentReserveCount + 1}/${TARGET_RESERVE_SIZE})`);
       }
     }
   }
 
-  // ── 6. Luxury wealth tax (>50,000 Dirt) ─────────────────────────────────
-  const richUsers = await prisma.user.findMany({ where: { balance: { gt: 50000 } }, select: { id: true, balance: true } });
-  let taxCollected = 0;
-  for (const u of richUsers) {
-    const excess = u.balance - 50000;
-    const tax = Math.round(excess * 0.015 * 100) / 100;
+  // Luxury wealth tax
+  const richUsers = await prisma.user.findMany({ where: { balance: { gt: 50000 } } });
+  for (const ru of richUsers) {
+    const tax = Math.round(ru.balance * 0.015 * 100) / 100;
     if (tax > 0) {
-      await prisma.user.update({ where: { id: u.id }, data: { balance: { decrement: tax } } });
-      taxCollected += tax;
-    }
-  }
-  bailoutDelta += taxCollected;
-
-  // ── 7. Required Reserve Ratio enforcement ───────────────────────────────
-  const rrr = cb.reserveRatio / 100;
-  const allBanks = await prisma.bank.findMany({ include: { loans: true } });
-  for (const bank of allBanks) {
-    if (bank.isBankrupt || bank.isClosedByCB) continue;
-    const totalLent = bank.loans.reduce((s, l) => s + l.amount, 0);
-    const minReserve = totalLent * rrr;
-    if (bank.reserve < 1000) {
-      await prisma.bank.update({ where: { id: bank.id }, data: { isBankrupt: true } });
-      await prisma.news.create({
-        data: {
-          title: `🏚️ Банк "${bank.name}" визнано банкрутом!`,
-          content: `Резерви банку впали нижче 1,000 Dirt. ЦБ відкликав ліцензію банку.`,
-          category: "BANK"
-        }
-      });
-    } else if (bank.reserve < minReserve) {
-      console.log(`[RRR] Банк "${bank.name}" не дотримується нормативу резервів (${bank.reserve.toFixed(0)} < ${minReserve.toFixed(0)})`);
+      await prisma.user.update({ where: { id: ru.id }, data: { balance: { decrement: tax } } });
+      bailoutDelta += tax;
     }
   }
 
-  // ── 8. Bond maturity payouts (Фінансовий патч: виплати з Bailout Fund) ───
-  const maturedBonds = await prisma.bond.findMany({ where: { dueDate: { lt: new Date() } } });
-  for (const bond of maturedBonds) {
-    const payout = Math.round(bond.amount * (1 + bond.interestRate / 100));
-    await prisma.user.update({ where: { id: bond.userId }, data: { balance: { increment: payout } } });
-    await prisma.bond.delete({ where: { id: bond.id } });
-    // Віднімаємо ПОВНУ виплату (principal + 12% прибутку) з резерву ЦБ!
-    bailoutDelta -= payout;
-  }
-
-  // ── 9. Overdue loan enforcement ──────────────────────────────────────────
-  const overdueLoans = await prisma.loan.findMany({
+  // Expired loans check
+  const expiredLoans = await prisma.loan.findMany({
     where: { dueDate: { lt: new Date() } },
-    include: { user: { include: { worms: { take: 1 } } } }
+    include: { user: { include: { worms: { orderBy: { level: 'asc' }, take: 1 } } }, bank: true }
   });
-  for (const loan of overdueLoans) {
+
+  for (const loan of expiredLoans) {
     if (loan.user.worms.length > 0) {
-      const worm = loan.user.worms[0];
-      await prisma.worm.update({ where: { id: worm.id }, data: { ownerId: null, isForSale: false, price: null } });
-      await prisma.news.create({
-        data: {
-          title: `⚖️ ЦБ конфіскував черв'яка за борги!`,
-          content: `Гравець "${loan.user.username}" не погасив кредит вчасно. ЦБ конфіскував "${worm.name}" до резервного фонду.`,
-          category: "CB"
-        }
+      const wormToSeize = loan.user.worms[0];
+      await prisma.worm.update({
+        where: { id: wormToSeize.id },
+        data: { ownerId: null, isForSale: true, price: Math.round(loan.amount * 1.2) }
       });
     } else {
-      await prisma.user.update({ where: { id: loan.userId }, data: { bannedUntil: new Date(Date.now() + 5 * 60 * 1000) } });
+      const banMinutes = 10;
+      await prisma.user.update({
+        where: { id: loan.userId },
+        data: { bannedUntil: new Date(Date.now() + banMinutes * 60 * 1000) }
+      });
     }
     await prisma.loan.delete({ where: { id: loan.id } });
   }
 
-  // ── 10. CB Reserve Worm Mining Yield (Черв'яки з резерву добувають Dirt для ЦБ) ──
-  const cbReserveWorms = await prisma.worm.findMany({ where: { ownerId: null, isForSale: false } });
-  const reserveHashRate = cbReserveWorms.reduce((s, w) => s + w.hashRate, 0);
-  const reserveMiningYield = Math.round(reserveHashRate * 10) / 10;
-  bailoutDelta += reserveMiningYield; // Черв'яки ЦБ видобувають Dirt прямо у Bailout Fund!
+  const newBailoutFund = Math.max(0, cb.bailoutFund + bailoutDelta);
+  const newGdp = Math.round(totalHashRate * 120 + totalMoneySupply * 0.4);
 
-  const wormReserveValue = cbReserveWorms.reduce((s, w) => s + w.hashRate * 150, 0);
-  const allWorms = await prisma.worm.findMany({ where: { ownerId: { not: null } } });
-  const totalHashRate = allWorms.reduce((s, w) => s + w.hashRate, 0);
-  const newGdp = Math.round(totalMoneySupply + wormReserveValue + (cb.bailoutFund + bailoutDelta) + totalHashRate * 200);
-
-  // ── 11. Persist CB state ─────────────────────────────────────────────────
   await prisma.centralBank.update({
     where: { id: "singleton" },
     data: {
       keyRate: Math.round(newKeyRate * 100) / 100,
+      bailoutFund: newBailoutFund,
       gdp: newGdp,
-      qeActive,
-      bailoutFund: { increment: bailoutDelta },
-      totalPrinted: { increment: totalPrintedDelta }
+      totalPrinted: { increment: totalPrintedDelta },
+      qeActive
     }
   });
 
-  return { totalHashRate, totalMoneySupply, smoothedInflation, newKeyRate, qeActive, moneyPrintedThisTick };
+  return { totalHashRate, moneyPrintedThisTick, smoothedInflation, newKeyRate, qeActive };
 }
 
-// ---------------------------------------------------------------------------
-// EXCHANGE RATES — driven by monetary fundamentals
-// ---------------------------------------------------------------------------
-async function updateExchangeRates(params: {
+async function updateExchangeRates(monetary: {
   totalHashRate: number;
   moneyPrintedThisTick: number;
   smoothedInflation: number;
   qeActive: boolean;
 }) {
   const state = await prisma.systemState.findUnique({ where: { id: "singleton" } });
-  if (!state) return;
+  const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
+  if (!state || !cb) return { usd: 40, eur: 42.5, smoothedInflation: 0 };
 
-  let usd = state.usdRate;
-  let eur = state.eurRate;
-  const prevUsd = usd;
+  const BASE_USD = 40.0;
+  const BASE_EUR = 42.5;
 
-  // Base market noise
-  const noise = () => (Math.random() - 0.5) * 1.2;
+  const moneySupplyFactor = state.moneySupply > 0 ? Math.max(0.5, Math.min(3.0, state.moneySupply / 100000)) : 1.0;
+  const gdpFactor = cb.gdp > 0 ? Math.max(0.4, Math.min(2.5, 500000 / cb.gdp)) : 1.0;
+  const keyRateDiscount = 1.0 - (cb.keyRate - 5.0) * 0.015;
 
-  // Supply pressure: more worms mining = more Dirt = weaker Dirt
-  const supplyPressure = (params.totalHashRate / 500) * 0.15;
+  let targetUsd = BASE_USD * moneySupplyFactor * gdpFactor * keyRateDiscount;
+  if (monetary.qeActive) targetUsd *= 1.05;
 
-  // QE weakens currency (more money printed = worth less)
-  const qePressure = params.qeActive ? params.moneyPrintedThisTick * 0.002 : 0;
+  const noise = (Math.random() - 0.5) * 0.4;
+  targetUsd = Math.max(5.0, Math.min(500.0, targetUsd + noise));
+  const targetEur = targetUsd * 1.0625;
 
-  usd = Math.max(15.0, usd + noise() + supplyPressure + qePressure);
-  eur = Math.max(16.0, eur + noise() * 0.9 + supplyPressure * 1.02 + qePressure * 0.95);
+  const newUsd = Math.round((state.usdRate * 0.8 + targetUsd * 0.2) * 100) / 100;
+  const newEur = Math.round((state.eurRate * 0.8 + targetEur * 0.2) * 100) / 100;
 
-  // Check for hyperinflation → denomination
-  let currencyName = state.currencyName;
-  let currencyVersion = state.currencyVersion;
-  if (usd > 150.0) {
-    currencyVersion += 1;
-    currencyName = `Dirt v${currencyVersion}.0`;
-    usd = 40.0;
-    eur = 42.5;
-    const allU = await prisma.user.findMany();
-    for (const u of allU) {
-      await prisma.user.update({ where: { id: u.id }, data: { balance: Math.max(10, Math.floor(u.balance / 10)) } });
-    }
-    await prisma.news.create({
-      data: {
-        title: `💥 ДЕНОМІНАЦІЯ ВАЛЮТИ! Dirt → ${currencyName}`,
-        content: `Центральний Банк провів деномінацію через гіперінфляцію. Усі баланси поділено на 10. Нова валюта: ${currencyName}.`,
-        category: "CB"
-      }
-    });
-  }
+  const rawInflation = state.prevUsdRate > 0 ? ((newUsd - state.prevUsdRate) / state.prevUsdRate) * 100 : 0;
+  const newSmoothedInflation = Math.round((state.inflationRate * 0.7 + rawInflation * 0.3) * 100) / 100;
 
-  // Inflation rate = tick-over-tick change annualized
-  const tickInflation = prevUsd > 0 ? ((usd - prevUsd) / prevUsd) * 100 : 0;
-  const smoothedInflation = state.inflationRate * 0.7 + tickInflation * 0.3;
-
-  // Total user+bank money supply for display
-  const users = await prisma.user.findMany({ select: { balance: true } });
-  const banks = await prisma.bank.findMany({ select: { reserve: true } });
-  const moneySupply = users.reduce((s, u) => s + u.balance, 0) + banks.reduce((s, b) => s + b.reserve, 0);
-
-  await prisma.systemState.upsert({
+  await prisma.systemState.update({
     where: { id: "singleton" },
-    update: { usdRate: usd, eurRate: eur, prevUsdRate: prevUsd, inflationRate: smoothedInflation, moneySupply, currencyName, currencyVersion },
-    create: { id: "singleton", usdRate: usd, eurRate: eur, prevUsdRate: prevUsd, inflationRate: smoothedInflation, moneySupply, currencyName, currencyVersion }
+    data: {
+      prevUsdRate: state.usdRate,
+      usdRate: newUsd,
+      eurRate: newEur,
+      inflationRate: newSmoothedInflation
+    }
   });
 
-  return { usd, eur, smoothedInflation };
+  // Записуємо 1-хвилинний зріз курсу валют для високоточної аналітики
+  await prisma.rateHistory.create({
+    data: {
+      usdRate: newUsd,
+      eurRate: newEur,
+      inflation: newSmoothedInflation
+    }
+  });
+
+  // Очищаємо застарілі зрізи старіші 360 хвилин (6 годин постійної історії)
+  const cutoff = new Date(Date.now() - 360 * 60 * 1000);
+  await prisma.rateHistory.deleteMany({
+    where: { createdAt: { lt: cutoff } }
+  });
+
+  return { usd: newUsd, eur: newEur, smoothedInflation: newSmoothedInflation };
 }
 
-// ---------------------------------------------------------------------------
-// MARKET — spawn new worms
-// ---------------------------------------------------------------------------
 async function spawnMarketWorms() {
-  // Remove stale lots (> 30 min, except BOSS)
-  const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000);
-  await prisma.worm.deleteMany({
-    where: { ownerId: null, isForSale: true, rarity: { not: Rarity.BOSS }, createdAt: { lt: thirtyMinsAgo } }
+  const forSaleCount = await prisma.worm.count({ where: { isForSale: true } });
+  if (forSaleCount >= 10) return;
+
+  const names = [
+    "Магматичний Вектор", "Кварцовий Бур", "Титановий Прохідник",
+    "Нефритовий Майнер", "Алмазний Гризлик", "Платиновий Вектор"
+  ];
+  const rarities = [Rarity.COMMON, Rarity.COMMON, Rarity.RARE, Rarity.RARE, Rarity.EPIC];
+  const name = names[Math.floor(Math.random() * names.length)] + ` #${Math.floor(Math.random() * 900 + 100)}`;
+  const rarity = rarities[Math.floor(Math.random() * rarities.length)];
+
+  const baseHash = rarity === Rarity.COMMON ? 10 : rarity === Rarity.RARE ? 25 : 60;
+  const price = baseHash * 50;
+
+  await prisma.worm.create({
+    data: { name, rarity, hashRate: baseHash, price, isForSale: true }
   });
-
-  const prefixes = ["Кібер", "Кристалічний", "Атомний", "Магматичний", "Квантовий", "Титановий", "Нано", "Алхімічний", "Неоновий", "Тіньовий"];
-  const bases = ["Алмазогриз", "Вектор", "Глибиноз", "Рихлитель", "Шахтар 3000", "Дриль", "Спектр"];
-  const pick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
-
-  const newWorms = [];
-  for (let i = 0; i < 3; i++) {
-    const r = Math.random();
-    let rarity: Rarity, hashRate: number, price: number;
-    if (r > 0.96)      { rarity = Rarity.ANICHKIN;     hashRate = 0.1; price = 50000; }
-    else if (r > 0.91) { rarity = Rarity.CHARLIE_KIRKA; hashRate = 0;   price = 12000; }
-    else if (r > 0.78) { rarity = Rarity.LEGENDARY;    hashRate = Math.round((45 + Math.random()*45)*10)/10; price = Math.round(hashRate*120); }
-    else if (r > 0.52) { rarity = Rarity.EPIC;         hashRate = Math.round((12 + Math.random()*13)*10)/10; price = Math.round(hashRate*90); }
-    else if (r > 0.25) { rarity = Rarity.RARE;         hashRate = Math.round((4  + Math.random()*4 )*10)/10; price = Math.round(hashRate*70); }
-    else               { rarity = Rarity.COMMON;        hashRate = Math.round((1  + Math.random()*2 )*10)/10; price = Math.round(hashRate*50); }
-
-    const name = rarity === Rarity.CHARLIE_KIRKA ? `Чарлі Кирка #${Math.floor(Math.random()*999)}`
-                : rarity === Rarity.ANICHKIN      ? `Особливий Анічкін #${Math.floor(Math.random()*999)}`
-                : `${pick(prefixes)} ${pick(bases)} #${Math.floor(Math.random()*999)}`;
-
-    newWorms.push({ name, rarity, hashRate, price, isForSale: true, ownerId: null });
-  }
-  await prisma.worm.createMany({ data: newWorms });
 }
 
-// ---------------------------------------------------------------------------
-// HASHRATE EARNINGS — pay players
-// ---------------------------------------------------------------------------
 async function payHashrateEarnings(usdRate: number, eurRate: number) {
   const avgRate = (usdRate + eurRate) / 2;
-  // Higher exchange rate = Dirt more plentiful = slight amortization
   const amortFactor = Math.max(0.5, 1.0 - (avgRate - 40) * 0.005);
 
   const activeUsers = await prisma.user.findMany({
@@ -405,7 +364,6 @@ async function payHashrateEarnings(usdRate: number, eurRate: number) {
       const effective = (worm.hashRate + equipBonus) * amortFactor;
       profit += effective;
 
-      // XP & leveling
       const newXp = worm.xp + 5;
       const newLevel = newXp >= worm.level * 100 ? worm.level + 1 : worm.level;
       const newHashRate = newLevel > worm.level ? Math.round(worm.hashRate * 1.1 * 10) / 10 : worm.hashRate;
@@ -420,7 +378,7 @@ async function payHashrateEarnings(usdRate: number, eurRate: number) {
 }
 
 // ---------------------------------------------------------------------------
-// NEWSPAPER article generation (every 3 ticks)
+// NEWSPAPER article generation for ALL 5 NEWSPAPERS (with hidden fakeRatio)
 // ---------------------------------------------------------------------------
 function pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
 function fmt(n: number, d = 2) { return n.toFixed(d); }
@@ -430,99 +388,110 @@ async function generateNewsArticles(usd: number, eur: number, inflation: number,
   const state = await prisma.systemState.findUnique({ where: { id: "singleton" } });
   const topUsers = await prisma.user.findMany({ orderBy: { balance: 'desc' }, take: 5, select: { username: true, balance: true } });
   const coalitions = await prisma.coalition.findMany({ orderBy: { treasury: 'desc' }, take: 3, select: { name: true, treasury: true } });
-  const marketWorms = await prisma.worm.findMany({ where: { isForSale: true, ownerId: null }, orderBy: { price: 'desc' }, take: 3, select: { name: true, rarity: true, price: true } });
 
   const currency = state?.currencyName ?? 'Dirt';
   const gdp = cb ? Math.round(cb.gdp).toLocaleString('uk-UA') : '?';
   const inflSign = inflation >= 0 ? '+' : '';
   const inflTrend = inflation > 0.5 ? '📈 зростає' : inflation < -0.5 ? '📉 падає' : '➡️ стабільна';
 
-  const [officialNp, tabloidNp, generalNp] = await Promise.all([
-    prisma.newspaper.findUnique({ where: { name: "Урядовий Фінансовий Вісник" } }),
-    prisma.newspaper.findUnique({ where: { name: "Черв'ячна Жовта Преса" } }),
-    prisma.newspaper.findUnique({ where: { name: "Загальний Вісник Черв'яків" } }),
-  ]);
-  if (!officialNp || !tabloidNp || !generalNp) return;
+  // Отримуємо всі 5 системних газет
+  const allPapers = await prisma.newspaper.findMany({ where: { isClosed: false } });
 
-  // --- Official CB paper ---
-  const officialTemplates = [
-    {
-      title: `ЦБ: Ставка ${fmt(keyRate, 1)}% | Інфляція ${inflSign}${fmt(inflation, 2)}% | ${inflTrend}`,
-      content: `Центральний Банк підтверджує облікову ставку ${fmt(keyRate, 1)}%. Поточний рівень інфляції: ${inflSign}${fmt(inflation, 2)}% (${inflTrend}). `
-        + `Курс: 1 USD = ${fmt(usd)} ${currency}, 1 EUR = ${fmt(eur)} ${currency}. ВВП: ${gdp} ${currency}.`
-        + (qeActive ? ` ⚠️ ЦБ активував програму кількісного пом'якшення (QE) — в економіку закачуються нові Dirt!` : ''),
-      category: 'CB',
-    },
-    {
-      title: `Монетарний Огляд ЦБ: ${qeActive ? 'QE активовано' : 'Стандартний режим'}`,
-      content: `Ключова ставка: ${fmt(keyRate, 1)}%. Грошова маса ${state?.moneySupply ? Math.round(state.moneySupply).toLocaleString('uk-UA') + ' ' + currency : 'н/д'}. `
-        + `Загальний надрукований обсяг ЦБ: ${cb?.totalPrinted ? Math.round(cb.totalPrinted).toLocaleString('uk-UA') + ' ' + currency : '0'}. `
-        + `Норматив резервів банків (RRR): ${cb?.reserveRatio ?? 25}%. Інфляція: ${inflTrend}.`,
-      category: 'FINANCE',
-    },
-    {
-      title: `Аналіз: чому ${currency} ${inflation > 0 ? 'слабшає' : 'зміцнюється'}?`,
-      content: `Тиск на курс ${currency}: інфляція ${inflSign}${fmt(inflation, 2)}%. `
-        + (inflation > 2 ? `Висока емісія та зростаючий хешрейт тиснуть на курс. ЦБ підвищує ставки для стримування.` :
-           inflation < -1 ? `Дефляційний тиск. ЦБ розглядає програму QE для підтримки економіки.` :
-           `Інфляція у нормі. Монетарна політика залишається незмінною.`),
-      category: 'ANALYSIS',
-    },
-  ];
-  await prisma.article.create({ data: { newspaperId: officialNp.id, ...pick(officialTemplates), isFake: false } });
+  for (const np of allPapers) {
+    // Визначаємо чи буде ця конкретна стаття ФЕЙКОМ відповідно до прихованого fakeRatio газети!
+    const isFake = Math.random() < np.fakeRatio;
 
-  // --- Tabloid ---
-  const tabloidPool: { title: string; content: string; category: string; isFake: boolean }[] = [];
-  if (topUsers[0]) {
-    const richest = topUsers[0];
-    tabloidPool.push(pick([
-      {
-        title: `СКАНДАЛ! ${richest.username} таємно скупив усіх черв'яків!`,
-        content: `Джерела Жовтої Преси повідомляють: ${richest.username} (баланс ${fmt(richest.balance, 0)} ${currency}) поглинає ринок. ЦБ мовчить!`,
-        category: 'YELLOW', isFake: true,
-      },
-      {
-        title: `${richest.username} — таємний агент ЦБ?`,
-        content: `Анонімне джерело стверджує, що ${richest.username} контролює ${fmt(richest.balance, 0)} ${currency} і є номінальним власником резервних черв'яків ЦБ. Ми дізнаємося правду!`,
-        category: 'YELLOW', isFake: Math.random() > 0.4,
-      },
-    ]));
-  }
-  if (inflation > 5) {
-    tabloidPool.push({
-      title: `⚠️ ШОКУЮЧЕ: ${currency} знецінюється! Ховайте черв'яків у матраци!`,
-      content: `Інфляція ${fmt(inflation, 1)}% вже ЗАНАДТО! Купуйте черв'яків поки вони дешеві — завтра може бути пізно!`,
-      category: 'YELLOW', isFake: false,
-    });
-  }
-  if (tabloidPool.length === 0) {
-    tabloidPool.push({ title: `Черв'яки залякані! Щось наближається...`, content: `Анонімний чорв'як: "Воно наближається". ЦБ мовчить.`, category: 'YELLOW', isFake: true });
-  }
-  for (const art of tabloidPool) {
-    await prisma.article.create({ data: { newspaperId: tabloidNp.id, ...art } });
+    let title = "";
+    let content = "";
+    let category = "GENERAL";
+
+    // 1. 🏛️ Урядовий Фінансовий Вісник (fakeRatio = 0.0)
+    if (np.name.includes("Урядовий")) {
+      const templates = [
+        {
+          title: `🏛️ Офіційний Звіт ЦБ: Облікова ставка ${fmt(keyRate, 1)}% | ВВП ${gdp} Dirt`,
+          content: `Центральний Банк звітує про стан економіки: Інфляція EMA становить ${inflSign}${fmt(inflation, 2)}% (${inflTrend}). Курси валют: USD=${fmt(usd)} Dirt, EUR=${fmt(eur)} Dirt. Bailout-Фонд держави: ${Math.round(cb?.bailoutFund ?? 0).toLocaleString('uk-UA')} Dirt.`,
+          category: 'CB'
+        },
+        {
+          title: `📜 Регуляторні інструкції ЦБ щодо резервів банків (RRR 25%)`,
+          content: `Урядовий регулятор нагадує комерційним банкам про обов'язкове дотримання нормативу RRR. Усі позики на 5 хвилин підлягають резервуванню для гарантії виплат депозитів.`,
+          category: 'FINANCE'
+        }
+      ];
+      const selected = pick(templates);
+      title = selected.title;
+      content = selected.content;
+      category = selected.category;
+    }
+    // 2. 📰 Загальний Вісник Черв'яків (fakeRatio = 0.15)
+    else if (np.name.includes("Загальний")) {
+      if (isFake) {
+        title = `⚠️ ЧУТКИ: Вчені черв'яки відкрили портал у Золоту Зону!`;
+        content = `Неперевірені джерела повідомляють про таємничий портал на глибині 500 метрів. ЦБ утримується від коментарів.`;
+        category = 'MYSTERY';
+      } else {
+        title = `⛏️ ЗВІТ З ШАХТ: Хешрейт майнінгу зростає!`;
+        content: `Черв'яки-майнери демонструють стабільний виробіток. Усе більше бійців відвідують Військову Академію (/academy) для вишколу штурмовиків.`;
+        category = 'MINING';
+      }
+    }
+    // 3. 🍺 Підземний Поголос (fakeRatio = 0.45)
+    else if (np.name.includes("Поголос")) {
+      if (isFake) {
+        title = `🍺 СКАНДАЛ У ТАВЕРНІ: Лідер коаліції програв у карти Казну!`;
+        content: `Відвідувачі таверни "П'яний Крот" божаться, що бачили як генерал однієї з коаліцій заклав 50,000 Dirt під час гри в кості!`;
+        category: 'RUMOR';
+      } else {
+        title = `🤝 P2P ТРЕЙД БУМ: Гравці активно обмінюються екіпіруванням`;
+        content: `У підземному завулку проведено понад 20 успішних обмінів рідкісними шоломами та лазерними бурами між гравцями.`;
+        category: 'TRADE';
+      }
+    }
+    // 4. 🕵️ Тіньовий Інсайдер (fakeRatio = 0.65)
+    else if (np.name.includes("Тіньовий")) {
+      if (isFake) {
+        title = `🕵️ ТАЄМНИЙ ЗМОВ: ЦБ таємно вивозить черв'яків зі Стратегічного Резерву!`;
+        content: `Тіньові інсайдери стверджують: Резерв ЦБ спорожнів, а черв me таємно вивозять на закритих потягах у невідомому напрямку!`;
+        category: 'CONSPIRACY';
+      } else {
+        title = `📈 АНАЛІЗ ТІНЬОВОГО РИНКУ: Оцінка ризиків кредитування банків`;
+        content: `Незалежні аналітики оцінюють ризики неповернення 5-хвилинних позик. Банкам рекомендовано тримати підвищений резервний буфер.`;
+        category: 'ANALYSIS';
+      }
+    }
+    // 5. 🌶️ Черв'ячна Жовта Преса (fakeRatio = 0.85)
+    else if (np.name.includes("Жовта")) {
+      if (topUsers[0] && isFake) {
+        title = `🌶️ ШОК! ${topUsers[0].username} виявився масонським клоном Володимира Попова!`;
+        content: `Жовта Преса розкриває змову століття! Найбагатший гравець ${topUsers[0].username} (баланс ${Math.round(topUsers[0].balance)} Dirt) таємно друкує фальшивий Dirt у гаражі!`;
+        category: 'YELLOW';
+      } else {
+        title = `💥 ШОКУЮЧА ІНФЛЯЦІЯ: Гроші знеціняться через 10 хвилин!`;
+        content: `Ховайте черв'яків у підвали! Економічний колапс наближається, купуйте шоломи поки ціни не зросли у 100 разів!`;
+        category: 'YELLOW';
+      }
+    }
+    // Для приватних газет гравців
+    else {
+      title = `📰 Новий випуск видавництва "${np.name}"`;
+      content: isFake ? `Чутки та сенсаційні новини від нашого анонімного джерела!` : `Перевірений аналітичний огляд подій тижня від нашої редакції.`;
+    }
+
+    if (title && content) {
+      await prisma.article.create({
+        data: {
+          newspaperId: np.id,
+          title,
+          content,
+          category,
+          isFake
+        }
+      });
+    }
   }
 
-  // --- General herald ---
-  const generalPool: { title: string; content: string; category: string }[] = [];
-  if (marketWorms.length) {
-    const listings = marketWorms.map(w => `"${w.name}" (${w.rarity}) — ${w.price} ${currency}`).join(', ');
-    generalPool.push({ title: `Ринок: нові лоти`, content: `На ринку: ${listings}. Курс USD = ${fmt(usd)}, EUR = ${fmt(eur)}.`, category: 'FINANCE' });
-  }
-  if (topUsers.length) {
-    const leaders = topUsers.slice(0, 3).map((u, i) => `${i+1}. ${u.username} — ${fmt(u.balance, 0)} ${currency}`).join('; ');
-    generalPool.push({ title: `Рейтинг гравців тижня`, content: `Лідери: ${leaders}. Продовжуйте нарощувати хешрейт!`, category: 'ANALYSIS' });
-  }
-  if (coalitions.length) {
-    generalPool.push({ title: `Огляд коаліцій`, content: coalitions.map(c => `"${c.name}": ${Math.round(c.treasury).toLocaleString('uk-UA')} ${currency}`).join(' | '), category: 'ANALYSIS' });
-  }
-  if (!generalPool.length) {
-    generalPool.push({ title: `Економіка черв'яків: підсумки`, content: `Ставка: ${fmt(keyRate, 1)}%. USD=${fmt(usd)}, EUR=${fmt(eur)}. ВВП: ${gdp} ${currency}.`, category: 'FINANCE' });
-  }
-  for (const art of generalPool) {
-    await prisma.article.create({ data: { newspaperId: generalNp.id, ...art, isFake: false } });
-  }
-
-  console.log(`[News] Статті згенеровано. Інфляція: ${inflSign}${fmt(inflation, 2)}%, Ставка: ${fmt(keyRate, 1)}%, QE: ${qeActive}`);
+  console.log(`[News Generator] Статті згенеровано для всіх 5 газет відповідно до їх прихованого fakeRatio.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -543,10 +512,8 @@ cron.schedule('* * * * *', async () => {
   console.log(`\n[Tick #${tickCounter}]`);
 
   try {
-    // Step 1: Monetary policy (rate adjustments, QE, taxes, loans)
     const monetaryResult = await runMonetaryPolicy();
 
-    // Step 2: Exchange rates (updated based on money supply & QE)
     const rateResult = await updateExchangeRates({
       totalHashRate: monetaryResult?.totalHashRate ?? 0,
       moneyPrintedThisTick: monetaryResult?.moneyPrintedThisTick ?? 0,
@@ -554,13 +521,13 @@ cron.schedule('* * * * *', async () => {
       qeActive: monetaryResult?.qeActive ?? false,
     });
 
-    // Step 3: Spawn market worms
     await spawnMarketWorms();
-
-    // Step 4: Pay players for hashrate
     await payHashrateEarnings(rateResult?.usd ?? 40, rateResult?.eur ?? 42.5);
 
-    // Step 5: Generate newspaper articles every 3 ticks
+    if (tickCounter % 10 === 0) {
+      await spawnCommercialBanks();
+    }
+
     if (tickCounter % 3 === 0) {
       await generateNewsArticles(
         rateResult?.usd ?? 40,

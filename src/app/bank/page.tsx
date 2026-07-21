@@ -428,6 +428,18 @@ export default function BankPage() {
                             <div style={{ width: `${Math.min(100, b.reserve / 1000)}%`, height: "100%", background: "var(--primary)", borderRadius: "3px" }} />
                           </div>
                         </div>
+
+                        {/* Кнопка Регуляторного закриття Центральним Банком */}
+                        <div style={{ marginTop: "1rem" }}>
+                          <button
+                            className="btn btn-secondary"
+                            onClick={() => post({ action: "CLOSE_BANK", bankId: b.id })}
+                            disabled={submitting}
+                            style={{ width: "100%", padding: "6px", fontSize: "0.78rem", color: "#ff3355", border: "1px solid rgba(255,51,85,0.3)" }}
+                          >
+                            🛑 Закрити Банк (Примусове рішення ЦБ)
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

@@ -7,20 +7,31 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    // Гарантуємо наявність базових газет
-    const officialPaper = await prisma.newspaper.findUnique({ where: { name: "Урядовий Фінансовий Вісник" } });
-    if (!officialPaper) {
-      await prisma.newspaper.create({ data: { name: "Урядовий Фінансовий Вісник", isOfficial: true } });
+    // 1. Автоматично видаляємо застарілі дублікати газет без емодзі
+    const legacyNames = ["Урядовий Фінансовий Вісник", "Загальний Вісник Черв'яків", "Черв'ячна Жовта Преса"];
+    for (const legName of legacyNames) {
+      const oldDup = await prisma.newspaper.findUnique({ where: { name: legName } });
+      if (oldDup) {
+        await prisma.article.deleteMany({ where: { newspaperId: oldDup.id } });
+        await prisma.newspaper.delete({ where: { id: oldDup.id } });
+      }
     }
 
-    const yellowPaper = await prisma.newspaper.findUnique({ where: { name: "Черв'ячна Жовта Преса" } });
-    if (!yellowPaper) {
-      await prisma.newspaper.create({ data: { name: "Черв'ячна Жовта Преса", isOfficial: false } });
-    }
+    // 2. Гарантуємо 5 унікальних системних газет
+    const SYSTEM_PAPERS = [
+      { name: "🏛️ Урядовий Фінансовий Вісник", isOfficial: true, fakeRatio: 0.0 },
+      { name: "📰 Загальний Вісник Черв'яків", isOfficial: false, fakeRatio: 0.15 },
+      { name: "🍺 Підземний Поголос", isOfficial: false, fakeRatio: 0.45 },
+      { name: "🕵️ Тіньовий Інсайдер", isOfficial: false, fakeRatio: 0.65 },
+      { name: "🌶️ Черв'ячна Жовта Преса", isOfficial: false, fakeRatio: 0.85 },
+    ];
 
-    const generalPaper = await prisma.newspaper.findUnique({ where: { name: "Загальний Вісник Черв'яків" } });
-    if (!generalPaper) {
-      await prisma.newspaper.create({ data: { name: "Загальний Вісник Черв'яків", isOfficial: true } });
+    for (const p of SYSTEM_PAPERS) {
+      await prisma.newspaper.upsert({
+        where: { name: p.name },
+        update: { fakeRatio: p.fakeRatio },
+        create: { name: p.name, isOfficial: p.isOfficial, fakeRatio: p.fakeRatio, isClosed: false }
+      });
     }
 
     const newspapers = await prisma.newspaper.findMany({
@@ -31,10 +42,17 @@ export async function GET() {
           take: 50
         },
         owner: { select: { username: true } }
-      }
+      },
+      orderBy: { createdAt: 'asc' }
     });
 
-    return NextResponse.json(newspapers);
+    // 🔒 ПРИХОВАНИЙ КОЕФІЦІЄНТ: Видаляємо fakeRatio з відповіді API для забезпечення 100% конфіденційності!
+    const sanitized = newspapers.map(np => {
+      const { fakeRatio, ...rest } = np as any;
+      return rest;
+    });
+
+    return NextResponse.json(sanitized);
   } catch (error) {
     return NextResponse.json({ message: "Error" }, { status: 500 });
   }

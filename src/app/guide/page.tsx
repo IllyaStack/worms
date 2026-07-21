@@ -4,13 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 
 export default function GuidePage() {
-  const [activeTab, setActiveTab] = useState<string>("overview");
+  const [activeTab, setActiveTab] = useState<string>("military");
 
   return (
     <div className="container" style={{ width: "100%", maxWidth: "1000px", margin: "0 auto", padding: "1rem" }}>
-      <h2>📖 Повний Економічний Довідник & Монетарна Енциклопедія</h2>
+      <h2>📖 Повний Економічний & Військовий Довідник (Патч 2.0)</h2>
       <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
-        Детальний розбір механік: монетарна політика ЦБ, емісія Dirt, норматив RRR, формування інфляції, робота банків, коаліцій та преси.
+        Офіційні правила гри: монетарна політика ЦБ, емісія Dirt, Військова Академія, закони битв за Сектори, норматив RRR, робота банків та коаліцій.
       </p>
 
       {/* Навігаційні вкладки довідника */}
@@ -19,6 +19,7 @@ export default function GuidePage() {
         WebkitOverflowScrolling: "touch"
       }}>
         {[
+          { id: "military", label: "🪖 Академія & Війни (Патч 2.0)" },
           { id: "overview", label: "⏱️ Часовий Цикл & Тіки" },
           { id: "money", label: "💰 Грошова Маса M2" },
           { id: "centralbank", label: "🏛️ Монетарна Політика ЦБ" },
@@ -41,6 +42,53 @@ export default function GuidePage() {
 
       {/* ЗМІСТ ДОЗВІДНИКА */}
       <div style={{ marginTop: "1.5rem" }}>
+
+        {/* === 0. ВІЙСЬКОВА АКАДЕМІЯ ТА ВІЙНИ (ПАТЧ 2.0) === */}
+        {activeTab === "military" && (
+          <div className="glass-panel" style={{ padding: "1.8rem", borderLeft: "4px solid #ff0055" }}>
+            <h3 style={{ color: "#ff0055", margin: "0 0 1rem" }}>🪖 Військова Академія, Спеціалізації та Війни за Сектори</h3>
+            <p style={{ lineHeight: "1.6", color: "var(--text-main)" }}>
+              У **Патчі 2.0** запроваджено військово-тактичну систему контролю секторів світу. Гравці можуть навчати черв'яків у **Військовій Академії (/academy)** та формувати штурмові загони для битв за території на **Карті (/map)**.
+            </p>
+
+            <h4 style={{ marginTop: "1.5rem" }}>🎖️ 1. Спеціалізації та Курси Навчання:</h4>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "1rem", marginTop: "0.8rem" }}>
+              <div style={{ background: "rgba(255,0,85,0.08)", padding: "1rem", borderRadius: "12px", border: "1px solid rgba(255,0,85,0.3)" }}>
+                <b style={{ color: "#ff0055" }}>⚔️ Штурмовик (Attacker)</b> — Вартість: 2,000 Dirt
+                <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                  Приріст: <b>+35 Атака (ATK)</b> | +10 Захист | +15 Швидкість. Головна ударна сила для пробиття ворожих укріплень.
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,112,255,0.08)", padding: "1rem", borderRadius: "12px", border: "1px solid rgba(0,112,255,0.3)" }}>
+                <b style={{ color: "#0070ff" }}>🛡️ Бункерник (Defender)</b> — Вартість: 2,000 Dirt
+                <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                  Приріст: +10 Атака | <b>+40 Захист (DEF)</b> | +10 Швидкість. Забезпечує оборону секторів своєї коаліції.
+                </p>
+              </div>
+
+              <div style={{ background: "rgba(0,255,170,0.08)", padding: "1rem", borderRadius: "12px", border: "1px solid rgba(0,255,170,0.3)" }}>
+                <b style={{ color: "#00ffaa" }}>⚡ Розвідник (Scout)</b> — Вартість: 2,500 Dirt
+                <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: "var(--text-muted)" }}>
+                  Приріст: +20 Атака | +20 Захист | <b>+35 Швидкість (SPD)</b>. Мобільний боєць тилу.
+                </p>
+              </div>
+            </div>
+
+            <h4 style={{ marginTop: "1.5rem" }}>⚔️ 2. Формула Битви за Сектори:</h4>
+            <div style={{ background: "rgba(0,0,0,0.04)", padding: "1rem", borderRadius: "12px", margin: "0.8rem 0", fontSize: "0.88rem" }}>
+              <code>Сила Атаки Загону = Сума(ATK черв'яка + Speed × 0.5 + Level × 5)</code><br />
+              <code>Захист Сектора = Укріплення Сектора (Fortification DEF) + Сума(DEF дислокованих черв'яків)</code>
+            </div>
+
+            <h4 style={{ marginTop: "1.5rem" }}>🏆 3. Нагороди та Трофеї Переможця:</h4>
+            <ul style={{ paddingLeft: "1.2rem", lineHeight: "1.8", fontSize: "0.9rem" }}>
+              <li><b>Контроль Території:</b> Сектор переходить під прапор вашої коаліції.</li>
+              <li><b>Генеральська Премія:</b> Боєць, який очолив переможну атаку, отримує <b>+1,000 Dirt</b> особисто на свій баланс.</li>
+              <li><b>Бонуси Коаліції:</b> Утримання секторів дає пасивні прибутки в Казну (`+300 Dirt/хв`) або надбавку до виробітку Dirt для всіх членів коаліції (`+25% Mining Boost`).</li>
+            </ul>
+          </div>
+        )}
 
         {/* === 1. ЧАСОВИЙ ЦИКЛ === */}
         {activeTab === "overview" && (

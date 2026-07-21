@@ -38,23 +38,29 @@ model User {
 }
 
 model Worm {
-  id           String     @id @default(uuid())
-  name         String
-  imageUrl     String?    // Картинка/аватарка черв'яка
-  rarity       Rarity     @default(COMMON)
-  hashRate     Float
-  price        Float?
-  isForSale    Boolean    @default(false)
-  xp           Int        @default(0) // Досвід черв'яка
-  level        Int        @default(1) // Рівень черв'яка
-  ownerId      String?
-  owner        User?      @relation(fields: [ownerId], references: [id])
-  equipmentId  String?    @unique // Одне екіпірування на черв'яка
-  equipment    Equipment? @relation(fields: [equipmentId], references: [id])
-  offeredIn    TradeOffer[] @relation("OfferedWorms")
-  requestedIn  TradeOffer[] @relation("RequestedWorms")
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                String       @id @default(uuid())
+  name              String
+  imageUrl          String?      // Картинка/аватарка черв'яка
+  rarity            Rarity       @default(COMMON)
+  hashRate          Float
+  price             Float?
+  isForSale         Boolean      @default(false)
+  xp                Int          @default(0) // Досвід черв'яка
+  level             Int          @default(1) // Рівень черв'яка
+  role              String       @default("MINER") // "MINER", "ATTACKER", "DEFENDER", "SCOUT"
+  atk               Float        @default(0)
+  def               Float        @default(0)
+  speed             Float        @default(0)
+  stationedSectorId String?
+  stationedSector   Sector?      @relation(fields: [stationedSectorId], references: [id])
+  ownerId           String?
+  owner             User?        @relation(fields: [ownerId], references: [id])
+  equipmentId       String?      @unique // Одне екіпірування на черв'яка
+  equipment         Equipment?   @relation(fields: [equipmentId], references: [id])
+  offeredIn         TradeOffer[] @relation("OfferedWorms")
+  requestedIn       TradeOffer[] @relation("RequestedWorms")
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 }
 
 model Coalition {
@@ -66,9 +72,25 @@ model Coalition {
   leader      User?              @relation("CoalitionLeader", fields: [leaderId], references: [id])
   members     User[]             @relation("CoalitionMembers")
   requests    CoalitionRequest[]
+  sectors     Sector[]
   chat        ChatMessage[]
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
+}
+
+model Sector {
+  id             String     @id @default(uuid())
+  code           String     @unique // e.g. "SEC-A1", "SEC-A2"
+  name           String
+  type           String     // "MINING", "DEFENSE", "TREASURY", "MILITARY"
+  bonusText      String
+  treasuryBonus  Float      @default(0) // Dirt/tick to owner coalition
+  miningBonusPct Float      @default(0) // % mining boost to coalition members
+  coalitionId    String?
+  coalition      Coalition? @relation(fields: [coalitionId], references: [id])
+  stationedWorms Worm[]
+  fortification  Int        @default(100) // Base DEF bonus of sector
+  updatedAt      DateTime   @updatedAt
 }
 
 model CoalitionRequest {
@@ -152,6 +174,7 @@ model Newspaper {
   owner       User?     @relation(fields: [ownerId], references: [id])
   isOfficial  Boolean   @default(false)
   isClosed    Boolean   @default(false)
+  fakeRatio   Float     @default(0.0) // Прихований коефіцієнт фейковості (НЕ показується у фронтенді)
   articles    Article[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -239,6 +262,14 @@ model SystemState {
   currencyName    String   @default("Dirt")
   currencyVersion Int      @default(1)
   updatedAt       DateTime @updatedAt
+}
+
+model RateHistory {
+  id        String   @id @default(uuid())
+  usdRate   Float
+  eurRate   Float
+  inflation Float
+  createdAt DateTime @default(now())
 }
 
 

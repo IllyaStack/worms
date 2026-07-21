@@ -18,9 +18,35 @@ export async function GET() {
     const currencyName = state?.currencyName ?? "Dirt";
     const currencyVersion = state?.currencyVersion ?? 1;
 
-    // Trend: positive = inflation (Dirt weakening), negative = deflation
     const trend = usdRate - prevUsdRate;
     const trendPct = prevUsdRate > 0 ? ((usdRate - prevUsdRate) / prevUsdRate) * 100 : 0;
+
+    // 1-хвилинні зрізи історії курсу
+    let history = await prisma.rateHistory.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 120
+    });
+
+    if (history.length < 15) {
+      const baseUsd = state?.usdRate ?? 40.0;
+      const baseEur = state?.eurRate ?? 42.5;
+      const now = Date.now();
+      const synthetic = [];
+      for (let i = 20; i >= 0; i--) {
+        const time = new Date(now - i * 60 * 1000);
+        const noise = Math.sin(i * 0.5) * 0.6;
+        synthetic.push({
+          id: `syn-${i}`,
+          usdRate: Math.round((baseUsd + noise) * 100) / 100,
+          eurRate: Math.round((baseEur + noise * 1.06) * 100) / 100,
+          inflation: state?.inflationRate ?? 0,
+          createdAt: time
+        });
+      }
+      history = synthetic as any;
+    } else {
+      history = history.reverse();
+    }
 
     return NextResponse.json({
       usdRate,
@@ -38,7 +64,8 @@ export async function GET() {
       qeActive: cb?.qeActive ?? false,
       totalPrinted: cb?.totalPrinted ?? 0,
       reserveRatio: cb?.reserveRatio ?? 25,
-      updatedAt: state?.updatedAt ?? new Date()
+      updatedAt: state?.updatedAt ?? new Date(),
+      history
     });
   } catch (error) {
     return NextResponse.json({ message: "Error" }, { status: 500 });

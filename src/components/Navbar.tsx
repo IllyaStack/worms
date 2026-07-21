@@ -3,14 +3,19 @@
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { getWormGameTime } from "@/lib/gameTime";
+import { usePathname } from "next/navigation";
 
 export default function Navbar() {
   const { data: session } = useSession();
+  const pathname = usePathname();
   const [balance, setBalance] = useState<number | null>(null);
+  const [gameTimeStr, setGameTimeStr] = useState<string>("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Стан червоних цяток сповіщень для ВСІХ вкладок
+  const username = session?.user?.name || (session?.user as any)?.username || "Гравець";
+
+  // Світлодіодні цятки сповіщень для кожної вкладки
   const [hasUnreadCB, setHasUnreadCB] = useState(false);
   const [hasUnreadNews, setHasUnreadNews] = useState(false);
   const [hasUnreadMarket, setHasUnreadMarket] = useState(false);
@@ -19,24 +24,6 @@ export default function Navbar() {
   const [hasUnreadChat, setHasUnreadChat] = useState(false);
   const [hasUnreadCoalitions, setHasUnreadCoalitions] = useState(false);
   const [hasUnreadRates, setHasUnreadRates] = useState(false);
-
-  const [gameTimeStr, setGameTimeStr] = useState("");
-  const [isBurgerOpen, setIsBurgerOpen] = useState(false);
-  const pathname = usePathname();
-
-  useEffect(() => {
-    setIsBurgerOpen(false);
-
-    // Скидання сповіщень при переході на відповідні сторінки
-    if (pathname === "/bank") { setHasUnreadCB(false); localStorage.setItem("lastReadCBTime", Date.now().toString()); }
-    if (pathname === "/news") { setHasUnreadNews(false); localStorage.setItem("lastReadNewsTime", Date.now().toString()); }
-    if (pathname === "/marketplace") { setHasUnreadMarket(false); localStorage.setItem("lastReadMarketTime", Date.now().toString()); }
-    if (pathname === "/inventory") { setHasUnreadInventory(false); localStorage.setItem("lastReadInventoryTime", Date.now().toString()); }
-    if (pathname === "/users") { setHasUnreadUsers(false); localStorage.setItem("lastReadUsersTime", Date.now().toString()); }
-    if (pathname === "/chat") { setHasUnreadChat(false); }
-    if (pathname === "/coalitions") { setHasUnreadCoalitions(false); localStorage.setItem("lastReadCoalitionsTime", Date.now().toString()); }
-    if (pathname === "/rates") { setHasUnreadRates(false); localStorage.setItem("lastReadRatesTime", Date.now().toString()); }
-  }, [pathname]);
 
   useEffect(() => {
     const updateGameTime = () => {
@@ -59,9 +46,7 @@ export default function Navbar() {
       }
     };
 
-    // Перевірка оновлень для ВСІХ вкладок хедера
     const checkAllTabUpdates = async () => {
-      // 1. Чат
       try {
         const res = await fetch("/api/chat?type=GLOBAL");
         if (res.ok) {
@@ -76,7 +61,6 @@ export default function Navbar() {
         }
       } catch (e) {}
 
-      // 2. Новини
       try {
         const res = await fetch("/api/newspapers");
         if (res.ok) {
@@ -97,7 +81,6 @@ export default function Navbar() {
         }
       } catch (e) {}
 
-      // 3. Ринок (нові черв'яки чи екіпірування)
       try {
         const res = await fetch("/api/worms/market");
         if (res.ok) {
@@ -112,7 +95,6 @@ export default function Navbar() {
         }
       } catch (e) {}
 
-      // 4. Курс (коливання)
       try {
         const res = await fetch("/api/rates");
         if (res.ok) {
@@ -140,8 +122,25 @@ export default function Navbar() {
     };
   }, [session, pathname]);
 
-  const renderRedDot = (show: boolean) => {
-    if (!show) return null;
+  useEffect(() => {
+    if (pathname === "/chat") setHasUnreadChat(false);
+    else if (pathname === "/news") {
+      setHasUnreadNews(false);
+      localStorage.setItem("lastReadNewsTime", Date.now().toString());
+    } else if (pathname === "/marketplace") {
+      setHasUnreadMarket(false);
+      localStorage.setItem("lastReadMarketTime", Date.now().toString());
+    } else if (pathname === "/rates") {
+      setHasUnreadRates(false);
+      localStorage.setItem("lastReadRatesTime", Date.now().toString());
+    } else if (pathname === "/bank") setHasUnreadCB(false);
+    else if (pathname === "/inventory") setHasUnreadInventory(false);
+    else if (pathname === "/users") setHasUnreadUsers(false);
+    else if (pathname === "/coalitions") setHasUnreadCoalitions(false);
+  }, [pathname]);
+
+  const renderRedDot = (condition: boolean) => {
+    if (!condition) return null;
     return (
       <span style={{
         display: 'inline-block',
@@ -160,8 +159,11 @@ export default function Navbar() {
     <nav className="navbar" style={{ position: 'relative', zIndex: 100, padding: '0.8rem 2rem' }}>
       {/* Лівий блок */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
-        <Link href="/" className="nav-link" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)' }}>
+        <Link href="/" className="nav-link" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center' }}>
           WORM-PLACE
+          <span style={{ fontSize: '0.65rem', background: '#ff3333', color: '#fff', padding: '2px 6px', borderRadius: '8px', marginLeft: '6px', fontWeight: 'bold', letterSpacing: '0.5px' }}>
+            Патч #2
+          </span>
         </Link>
         <span style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.06)', padding: '5px 12px', borderRadius: '14px', color: 'var(--primary)', border: '1px solid var(--border)' }}>
           {gameTimeStr || "⏳ Ігровий час..."}
@@ -194,7 +196,7 @@ export default function Navbar() {
           Гравці
           {renderRedDot(hasUnreadUsers)}
         </Link>
-        
+
         <Link href="/chat" className="nav-link" style={{ position: 'relative', padding: '6px 10px', fontWeight: hasUnreadChat ? 'bold' : 'normal' }}>
           Чат
           {renderRedDot(hasUnreadChat)}
@@ -211,80 +213,202 @@ export default function Navbar() {
         </Link>
       </div>
 
-      {/* Правий блок */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
+      {/* Правий блок (з повернутим нікнеймом юзера) */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         {session ? (
           <>
-            <div className="glass-panel" style={{ padding: '6px 16px', borderRadius: '20px', fontSize: '0.85rem' }}>
-              👤 <b style={{ marginRight: '6px' }}>{session.user?.name || "Гравець"}</b> | <span className="text-gradient" style={{ fontWeight: 'bold', marginLeft: '4px' }}>{balance !== null ? Math.floor(balance) : '...'} Dirt</span>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              color: 'var(--text-main)',
+              fontWeight: 700,
+              fontSize: '0.9rem',
+              background: 'rgba(255,255,255,0.06)',
+              padding: '6px 12px',
+              borderRadius: '16px',
+              border: '1px solid var(--border)'
+            }}>
+              <span>👤</span> {username}
             </div>
-            <button className="btn btn-secondary" onClick={() => signOut()} style={{ padding: '6px 12px', fontSize: '0.8rem' }}>Вийти</button>
+
+            {balance !== null && (
+              <div style={{
+                background: 'rgba(0,112,255,0.1)',
+                border: '1px solid var(--primary)',
+                padding: '6px 14px',
+                borderRadius: '20px',
+                fontWeight: 700,
+                color: 'var(--primary)',
+                fontSize: '0.9rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}>
+                <span>💰</span> {balance.toLocaleString()} Dirt
+              </div>
+            )}
+
+            <button 
+              onClick={() => signOut()}
+              className="btn btn-secondary"
+              style={{ padding: '6px 14px', fontSize: '0.85rem' }}
+            >
+              Вихід
+            </button>
           </>
         ) : (
-          <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Read-Only</span>
-            <Link href="/login" className="btn" style={{ padding: '6px 14px', fontSize: '0.85rem' }}>Увійти</Link>
-          </div>
+          <Link href="/login" className="btn" style={{ padding: '6px 14px', fontSize: '0.85rem' }}>
+            Увійти
+          </Link>
         )}
 
-        <button
-          className="btn btn-secondary"
-          onClick={() => setIsBurgerOpen(!isBurgerOpen)}
-          style={{ padding: '6px 14px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '6px' }}
-        >
-          ☰ Меню
-        </button>
-      </div>
+        {/* Додаткове Бургер-Меню */}
+        <div style={{ position: 'relative' }}>
+          <button 
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            style={{
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid var(--border)',
+              borderRadius: '12px',
+              fontSize: '1.2rem',
+              color: 'var(--primary)',
+              cursor: 'pointer',
+              padding: '6px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <span>🛠️</span>
+            <span style={{ fontSize: "0.85rem", fontWeight: "bold" }}>Розділи</span>
+          </button>
 
-      {/* Бургер Меню */}
-      {isBurgerOpen && (
-        <div
-          className="glass-panel"
-          style={{
-            position: 'absolute',
-            top: '70px',
-            right: '20px',
-            width: '250px',
-            padding: '1.2rem',
-            borderRadius: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.6rem',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
-            border: '1px solid var(--border)',
-            background: 'rgba(15, 23, 42, 0.95)',
-            backdropFilter: 'blur(15px)'
-          }}
-        >
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 'bold' }}>
-            🛠️ Додаткові Розділи
-          </div>
+          {/* ТОЧНА КОПІЯ СТАРОГО БУРГЕР МЕНЮ ЗІ СКРІНШОТА */}
+          {mobileMenuOpen && (
+            <div style={{
+              position: 'absolute',
+              top: 'calc(100% + 10px)',
+              right: 0,
+              width: '280px',
+              background: '#151b28',
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: '20px',
+              padding: '1.2rem 1rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.6rem',
+              boxShadow: '0 20px 40px rgba(0,0,0,0.7)',
+              zIndex: 999
+            }}>
+              <div style={{
+                fontSize: '0.82rem',
+                color: '#7f93b0',
+                textTransform: 'uppercase',
+                letterSpacing: '1px',
+                fontWeight: 800,
+                marginBottom: '0.4rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}>
+                🛠️ ДОДАТКОВІ РОЗДІЛИ
+              </div>
 
-          <Link href="/map" className="nav-link" style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)' }}>
-            🗺️ Мапа Територій
-          </Link>
+              <Link
+                href="/academy"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(255, 0, 85, 0.12)', border: '1px solid rgba(255, 0, 85, 0.3)',
+                  color: '#ff0055', fontWeight: 700, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>🪖</span> Військова Академія
+              </Link>
 
-          <Link href="/craft" className="nav-link" style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)' }}>
-            🔨 Крафт Черв'яків
-          </Link>
+              <Link
+                href="/map"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(0, 255, 170, 0.12)', border: '1px solid rgba(0, 255, 170, 0.3)',
+                  color: '#00ffaa', fontWeight: 700, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>🗺️</span> Мапа Територій
+              </Link>
 
-          <Link href="/trade" className="nav-link" style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)' }}>
-            🔄 Трейд (P2P Обмін)
-          </Link>
+              <Link
+                href="/craft"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  color: '#a6b4c9', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>🔨</span> Крафт Черв'яків
+              </Link>
 
-          <Link href="/cases" className="nav-link" style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)' }}>
-            📦 Скриньки та Кейси
-          </Link>
+              <Link
+                href="/trade"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  color: '#a6b4c9', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>🔄</span> Трейд (P2P Обмін)
+              </Link>
 
-          <Link href="/agency" className="nav-link" style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)' }}>
-            🛡️ Агентство Ризиків
-          </Link>
+              <Link
+                href="/cases"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  color: '#a6b4c9', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>📦</span> Скриньки та Кейси
+              </Link>
 
-          <Link href="/guide" className="nav-link" style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)' }}>
-            📖 Довідник Гри
-          </Link>
+              <Link
+                href="/agency"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  color: '#a6b4c9', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>🛡️</span> Агентство Ризиків
+              </Link>
+
+              <Link
+                href="/guide"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  color: '#a6b4c9', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>📖</span> Довідник Гри
+              </Link>
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </nav>
   );
 }
