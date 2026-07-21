@@ -70,11 +70,19 @@ export default function Navbar() {
 
     const checkNewsAndCBUnread = async () => {
       try {
-        const res = await fetch("/api/news");
+        const res = await fetch("/api/newspapers");
         if (res.ok) {
-          const articles = await res.json();
-          if (articles.length > 0) {
-            const latestCreated = new Date(articles[0].createdAt).getTime();
+          const papers = await res.json();
+          let latestCreated = 0;
+          for (const paper of papers) {
+            if (paper.articles && paper.articles.length > 0) {
+              for (const art of paper.articles) {
+                const t = new Date(art.createdAt).getTime();
+                if (t > latestCreated) latestCreated = t;
+              }
+            }
+          }
+          if (latestCreated > 0) {
             const lastNewsRead = Number(localStorage.getItem("lastReadNewsTime") || 0);
             if (pathname !== "/news" && latestCreated > lastNewsRead) {
               setHasUnreadNews(true);
@@ -92,7 +100,7 @@ export default function Navbar() {
       fetchBalance();
       checkChatUnread();
       checkNewsAndCBUnread();
-    }, 4000);
+    }, 3000);
 
     return () => {
       clearInterval(timeInterval);
@@ -102,7 +110,7 @@ export default function Navbar() {
 
   return (
     <nav className="navbar" style={{ position: 'relative', zIndex: 100, padding: '0.8rem 2rem' }}>
-      {/* Лівий блок: Логотип та Ігровий Годинник */}
+      {/* Лівий блок */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
         <Link href="/" className="nav-link" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)' }}>
           WORM-PLACE
@@ -112,7 +120,7 @@ export default function Navbar() {
         </span>
       </div>
       
-      {/* Центральні Головні Посилання (З червоними цятками сповіщень) */}
+      {/* Центральні Посилання */}
       <div className="nav-links" style={{ display: 'flex', gap: '1.4rem', alignItems: 'center' }}>
         <Link href="/bank" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
           Центрабанк
@@ -130,16 +138,16 @@ export default function Navbar() {
           )}
         </Link>
 
-        <Link href="/news" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
+        <Link href="/news" className="nav-link" style={{ position: 'relative', padding: '6px 10px', fontWeight: hasUnreadNews ? 'bold' : 'normal' }}>
           Новини
           {hasUnreadNews && (
             <span style={{
               display: 'inline-block',
-              width: '8px',
-              height: '8px',
+              width: '9px',
+              height: '9px',
               borderRadius: '50%',
               background: '#ff3333',
-              boxShadow: '0 0 8px #ff3333',
+              boxShadow: '0 0 10px #ff3333',
               marginLeft: '5px',
               verticalAlign: 'middle'
             }} />
@@ -170,7 +178,7 @@ export default function Navbar() {
         <Link href="/rates" className="nav-link" style={{ padding: '6px 10px' }}>Курс</Link>
       </div>
 
-      {/* Правий блок: Баланс + Профіль + Бургер Меню */}
+      {/* Правий блок */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
         {session ? (
           <>
@@ -195,7 +203,7 @@ export default function Navbar() {
         </button>
       </div>
 
-      {/* Додаткове Бургер Меню */}
+      {/* Бургер Меню */}
       {isBurgerOpen && (
         <div
           className="glass-panel"

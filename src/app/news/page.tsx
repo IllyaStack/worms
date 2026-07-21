@@ -11,6 +11,11 @@ export default function NewsPage() {
   const [artContent, setArtContent] = useState("");
   const [isFake, setIsFake] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Пагінація статей
+  const [currentPage, setCurrentPage] = useState(1);
+  const articlesPerPage = 4;
+
   const { data: session } = useSession();
 
   const fetchNewspapers = async () => {
@@ -28,9 +33,14 @@ export default function NewsPage() {
 
   useEffect(() => {
     fetchNewspapers();
-    const interval = setInterval(fetchNewspapers, 10000);
+    const interval = setInterval(fetchNewspapers, 5000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleSelectPaper = (id: string) => {
+    setActivePaperId(id);
+    setCurrentPage(1);
+  };
 
   const handleCreatePaper = async () => {
     if (!session) return alert("Спочатку увійдіть у систему!");
@@ -116,7 +126,10 @@ export default function NewsPage() {
     }
   };
 
-  const selectedPaper = newspapers.find(p => p.id === activePaperId);
+  const selectedPaper = newspapers.find(p => p.id === activePaperId) || newspapers[0];
+  const articlesList = selectedPaper?.articles || [];
+  const totalPages = Math.ceil(articlesList.length / articlesPerPage) || 1;
+  const paginatedArticles = articlesList.slice((currentPage - 1) * articlesPerPage, currentPage * articlesPerPage);
 
   return (
     <div className="container">
@@ -128,8 +141,8 @@ export default function NewsPage() {
         {newspapers.map(paper => (
           <button
             key={paper.id}
-            className={`btn ${activePaperId === paper.id ? '' : 'btn-secondary'}`}
-            onClick={() => setActivePaperId(paper.id)}
+            className={`btn ${selectedPaper?.id === paper.id ? '' : 'btn-secondary'}`}
+            onClick={() => handleSelectPaper(paper.id)}
             style={{
               whiteSpace: "nowrap",
               border: paper.isClosed ? "1px solid var(--rarity-boss)" : paper.isOfficial ? "2px solid var(--primary)" : undefined
@@ -199,13 +212,13 @@ export default function NewsPage() {
             )}
           </div>
 
-          {/* Статті Газети */}
-          <h3 style={{ marginTop: "2rem" }}>Випуск новин та Аналітики ({selectedPaper.articles.length})</h3>
+          {/* Статті Газети з Пагінацією */}
+          <h3 style={{ marginTop: "2rem" }}>Випуск новин та Аналітики ({articlesList.length})</h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" }}>
-            {selectedPaper.articles.length === 0 ? (
-              <p style={{ color: "var(--text-muted)" }}>У цій газеті ще немає статей.</p>
+            {articlesList.length === 0 ? (
+              <p style={{ color: "var(--text-muted)" }}>У цій газеті ще немає статей. Очікуйте нових випусків!</p>
             ) : (
-              selectedPaper.articles.map((art: any) => (
+              paginatedArticles.map((art: any) => (
                 <div key={art.id} className="glass-panel" style={{ padding: "1.5rem" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                     <span style={{ fontSize: "0.8rem", color: "var(--primary)", fontWeight: "bold" }}>
@@ -229,6 +242,31 @@ export default function NewsPage() {
               ))
             )}
           </div>
+
+          {/* Пагінація Газет */}
+          {totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', marginTop: '2rem' }}>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+              >
+                ◀ Попередня
+              </button>
+              
+              <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--primary)' }}>
+                Сторінка {currentPage} з {totalPages}
+              </span>
+
+              <button
+                className="btn btn-secondary"
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+              >
+                Наступна ▶
+              </button>
+            </div>
+          )}
         </div>
       )}
 

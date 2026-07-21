@@ -7,11 +7,27 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    // Гарантуємо наявність базових газет
+    const officialPaper = await prisma.newspaper.findUnique({ where: { name: "Урядовий Фінансовий Вісник" } });
+    if (!officialPaper) {
+      await prisma.newspaper.create({ data: { name: "Урядовий Фінансовий Вісник", isOfficial: true } });
+    }
+
+    const yellowPaper = await prisma.newspaper.findUnique({ where: { name: "Черв'ячна Жовта Преса" } });
+    if (!yellowPaper) {
+      await prisma.newspaper.create({ data: { name: "Черв'ячна Жовта Преса", isOfficial: false } });
+    }
+
+    const generalPaper = await prisma.newspaper.findUnique({ where: { name: "Загальний Вісник Черв'яків" } });
+    if (!generalPaper) {
+      await prisma.newspaper.create({ data: { name: "Загальний Вісник Черв'яків", isOfficial: true } });
+    }
+
     const newspapers = await prisma.newspaper.findMany({
       include: {
         articles: {
           orderBy: { createdAt: 'desc' },
-          take: 10
+          take: 50
         },
         owner: { select: { username: true } }
       }
@@ -90,26 +106,17 @@ export async function POST(req: Request) {
         data: { reportsCount: { increment: 1 } }
       });
 
-      // Якщо скарг > 3 і стаття фейкова — ЦБ закриває газету
       if (updatedArticle.reportsCount >= 3 && article.isFake && !article.newspaper.isOfficial) {
         await prisma.newspaper.update({
           where: { id: article.newspaperId },
           data: { isClosed: true }
-        });
-
-        await prisma.news.create({
-          data: {
-            title: `⚖️ ЦБ призупинив випуск газети '${article.newspaper.name}'!`,
-            content: `Через масові скарги читачів та розповсюдження фейків випуск газети '${article.newspaper.name}' припинено регулятором.`,
-            category: "CB"
-          }
         });
       }
 
       return NextResponse.json({ message: "Дякуємо! Скаргу прийнято регулятором." });
     }
 
-    // Відкупитися / Сплатити штраф ЦБ за закриту газету (15,000 Dirt)
+    // Сплатити штраф ЦБ за закриту газету (15,000 Dirt)
     if (action === "PAY_FINE") {
       const paper = await prisma.newspaper.findUnique({ where: { id: newspaperId } });
       if (!paper || paper.ownerId !== userId || !paper.isClosed) {
