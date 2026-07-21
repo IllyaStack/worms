@@ -1,65 +1,34 @@
-import Image from "next/image";
+import Link from "next/link";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div style={{ textAlign: 'center', marginTop: '5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2rem' }}>
+      <h1 style={{ fontSize: '4rem', fontWeight: 900, letterSpacing: '-1px' }}>
+        Збудуй свою імперію <br />
+        <span className="text-gradient">Крипто-Черв'яків</span>
+      </h1>
+      
+      <p style={{ fontSize: '1.2rem', color: 'var(--text-muted)', maxWidth: '600px', lineHeight: 1.6 }}>
+        Купуй черв'яків, збільшуй свій пасивний дохід і стань першим гравцем, який зможе придбати легендарного боса — Володимира Попова.
+      </p>
+
+      <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
+        <Link href="/marketplace" className="btn" style={{ padding: '15px 30px', fontSize: '1.1rem' }}>
+          До Ринку
+        </Link>
+        <Link href="/login" className="btn btn-secondary" style={{ padding: '15px 30px', fontSize: '1.1rem' }}>
+          Створити акаунт
+        </Link>
+      </div>
+
+      <div className="glass-panel" style={{ marginTop: '4rem', padding: '2rem', maxWidth: '800px', textAlign: 'left' }}>
+        <h2 style={{ marginBottom: '1rem', color: 'var(--primary)' }}>Як це працює?</h2>
+        <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '1rem', fontSize: '1.1rem' }}>
+          <li>🐛 <strong style={{ color: '#fff' }}>Купуй черв'яків:</strong> На ринку з'являються різні черв'яки з унікальною продуктивністю.</li>
+          <li>💰 <strong style={{ color: '#fff' }}>Заробляй:</strong> Кожен черв'як у твоєму інвентарі генерує Dirt щохвилини.</li>
+          <li>👑 <strong style={{ color: '#fff' }}>Переможи:</strong> Збери достатньо Dirt, щоб купити Боса і виграти гру!</li>
+        </ul>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,124 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth";
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  try {
+    const session = await getServerSession(authOptions);
+    const userId = (session?.user as any)?.id;
+
+    const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
+    const banks = await prisma.bank.findMany();
+    const myLoans = userId
+      ? await prisma.loan.findMany({ where: { userId }, include: { bank: true } })
+      : [];
+
+    return NextResponse.json({ centralBank: cb, banks, myLoans });
+  } catch (error) {
+    return NextResponse.json({ message: "Error" }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    const userId = (session.user as any).id;
+
+    const { action, amount, bankId, loanId } = await req.json();
+
+    if (action === "TAKE") {
+      const takeAmount = Number(amount);
+      if (!takeAmount || takeAmount <= 0 || takeAmount > 50000) {
+        return NextResponse.json({ message: "Невірну суму вказано (макс. 50,000 Dirt)" }, { status: 400 });
+      }
+
+      let interestRate = 5.0;
+      if (bankId) {
+        const bank = await prisma.bank.findUnique({ where: { id: bankId } });
+        if (!bank || bank.isBankrupt || bank.reserve < takeAmount) {
+          return NextResponse.json({ message: "Банк не може видати цей кредит" }, { status: 400 });
+        }
+        interestRate = bank.interestRate;
+      } else {
+        const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
+        if (cb) interestRate = cb.keyRate;
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { balance: { increment: takeAmount } }
+        });
+
+        if (bankId) {
+          await tx.bank.update({
+            where: { id: bankId },
+            data: { reserve: { decrement: takeAmount } }
+          });
+        }
+
+        const dueDate = new Date(Date.now() + 5 * 60 * 1000); // 5 хвилин термін погашення
+
+        const loan = await tx.loan.create({
+          data: {
+            userId,
+            bankId: bankId || null,
+            amount: takeAmount,
+            interestRate,
+            dueDate
+          }
+        });
+        return loan;
+      });
+
+      return NextResponse.json({ message: "Кредит успішно отримано!", loan: result });
+    }
+
+    if (action === "REPAY") {
+      const loan = await prisma.loan.findUnique({ where: { id: loanId } });
+      if (!loan || loan.userId !== userId) {
+        return NextResponse.json({ message: "Кредит не знайдено" }, { status: 400 });
+      }
+
+      const repayAmount = Math.round(loan.amount * (1 + loan.interestRate / 100));
+
+      const result = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.findUnique({ where: { id: userId } });
+        if (!user || user.balance < repayAmount) {
+          throw new Error(`Недостатньо коштів! Потрібно ${repayAmount} Dirt.`);
+        }
+
+        await tx.user.update({
+          where: { id: userId },
+          data: { balance: { decrement: repayAmount } }
+        });
+
+        if (loan.bankId) {
+          // Повертаємо тіло кредиту + відсотки у резерв конкретного банку
+          await tx.bank.update({
+            where: { id: loan.bankId },
+            data: { reserve: { increment: repayAmount } }
+          });
+        } else {
+          // Повертаємо відсотки у Фонд порятунку Центрабанку
+          await tx.centralBank.update({
+            where: { id: "singleton" },
+            data: { bailoutFund: { increment: repayAmount } }
+          });
+        }
+
+        await tx.loan.delete({ where: { id: loanId } });
+      });
+
+      return NextResponse.json({ message: "Кредит успішно погашено!" });
+    }
+
+    return NextResponse.json({ message: "Невідома дія" }, { status: 400 });
+  } catch (error: any) {
+    return NextResponse.json({ message: error.message || "Помилка" }, { status: 400 });
+  }
+}

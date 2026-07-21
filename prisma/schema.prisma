@@ -1,0 +1,199 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id               String        @id @default(uuid())
+  username         String        @unique
+  passwordHash     String
+  balance          Float         @default(100)
+  avatarUrl        String?       // Нове: аватарка профілю
+  bannedUntil      DateTime?     // Поле для тимчасового бану за непогашений кредит
+  worms            Worm[]
+  equipments       Equipment[]   // Нове: екіпірування в інвентарі
+  loans            Loan[]        // Нове: кредити
+  createdBanks     Bank[]        @relation("CreatedBanks")
+  newspapers       Newspaper[]
+  coalitionId      String?
+  coalition        Coalition?    @relation(fields: [coalitionId], references: [id])
+  sentOffers       TradeOffer[]  @relation("SentOffers")
+  receivedOffers   TradeOffer[]  @relation("ReceivedOffers")
+  sentMessages     ChatMessage[] @relation("SentMessages")
+  receivedMessages ChatMessage[] @relation("ReceivedMessages")
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model Worm {
+  id           String     @id @default(uuid())
+  name         String
+  imageUrl     String?    // Нове: картинка/аватарка черв'яка
+  rarity       Rarity     @default(COMMON)
+  hashRate     Float
+  price        Float?
+  isForSale    Boolean    @default(false)
+  xp           Int        @default(0) // Досвід черв'яка
+  level        Int        @default(1) // Рівень черв'яка
+  ownerId      String?
+  owner        User?      @relation(fields: [ownerId], references: [id])
+  equipmentId  String?    @unique // Одне екіпірування на черв'яка
+  equipment    Equipment? @relation(fields: [equipmentId], references: [id])
+  offeredIn    TradeOffer[] @relation("OfferedWorms")
+  requestedIn  TradeOffer[] @relation("RequestedWorms")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Coalition {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  treasury    Float    @default(0)
+  leaderId    String
+  members     User[]
+  chat        ChatMessage[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ChatMessage {
+  id          String     @id @default(uuid())
+  senderId    String
+  sender      User       @relation("SentMessages", fields: [senderId], references: [id])
+  receiverId  String?
+  receiver    User?      @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  coalitionId String?
+  coalition   Coalition? @relation(fields: [coalitionId], references: [id])
+  type        String     // "GLOBAL", "COALITION", "DM"
+  text        String
+  createdAt   DateTime   @default(now())
+}
+
+model CentralBank {
+  id          String   @id @default("singleton")
+  keyRate     Float    @default(5.0)  // Ключова ставка (%)
+  bailoutFund Float    @default(100000)// Фонд порятунку банків
+  gdp         Float    @default(500000)// ВВП країни черв'яків
+  totalLoans  Float    @default(0)
+  updatedAt   DateTime @updatedAt
+}
+
+model Bank {
+  id           String   @id @default(uuid())
+  name         String
+  reserve      Float    @default(10000)
+  interestRate Float    @default(8.0)
+  isBankrupt   Boolean  @default(false)
+  isClosedByCB Boolean  @default(false)
+  ownerId      String?
+  owner        User?    @relation("CreatedBanks", fields: [ownerId], references: [id])
+  loans        Loan[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Loan {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  bankId       String?
+  bank         Bank?    @relation(fields: [bankId], references: [id])
+  amount       Float
+  interestRate Float
+  dueDate      DateTime // Термін погашення кредиту
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Newspaper {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  ownerId     String?
+  owner       User?     @relation(fields: [ownerId], references: [id])
+  isOfficial  Boolean   @default(false)
+  isClosed    Boolean   @default(false)
+  articles    Article[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Article {
+  id           String    @id @default(uuid())
+  newspaperId  String
+  newspaper    Newspaper @relation(fields: [newspaperId], references: [id])
+  title        String
+  content      String
+  category     String    // "FINANCE", "ANALYSIS", "YELLOW", "CB"
+  isFake       Boolean   @default(false)
+  reportsCount Int       @default(0)
+  createdAt    DateTime  @default(now())
+}
+
+model News {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  category  String   // "CB", "BANK", "MARKET", "LEADERBOARD", "COALITION"
+  createdAt DateTime @default(now())
+}
+
+model Equipment {
+  id          String   @id @default(uuid())
+  name        String
+  bonusRate   Float    // Скільки додає до hashRate
+  price       Float?   // Ціна на ринку
+  isForSale   Boolean  @default(false)
+  ownerId     String?
+  owner       User?    @relation(fields: [ownerId], references: [id])
+  worm        Worm?    // Якщо екіпіровано
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TradeOffer {
+  id              String      @id @default(uuid())
+  senderId        String
+  sender          User        @relation("SentOffers", fields: [senderId], references: [id])
+  receiverId      String
+  receiver        User        @relation("ReceivedOffers", fields: [receiverId], references: [id])
+  offeredWormId   String
+  offeredWorm     Worm        @relation("OfferedWorms", fields: [offeredWormId], references: [id])
+  requestedWormId String
+  requestedWorm   Worm        @relation("RequestedWorms", fields: [requestedWormId], references: [id])
+  status          TradeStatus @default(PENDING)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model SystemState {
+  id              String   @id @default("singleton")
+  usdRate         Float    @default(40.0) // Поточний курс USD
+  eurRate         Float    @default(42.0) // Поточний курс EUR
+  currencyName    String   @default("Dirt") // Назва валюти (може змінюватися при банкрутстві ЦБ)
+  currencyVersion Int      @default(1)
+  updatedAt       DateTime @updatedAt
+}
+
+enum TradeStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+enum Rarity {
+  COMMON
+  RARE
+  EPIC
+  LEGENDARY
+  BOSS
+  ANICHKIN // Новий тип для особливого черв'яка
+}
