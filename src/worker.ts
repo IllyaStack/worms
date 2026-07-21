@@ -134,42 +134,60 @@ async function runMonetaryPolicy() {
     console.log(`[QE] Надруковано і розподілено ${moneyPrintedThisTick.toFixed(0)} Dirt серед гравців.`);
   }
 
-  // ── 5. CB Worm Buying — ЦБ купує черв'яків із загального ринку ───────────
-  // Купує COMMON / RARE / EPIC з загального ринку (і системного, і від гравців)
-  // Умова: bailoutFund > 10,000 Dirt і є лоти на продаж
-  if (cb.bailoutFund + bailoutDelta > 10000) {
-    const maxBuys = cb.bailoutFund > 100000 ? 3 : cb.bailoutFund > 30000 ? 2 : 1;
+  // ── 5. CB Strategic Reserve Policy (Раціональне управління резервом) ─────
+  const currentReserveCount = await prisma.worm.count({
+    where: { ownerId: null, isForSale: false }
+  });
 
-    const wormsForSale = await prisma.worm.findMany({
+  const TARGET_RESERVE_SIZE = 15; // Таргетний резерв ЦБ (15 черв'яків)
+
+  // 🔴 Сценарій 1: ІНФЛЯЦІЯ ВИСОКА (> 3.0%) → ЦБ ПРОДАЄ черв'яків із резерву (QT)
+  if (smoothedInflation > 3.0 && currentReserveCount > 5) {
+    const reserveWorm = await prisma.worm.findFirst({
+      where: { ownerId: null, isForSale: false, rarity: { in: [Rarity.COMMON, Rarity.RARE, Rarity.EPIC] } },
+      orderBy: { hashRate: 'asc' }
+    });
+
+    if (reserveWorm) {
+      const fairPrice = Math.round(reserveWorm.hashRate * 75);
+      await prisma.worm.update({
+        where: { id: reserveWorm.id },
+        data: { isForSale: true, price: fairPrice }
+      });
+      console.log(`[QT Intervention] ЦБ виставив "${reserveWorm.name}" на ринок за ${fairPrice} Dirt для вилучення ліквідності.`);
+    }
+  }
+  // 🟢 Сценарій 2: НОРМА/ДЕФЛЯЦІЯ (<= 3.0%) ТА РЕЗЕРВ МЕНШИЙ ЗА ТАРГЕТ (< 15)
+  else if (smoothedInflation <= 3.0 && currentReserveCount < TARGET_RESERVE_SIZE && (cb.bailoutFund + bailoutDelta) > 25000) {
+    const maxBudget = Math.min(5000, (cb.bailoutFund + bailoutDelta) * 0.1);
+
+    const cheapWorm = await prisma.worm.findFirst({
       where: {
         isForSale: true,
         rarity: { in: [Rarity.COMMON, Rarity.RARE, Rarity.EPIC] },
-        price: { not: null, lte: Math.min(10000, (cb.bailoutFund + bailoutDelta) * 0.1) }
+        price: { not: null, lte: maxBudget }
       },
-      orderBy: { hashRate: 'desc' },
-      take: maxBuys
+      orderBy: { price: 'asc' } // Купує найвигіднішого, а не бездумно найдорожчого
     });
 
-    for (const worm of wormsForSale) {
-      if (!worm.price) continue;
-      if (cb.bailoutFund + bailoutDelta < worm.price) continue;
+    if (cheapWorm && cheapWorm.price) {
+      const fairCap = cheapWorm.hashRate * 90;
+      if (cheapWorm.price <= fairCap || cheapWorm.rarity === Rarity.COMMON) {
+        if (cheapWorm.ownerId) {
+          await prisma.user.update({
+            where: { id: cheapWorm.ownerId },
+            data: { balance: { increment: cheapWorm.price } }
+          });
+        }
 
-      // Якщо черв'як від гравця — виплачуємо йому Dirt з Bailout Fund
-      if (worm.ownerId) {
-        await prisma.user.update({
-          where: { id: worm.ownerId },
-          data: { balance: { increment: worm.price } }
+        await prisma.worm.update({
+          where: { id: cheapWorm.id },
+          data: { ownerId: null, isForSale: false, price: null }
         });
+
+        bailoutDelta -= cheapWorm.price;
+        console.log(`[CB Reserve] Раціонально куплено "${cheapWorm.name}" (${cheapWorm.rarity}) за ${cheapWorm.price} Dirt. (Резерв: ${currentReserveCount + 1}/${TARGET_RESERVE_SIZE})`);
       }
-
-      // Переміщуємо черв'яка в Резервний Фонд ЦБ
-      await prisma.worm.update({
-        where: { id: worm.id },
-        data: { ownerId: null, isForSale: false, price: null }
-      });
-
-      bailoutDelta -= worm.price;
-      console.log(`[CB Reserve] Куплено "${worm.name}" (${worm.rarity}) за ${worm.price} Dirt до резерву ЦБ.`);
     }
   }
 
