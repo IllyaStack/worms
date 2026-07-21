@@ -1,48 +1,121 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useSession } from "next-auth/react";
 
 export default function ChatPage() {
   const [messages, setMessages] = useState<any[]>([]);
   const [text, setText] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [type, setType] = useState<"GLOBAL" | "COALITION">("GLOBAL");
   const { data: session } = useSession();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   const fetchMessages = async () => {
     try {
       const res = await fetch(`/api/chat?type=${type}`);
-      if (res.ok) setMessages(await res.json());
+      if (res.ok) {
+        const msgs = await res.json();
+        setMessages(msgs);
+        if (msgs.length > 0) {
+          localStorage.setItem("lastReadChatMsgId", msgs[msgs.length - 1].id);
+        }
+      }
     } catch (e) {}
   };
 
   useEffect(() => {
     fetchMessages();
-    const interval = setInterval(fetchMessages, 4000);
+    const interval = setInterval(fetchMessages, 3000);
     return () => clearInterval(interval);
   }, [type]);
 
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 3 * 1024 * 1024) return alert("Файл занадто великий! Максимум 3 MB.");
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImageUrl(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleSend = async () => {
-    if (!text.trim()) return;
+    if (!text.trim() && !imageUrl) return;
     if (!session) return alert("Спочатку увійдіть у систему!");
+
+    let fullText = text.trim();
+    if (imageUrl) {
+      fullText = fullText ? `${fullText}\n[IMG]${imageUrl}[/IMG]` : `[IMG]${imageUrl}[/IMG]`;
+    }
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, type })
+        body: JSON.stringify({ text: fullText, type })
       });
       if (res.ok) {
         setText("");
+        setImageUrl("");
         fetchMessages();
       }
     } catch (e) {}
   };
 
+  const renderMessageContent = (content: string) => {
+    const imgRegex = /\[IMG\](.*?)\[\/IMG\]/g;
+    const parts = [];
+    let lastIndex = 0;
+    let match;
+
+    while ((match = imgRegex.exec(content)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ type: "text", val: content.substring(lastIndex, match.index) });
+      }
+      parts.push({ type: "image", val: match[1] });
+      lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < content.length) {
+      parts.push({ type: "text", val: content.substring(lastIndex) });
+    }
+
+    if (parts.length === 0) return <p style={{ margin: 0 }}>{content}</p>;
+
+    return (
+      <div>
+        {parts.map((p, idx) => (
+          p.type === "text" ? (
+            <p key={idx} style={{ margin: "2px 0", wordBreak: "break-word" }}>{p.val}</p>
+          ) : (
+            <div key={idx} style={{ marginTop: "6px" }}>
+              <img
+                src={p.val}
+                alt="Скріншот"
+                style={{ maxWidth: "100%", maxHeight: "300px", borderRadius: "10px", border: "1px solid var(--border)" }}
+              />
+            </div>
+          )
+        ))}
+      </div>
+    );
+  };
+
   return (
-    <div className="container" style={{ maxWidth: "800px" }}>
-      <h2>💬 Загальний та Коаліційний Чат Гравців</h2>
-      <p style={{ color: "var(--text-muted)" }}>Спілкуйтеся з іншими хробаковими магнатами, обговорюйте угоди та тактики.</p>
+    <div className="container" style={{ maxWidth: "850px" }}>
+      <h2>💬 Чат Гравців з Підтримкою Скріншотів</h2>
+      <p style={{ color: "var(--text-muted)" }}>Обговорюйте угоди, показуйте скріншоти своїх черв'яків та тактики!</p>
 
       {/* Переключатель каналів */}
       <div style={{ display: "flex", gap: "1rem", marginTop: "1.5rem" }}>
@@ -60,7 +133,7 @@ export default function ChatPage() {
         </button>
       </div>
 
-      {/* Вікно повідомлень */}
+      {/* Вікно повідомлень з авто-скролом */}
       <div
         className="glass-panel"
         style={{
@@ -86,21 +159,38 @@ export default function ChatPage() {
                   {new Date(msg.createdAt).toLocaleTimeString()}
                 </span>
               </div>
-              <p style={{ margin: 0, wordBreak: "break-word" }}>{msg.text}</p>
+              {renderMessageContent(msg.text)}
             </div>
           ))
         )}
+        <div ref={messagesEndRef} />
       </div>
 
+      {/* Прев'ю скріншоту перед відправкою */}
+      {imageUrl && (
+        <div style={{ marginTop: "1rem", display: "flex", alignItems: "center", gap: "1rem" }}>
+          <img src={imageUrl} alt="Прев'ю" style={{ width: "80px", height: "80px", borderRadius: "8px", objectFit: "cover" }} />
+          <span style={{ fontSize: "0.85rem", color: "var(--primary)", fontWeight: "bold" }}>📷 Скріншот прикріплено!</span>
+          <button className="btn btn-secondary" style={{ padding: "4px 8px", fontSize: "0.8rem" }} onClick={() => setImageUrl("")}>❌ Видалити</button>
+        </div>
+      )}
+
       {/* Форма відправки */}
-      <div style={{ display: "flex", gap: "1rem", marginTop: "1rem" }}>
+      <div style={{ display: "flex", gap: "0.8rem", marginTop: "1rem", alignItems: "center" }}>
+        <label className="btn btn-secondary" style={{ cursor: "pointer", whiteSpace: "nowrap", padding: "10px 14px" }}>
+          📷 Скріншот
+          <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: "none" }} />
+        </label>
+        
         <input
           type="text"
-          placeholder="Введіть ваше повідомлення..."
+          placeholder="Введіть ваш текст або прикріпіть скріншот..."
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}
+          style={{ flex: 1 }}
         />
+        
         <button className="btn" onClick={handleSend}>
           Надіслати
         </button>

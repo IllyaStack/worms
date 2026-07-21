@@ -12,6 +12,11 @@ export default function Inventory() {
   const [selectedEquip, setSelectedEquip] = useState<any | null>(null);
   const [sellingWorm, setSellingWorm] = useState<any | null>(null);
   const [sellPrice, setSellPrice] = useState<number>(300);
+  
+  // Пагінація черв'яків
+  const [currentPage, setCurrentPage] = useState(1);
+  const wormsPerPage = 6;
+
   const { data: session, status } = useSession();
   const router = useRouter();
 
@@ -54,7 +59,6 @@ export default function Inventory() {
 
   const handleToggleSell = async (worm: any) => {
     if (worm.isForSale) {
-      // Зняти з продажу
       try {
         const res = await fetch('/api/worms/sell', {
           method: 'POST',
@@ -64,7 +68,6 @@ export default function Inventory() {
         if (res.ok) fetchData();
       } catch (e) {}
     } else {
-      // Відкрити модалку вибору ціни
       setSellingWorm(worm);
       setSellPrice(Math.round(worm.hashRate * 50));
     }
@@ -102,6 +105,9 @@ export default function Inventory() {
     return acc + w.hashRate + equipBonus;
   }, 0);
 
+  const totalPages = Math.ceil(worms.length / wormsPerPage) || 1;
+  const paginatedWorms = worms.slice((currentPage - 1) * wormsPerPage, currentPage * wormsPerPage);
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
@@ -111,7 +117,7 @@ export default function Inventory() {
         </div>
       </div>
 
-      {/* Модальне вікно встановлення ціни для продажу P2P */}
+      {/* Модальне вікно P2P продажу */}
       {sellingWorm && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -168,7 +174,7 @@ export default function Inventory() {
         </div>
       )}
 
-      {/* Секція Власного Екіпірування */}
+      {/* Екіпірування */}
       <h2 style={{ marginBottom: '1rem', fontSize: '1.4rem' }}>🛠️ Моє Екіпірування ({equipments.length})</h2>
       {equipments.length === 0 ? (
         <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>У вас немає екіпірування. Купіть його у вкладці "Ринок -&gt; Екіпірування".</p>
@@ -203,23 +209,49 @@ export default function Inventory() {
         </div>
       )}
 
-      {/* Секція Черв'яків */}
+      {/* Черв'яки з Пагінацією */}
       <h2 style={{ marginBottom: '1rem', fontSize: '1.4rem' }}>🐛 Мої Черв'яки ({worms.length})</h2>
       {worms.length === 0 ? (
         <div className="glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
           У вас ще немає черв'яків. Перейдіть на ринок, щоб купити свого першого!
         </div>
       ) : (
-        <div className="grid">
-          {worms.map(worm => (
-            <WormCard
-              key={worm.id}
-              worm={worm}
-              onAction={() => handleToggleSell(worm)}
-              actionText={worm.isForSale ? "Зняти з продажу P2P" : "Продати на ринку P2P"}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid">
+            {paginatedWorms.map(worm => (
+              <WormCard
+                key={worm.id}
+                worm={worm}
+                onAction={() => handleToggleSell(worm)}
+                actionText={worm.isForSale ? "Зняти з продажу P2P" : "Продати на ринку P2P"}
+              />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', marginTop: '2.5rem' }}>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+              >
+                ◀ Попередня
+              </button>
+              
+              <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--primary)' }}>
+                Сторінка {currentPage} з {totalPages}
+              </span>
+
+              <button
+                className="btn btn-secondary"
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+              >
+                Наступна ▶
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

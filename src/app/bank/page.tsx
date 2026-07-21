@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import WormCard from "@/components/WormCard";
 
 interface RatePoint {
   label: string;
@@ -10,7 +11,7 @@ interface RatePoint {
 }
 
 export default function BankPage() {
-  const [data, setData] = useState<{ centralBank: any; banks: any[]; myLoans: any[] } | null>(null);
+  const [data, setData] = useState<{ centralBank: any; banks: any[]; myLoans: any[]; cbReserveWorms?: any[] } | null>(null);
   const [loanAmount, setLoanAmount] = useState<number>(1000);
   const [selectedBankId, setSelectedBankId] = useState<string>("");
   const [bankMode, setBankMode] = useState<"MINUTELY" | "HOURLY" | "MONTHLY">("MINUTELY");
@@ -69,7 +70,6 @@ export default function BankPage() {
 
   const chartData = bankMode === "MINUTELY" ? minutelyData : bankMode === "HOURLY" ? hourlyData : monthlyData;
 
-  // SVG Chart Dimensions
   const width = 750;
   const height = 280;
   const paddingLeft = 55;
@@ -166,10 +166,13 @@ export default function BankPage() {
     }
   };
 
+  const reserveWormsCount = data?.cbReserveWorms?.length || 0;
+  const reserveTotalHash = data?.cbReserveWorms ? data.cbReserveWorms.reduce((acc, w) => acc + w.hashRate, 0) : 0;
+
   return (
     <div className="container">
       <h2>🏛️ Центральний Банк Землі та Банківська Система</h2>
-      <p style={{ color: "var(--text-muted)" }}>Управління кредитами, моніторинг облікових ставок та створення приватних банків.</p>
+      <p style={{ color: "var(--text-muted)" }}>Управління кредитами, моніторинг облікових ставок, створення банків та Черв'ячний Резерв ЦБ.</p>
 
       {data ? (
         <div style={{ display: "flex", flexDirection: "column", gap: "2rem", marginTop: "2rem" }}>
@@ -200,7 +203,35 @@ export default function BankPage() {
             </div>
           </div>
 
-          {/* Графік Облікових Ставок з таймфреймами (Похвилинно / Погодинно / Місячно) */}
+          {/* 🏛️ Золото-Черв'ячний Резерв Центрабанку */}
+          <div className="glass-panel" style={{ padding: "2rem", border: "2px solid var(--primary)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <h3 style={{ margin: 0, color: "var(--primary)" }}>🏛️ Стратегічний Золото-Черв'ячний Резерв ЦБ</h3>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginTop: "4px" }}>
+                  Конфісковані за непогашені кредити особини та рідкісні черв'яки, викуплені ЦБ для забезпечення валюти.
+                </p>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <span style={{ fontSize: "1.1rem", fontWeight: "bold" }}>Всього у Резерві: {reserveWormsCount} осіб</span>
+                <p style={{ fontSize: "0.85rem", color: "var(--primary)", margin: "2px 0 0 0" }}>Загальна потужність: +{Math.round(reserveTotalHash)} Dirt/хв</p>
+              </div>
+            </div>
+
+            {data.cbReserveWorms && data.cbReserveWorms.length > 0 ? (
+              <div className="grid" style={{ marginTop: "1.5rem" }}>
+                {data.cbReserveWorms.map(w => (
+                  <WormCard key={w.id} worm={w} />
+                ))}
+              </div>
+            ) : (
+              <p style={{ color: "var(--text-muted)", marginTop: "1rem" }}>
+                У резерві ЦБ поки що немає конфіскованих або викуплених черв'яків.
+              </p>
+            )}
+          </div>
+
+          {/* Графік Облікових Ставок */}
           <div className="glass-panel" style={{ padding: "2rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
               <h3>📈 Графік Ключової Ставки та Ставок Банків (%)</h3>
@@ -236,7 +267,6 @@ export default function BankPage() {
 
             <div style={{ width: "100%", overflowX: "auto" }}>
               <svg viewBox={`0 0 ${width} ${height}`} style={{ width: "100%", height: "auto" }}>
-                {/* Вісь Y */}
                 {[0, 5, 10, 15, 20].map((val) => {
                   const yVal = getY(val);
                   return (
@@ -263,13 +293,9 @@ export default function BankPage() {
                   );
                 })}
 
-                {/* Лінія ЦБ */}
                 <polyline fill="none" stroke="var(--primary)" strokeWidth="3" points={cbPoints} />
-
-                {/* Лінія Комерційних Банків */}
                 <polyline fill="none" stroke="var(--secondary)" strokeWidth="3" strokeDasharray="6" points={bankPoints} />
 
-                {/* Точки та значення над ними */}
                 {chartData.map((d, i) => {
                   const cx = getX(i);
                   const cyCb = getY(d.cbRate);
@@ -277,19 +303,16 @@ export default function BankPage() {
 
                   return (
                     <g key={i}>
-                      {/* Значення ЦБ */}
                       <text x={cx} y={cyCb - 10} textAnchor="middle" fill="var(--primary)" fontSize="11" fontWeight="bold">
                         {d.cbRate}%
                       </text>
                       <circle cx={cx} cy={cyCb} r="5" fill="var(--primary)" stroke="#fff" strokeWidth="2" />
 
-                      {/* Значення Банків */}
                       <text x={cx} y={cyBank - 10} textAnchor="middle" fill="var(--secondary)" fontSize="11" fontWeight="bold">
                         {d.bankRate}%
                       </text>
                       <circle cx={cx} cy={cyBank} r="5" fill="var(--secondary)" stroke="#fff" strokeWidth="2" />
 
-                      {/* Підпис часу */}
                       <text x={cx} y={height - 10} textAnchor="middle" fill="var(--text-muted)" fontSize="11" fontWeight="bold">
                         {d.label}
                       </text>
@@ -337,7 +360,7 @@ export default function BankPage() {
             </div>
           </div>
 
-          {/* Форма Заснування Приватного Банку Гравцем */}
+          {/* Форма Заснування Приватного Банку */}
           <div className="glass-panel" style={{ padding: "2rem" }}>
             <h3>🏦 Заснувати Приватний Комерційний Банк</h3>
             <p style={{ color: "var(--text-muted)", marginBottom: "1rem" }}>
@@ -387,7 +410,7 @@ export default function BankPage() {
           <div className="glass-panel" style={{ padding: "2rem" }}>
             <h3>📜 Мої Активні Кредити</h3>
             <p style={{ fontSize: "0.85rem", color: "var(--rarity-boss)", marginTop: "0.4rem" }}>
-              ⚠️ Увага: Кредити мають термін погашення (5 хвилин). У разі невиплати виконавча служба конфіскує вашого черв'яка або призупинить акаунт!
+              ⚠️ Увага: Кредити мають термін погашення (5 хвилин). У разі невиплати виконавча служба конфіскує вашого черв'яка у Резерв ЦБ!
             </p>
             {data.myLoans.length === 0 ? (
               <p style={{ color: "var(--text-muted)", marginTop: "1rem" }}>У вас немає активних кредитів.</p>

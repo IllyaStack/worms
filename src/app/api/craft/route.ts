@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     }
 
     const firstRarity = worms[0].rarity;
-    if (worms.some(w => w.rarity !== firstRarity) || firstRarity === Rarity.BOSS || firstRarity === Rarity.ANICHKIN || firstRarity === Rarity.LEGENDARY) {
+    if (worms.some(w => w.rarity !== firstRarity) || firstRarity === Rarity.BOSS || firstRarity === Rarity.ANICHKIN || firstRarity === Rarity.LEGENDARY || firstRarity === Rarity.CHARLIE_KIRKA) {
       return NextResponse.json({ message: "Цих черв'яків неможливо скрафтити" }, { status: 400 });
     }
 

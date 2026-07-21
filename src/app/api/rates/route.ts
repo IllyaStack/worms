@@ -45,10 +45,21 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         create: { id: "singleton", usdRate: currentUsd, eurRate: currentEur, currencyName, currencyVersion }
       });
 
-      // 1. Динамічне коригування Ключової Ставки Центрабанку
+      // 1. Очищення застарілих лотів системних черв'яків (> 30 хвилин, окрім БОСА)
+      const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000);
+      await prisma.worm.deleteMany({
+        where: {
+          ownerId: null,
+          isForSale: true,
+          rarity: { not: Rarity.BOSS },
+          createdAt: { lt: thirtyMinsAgo }
+        }
+      });
+
+      // 2. Коригування Ключової Ставки та ВВП Центрабанку
       const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
       if (cb) {
-        const rateDelta = (Math.random() * 0.8 - 0.35); // від -0.35% до +0.45%
+        const rateDelta = (Math.random() * 0.8 - 0.35);
         let newKeyRate = Math.min(30.0, Math.max(2.0, cb.keyRate + rateDelta));
         
         const users = await prisma.user.findMany({ select: { balance: true } });
@@ -58,17 +69,91 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         const totalUserMoney = users.reduce((acc, u) => acc + u.balance, 0);
         const totalBankReserves = banks.reduce((acc, b) => acc + b.reserve, 0);
         const totalCoalitionMoney = coalitions.reduce((acc, c) => acc + c.treasury, 0);
-        const newGdp = Math.round(totalUserMoney + totalBankReserves + totalCoalitionMoney + cb.bailoutFund + (totalSupplyRate * 200));
+        
+        const cbReserveWorms = await prisma.worm.findMany({ where: { ownerId: null, isForSale: false } });
+        const cbWormValue = cbReserveWorms.reduce((acc, w) => acc + (w.hashRate * 150), 0);
+
+        const newGdp = Math.round(totalUserMoney + totalBankReserves + totalCoalitionMoney + cb.bailoutFund + cbWormValue + (totalSupplyRate * 200));
 
         await prisma.centralBank.update({
           where: { id: "singleton" },
           data: { keyRate: newKeyRate, gdp: newGdp }
         });
+
+        // Викуп черв'яків із P2P-ринку у Резерв ЦБ при надлишку коштів
+        if (cb.bailoutFund > 60000) {
+          const p2pWorm = await prisma.worm.findFirst({
+            where: { isForSale: true, ownerId: { not: null }, price: { lte: 15000 } }
+          });
+          if (p2pWorm && p2pWorm.price) {
+            await prisma.worm.update({
+              where: { id: p2pWorm.id },
+              data: { ownerId: null, isForSale: false, price: null }
+            });
+            await prisma.user.update({
+              where: { id: p2pWorm.ownerId! },
+              data: { balance: { increment: p2pWorm.price } }
+            });
+            await prisma.centralBank.update({
+              where: { id: "singleton" },
+              data: { bailoutFund: { decrement: p2pWorm.price } }
+            });
+          }
+        }
       }
 
-      // 2. ГАРАНТОВАНЕ масове поповнення (по 3 нові черв'яки та 3 нових екіпірування щохвилини)
-      const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий", "Атомний", "Гігантський"];
-      const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий", "Бурильник"];
+      // 3. Конфіскація черв'яків за неплатежами у Черв'ячний Резерв ЦБ
+      const overdueLoans = await prisma.loan.findMany({
+        where: { dueDate: { lt: new Date() } },
+        include: { user: { include: { worms: true } } }
+      });
+
+      for (const loan of overdueLoans) {
+        if (loan.user.worms.length > 0) {
+          const confiscatedWorm = loan.user.worms[0];
+          await prisma.worm.update({
+            where: { id: confiscatedWorm.id },
+            data: { ownerId: null, isForSale: false, price: null }
+          });
+        } else {
+          await prisma.user.update({
+            where: { id: loan.userId },
+            data: { bannedUntil: new Date(Date.now() + 5 * 60 * 1000) }
+          });
+        }
+        await prisma.loan.delete({ where: { id: loan.id } });
+      }
+
+      // 4. Санація банків-банкрутів
+      const bankruptBanks = await prisma.bank.findMany({ where: { OR: [{ isBankrupt: true }, { reserve: { lt: 1000 } }] } });
+      for (const bank of bankruptBanks) {
+        if (cb && cb.bailoutFund >= 10000) {
+          await prisma.bank.update({
+            where: { id: bank.id },
+            data: {
+              reserve: { increment: 10000 },
+              isBankrupt: false,
+              isClosedByCB: false,
+              interestRate: 5.0
+            }
+          });
+
+          await prisma.centralBank.update({
+            where: { id: "singleton" },
+            data: { bailoutFund: { decrement: 10000 } }
+          });
+        }
+      }
+
+      // 5. Поповнення асортименту новими лотами
+      const prefixes = [
+        "Кібер", "Кристалічний", "Атомний", "Магматичний", "Квантовий",
+        "Титановий", "Золотий Імператорський", "Нано", "Алхімічний", "Неоновий", "Тіньовий"
+      ];
+      const bases = [
+        "Алмазогриз", "Вектор", "Глибиноз", "Рихлитель", "Шахтар 3000",
+        "Дриль", "Грунтообробник", "Молот", "Спектр"
+      ];
 
       const newWorms = [];
       for (let i = 0; i < 3; i++) {
@@ -81,15 +166,19 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
           rarity = Rarity.ANICHKIN;
           hashRate = 0.1;
           price = 50000;
-        } else if (rand > 0.85) {
+        } else if (rand > 0.91) {
+          rarity = Rarity.CHARLIE_KIRKA;
+          hashRate = 0;
+          price = 12000;
+        } else if (rand > 0.78) {
           rarity = Rarity.LEGENDARY;
           hashRate = Math.round((45 + Math.random() * 45) * 10) / 10;
           price = Math.round(hashRate * 120);
-        } else if (rand > 0.60) {
+        } else if (rand > 0.52) {
           rarity = Rarity.EPIC;
           hashRate = Math.round((12 + Math.random() * 13) * 10) / 10;
           price = Math.round(hashRate * 90);
-        } else if (rand > 0.30) {
+        } else if (rand > 0.25) {
           rarity = Rarity.RARE;
           hashRate = Math.round((4 + Math.random() * 4) * 10) / 10;
           price = Math.round(hashRate * 70);
@@ -100,8 +189,8 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
         }
 
         const namePrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-        const nameBase = names[Math.floor(Math.random() * names.length)];
-        const name = rarity === Rarity.ANICHKIN ? `Особливий Анічкін #${Math.floor(Math.random() * 999)}` : `${namePrefix} ${nameBase} #${Math.floor(Math.random() * 999)}`;
+        const nameBase = bases[Math.floor(Math.random() * bases.length)];
+        const name = rarity === Rarity.CHARLIE_KIRKA ? `Чарлі Кирка #${Math.floor(Math.random() * 999)}` : rarity === Rarity.ANICHKIN ? `Особливий Анічкін #${Math.floor(Math.random() * 999)}` : `${namePrefix} ${nameBase} #${Math.floor(Math.random() * 999)}`;
 
         newWorms.push({
           name,
@@ -115,46 +204,7 @@ async function autoTickIfStale(updatedAt: Date | undefined) {
 
       await prisma.worm.createMany({ data: newWorms });
 
-      // Додаємо 3 нові одиниці екіпірування
-      const equipTemplates = [
-        { name: "Типова Лопата", bonusRate: 2, price: 150 },
-        { name: "Посилена Шолом-Лопата", bonusRate: 5, price: 400 },
-        { name: "Електричний Бур", bonusRate: 12, price: 1000 },
-        { name: "Нітро-Гумусний Покращувач", bonusRate: 25, price: 2500 },
-        { name: "Лазерний Рихлитель 3000", bonusRate: 55, price: 6000 }
-      ];
-      const newEquips = [];
-      for (let i = 0; i < 3; i++) {
-        const item = equipTemplates[Math.floor(Math.random() * equipTemplates.length)];
-        newEquips.push({
-          name: `${item.name} #${Math.floor(Math.random() * 999)}`,
-          bonusRate: item.bonusRate,
-          price: item.price,
-          isForSale: true,
-          ownerId: null
-        });
-      }
-      await prisma.equipment.createMany({ data: newEquips });
-
-      // 3. Прострочені кредити
-      const overdueLoans = await prisma.loan.findMany({
-        where: { dueDate: { lt: new Date() } },
-        include: { user: { include: { worms: true } } }
-      });
-
-      for (const loan of overdueLoans) {
-        if (loan.user.worms.length > 0) {
-          await prisma.worm.delete({ where: { id: loan.user.worms[0].id } });
-        } else {
-          await prisma.user.update({
-            where: { id: loan.userId },
-            data: { bannedUntil: new Date(Date.now() + 5 * 60 * 1000) }
-          });
-        }
-        await prisma.loan.delete({ where: { id: loan.id } });
-      }
-
-      // 4. Нарахування прибутку та XP
+      // 6. Нарахування прибутку та XP
       const avgRate = (currentUsd + currentEur) / 2;
       const amortizationFactor = 0.8 + (avgRate / 40.0) * 0.4;
       const activeUsers = await prisma.user.findMany({

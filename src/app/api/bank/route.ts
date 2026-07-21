@@ -16,7 +16,13 @@ export async function GET() {
       ? await prisma.loan.findMany({ where: { userId }, include: { bank: true } })
       : [];
 
-    return NextResponse.json({ centralBank: cb, banks, myLoans });
+    const cbReserveWorms = await prisma.worm.findMany({
+      where: { ownerId: null, isForSale: false },
+      take: 12,
+      orderBy: { createdAt: 'desc' }
+    });
+
+    return NextResponse.json({ centralBank: cb, banks, myLoans, cbReserveWorms });
   } catch (error) {
     return NextResponse.json({ message: "Error" }, { status: 500 });
   }
@@ -98,13 +104,11 @@ export async function POST(req: Request) {
         });
 
         if (loan.bankId) {
-          // Повертаємо тіло кредиту + відсотки у резерв конкретного банку
           await tx.bank.update({
             where: { id: loan.bankId },
             data: { reserve: { increment: repayAmount } }
           });
         } else {
-          // Повертаємо відсотки у Фонд порятунку Центрабанку
           await tx.centralBank.update({
             where: { id: "singleton" },
             data: { bailoutFund: { increment: repayAmount } }

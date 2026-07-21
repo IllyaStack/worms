@@ -1,6 +1,6 @@
 "use client";
 
-import { Rarity } from "@/generated/prisma/client";
+export type Rarity = "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "BOSS" | "ANICHKIN" | "CHARLIE_KIRKA";
 
 interface WormCardProps {
   worm: {
@@ -28,6 +28,7 @@ const RarityColors: Record<Rarity, string> = {
   LEGENDARY: "var(--rarity-legendary)",
   BOSS: "var(--rarity-boss)",
   ANICHKIN: "var(--rarity-anichkin)",
+  CHARLIE_KIRKA: "#ff9900",
 };
 
 const RarityLabels: Record<Rarity, string> = {
@@ -37,6 +38,7 @@ const RarityLabels: Record<Rarity, string> = {
   LEGENDARY: "Легендарний",
   BOSS: "БОС",
   ANICHKIN: "Анічкін",
+  CHARLIE_KIRKA: "Чарлі Кирка ⛏️",
 };
 
 export default function WormCard({ worm, onAction, actionText, isActionLoading }: WormCardProps) {
@@ -45,6 +47,7 @@ export default function WormCard({ worm, onAction, actionText, isActionLoading }
   const xp = worm.xp || 0;
   const maxXp = level * 100;
   const xpPercent = Math.min(100, Math.floor((xp / maxXp) * 100));
+  const isCharlie = worm.rarity === "CHARLIE_KIRKA" || worm.name.includes("Чарлі");
 
   return (
     <div className="glass-panel worm-card" data-rarity={worm.rarity}>
@@ -63,7 +66,7 @@ export default function WormCard({ worm, onAction, actionText, isActionLoading }
             fontSize: '24px'
           }}
         >
-          {!worm.imageUrl && '🐛'}
+          {isCharlie ? '⛏️' : !worm.imageUrl && '🐛'}
         </div>
         <div>
           <h3 style={{ margin: 0, fontSize: '1.2rem', color: RarityColors[worm.rarity] }}>
@@ -93,7 +96,9 @@ export default function WormCard({ worm, onAction, actionText, isActionLoading }
         
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
           <span style={{ color: 'var(--text-muted)' }}>Продуктивність:</span>
-          <span style={{ fontWeight: 'bold' }}>{worm.hashRate} Dirt/хв</span>
+          <span style={{ fontWeight: 'bold', color: isCharlie ? 'var(--rarity-boss)' : 'inherit' }}>
+            {isCharlie ? '0 Dirt/хв (Не працює, просто є! 💤)' : `${worm.hashRate} Dirt/хв`}
+          </span>
         </div>
 
         {worm.equipment && (

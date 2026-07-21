@@ -196,4 +196,5 @@ enum Rarity {
   LEGENDARY
   BOSS
   ANICHKIN // Новий тип для особливого черв'яка
+  CHARLIE_KIRKA // Колекційний черв'як "Чарлі Кирка" (hashRate = 0)
 }

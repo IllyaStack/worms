@@ -22,11 +22,15 @@ async function ensureMarketReplenished() {
         let hashRate = 1;
         let price = 150;
 
-        if (rand > 0.98) {
+        if (rand > 0.97) {
           rarity = Rarity.ANICHKIN;
           hashRate = 0.1;
           price = 50000;
-        } else if (rand > 0.90) {
+        } else if (rand > 0.92) {
+          rarity = Rarity.CHARLIE_KIRKA;
+          hashRate = 0; // Не працює, просто існує як колекційний предмет
+          price = 12000;
+        } else if (rand > 0.80) {
           rarity = Rarity.LEGENDARY;
           hashRate = Math.round((45 + Math.random() * 45) * 10) / 10;
           price = Math.round(hashRate * 120);

@@ -12,6 +12,12 @@ export default function Marketplace() {
   const [p2pWorms, setP2pWorms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [buyingId, setBuyingId] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState(15);
+  
+  // Пагінація
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 6;
+
   const { data: session } = useSession();
   const router = useRouter();
 
@@ -36,7 +42,23 @@ export default function Marketplace() {
 
   useEffect(() => {
     setLoading(true);
+    setCurrentPage(1);
     fetchData();
+  }, [tab]);
+
+  // Зворотний таймер ротації товарів на ринку
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          fetchData();
+          return 15;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
   }, [tab]);
 
   const handleBuyWorm = async (wormId: string) => {
@@ -95,10 +117,20 @@ export default function Marketplace() {
     }
   };
 
+  // Розрахунок пагінації
+  const currentItemsList = tab === "worms" ? worms : tab === "equipment" ? equipments : p2pWorms;
+  const totalPages = Math.ceil(currentItemsList.length / itemsPerPage) || 1;
+  const paginatedItems = currentItemsList.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <h1 style={{ color: 'var(--primary)' }}>Маркетплейс</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+        <div>
+          <h1 style={{ color: 'var(--primary)', margin: 0 }}>Маркетплейс</h1>
+          <span style={{ fontSize: '0.85rem', color: 'var(--primary)', fontWeight: 'bold' }}>
+            ⏳ Наступне авто-поповнення лотів через: <b style={{ fontSize: '1rem', color: '#ffcc00' }}>{countdown} сек</b>
+          </span>
+        </div>
 
         {/* Переключатель вкладок */}
         <div style={{ display: 'flex', gap: '0.8rem', overflowX: 'auto' }}>
@@ -128,11 +160,11 @@ export default function Marketplace() {
       ) : tab === "worms" ? (
         worms.length === 0 ? (
           <div className="glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-            На ринку системних черв'яків поки що порожньо. Зачекайте трохи!
+            На ринку системних черв'яків поки що порожньо. Зачекайте ротації лотів!
           </div>
         ) : (
           <div className="grid">
-            {worms.map(worm => (
+            {paginatedItems.map(worm => (
               <WormCard 
                 key={worm.id} 
                 worm={worm} 
@@ -150,7 +182,7 @@ export default function Marketplace() {
           </div>
         ) : (
           <div className="grid">
-            {equipments.map(equip => (
+            {paginatedItems.map(equip => (
               <div key={equip.id} className="glass-panel" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <h3 style={{ margin: 0, color: 'var(--primary)' }}>🛠️ {equip.name}</h3>
                 <p>Бонус: <b>+{equip.bonusRate} Dirt/хв</b></p>
@@ -169,11 +201,11 @@ export default function Marketplace() {
       ) : (
         p2pWorms.length === 0 ? (
           <div className="glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-            Гравці ще не виставляли своїх уживаних черв'яків на продажу. Ви можете виставити своїх в Інвентарі!
+            Гравці ще не виставили уживаних черв'яків. Ви можете виставити своїх в Інвентарі!
           </div>
         ) : (
           <div className="grid">
-            {p2pWorms.map(worm => (
+            {paginatedItems.map(worm => (
               <WormCard 
                 key={worm.id} 
                 worm={worm} 
@@ -184,6 +216,31 @@ export default function Marketplace() {
             ))}
           </div>
         )
+      )}
+
+      {/* Пагінація */}
+      {totalPages > 1 && (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', marginTop: '2.5rem' }}>
+          <button
+            className="btn btn-secondary"
+            onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+            disabled={currentPage === 1}
+          >
+            ◀ Попередня
+          </button>
+          
+          <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--primary)' }}>
+            Сторінка {currentPage} з {totalPages}
+          </span>
+
+          <button
+            className="btn btn-secondary"
+            onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+            disabled={currentPage === totalPages}
+          >
+            Наступна ▶
+          </button>
+        </div>
       )}
     </div>
   );
