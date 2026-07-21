@@ -257,8 +257,12 @@ async function runMonetaryPolicy() {
     await prisma.loan.delete({ where: { id: loan.id } });
   }
 
-  // ── 10. GDP recalculation ────────────────────────────────────────────────
+  // ── 10. CB Reserve Worm Mining Yield (Черв'яки з резерву добувають Dirt для ЦБ) ──
   const cbReserveWorms = await prisma.worm.findMany({ where: { ownerId: null, isForSale: false } });
+  const reserveHashRate = cbReserveWorms.reduce((s, w) => s + w.hashRate, 0);
+  const reserveMiningYield = Math.round(reserveHashRate * 10) / 10;
+  bailoutDelta += reserveMiningYield; // Черв'яки ЦБ видобувають Dirt прямо у Bailout Fund!
+
   const wormReserveValue = cbReserveWorms.reduce((s, w) => s + w.hashRate * 150, 0);
   const allWorms = await prisma.worm.findMany({ where: { ownerId: { not: null } } });
   const totalHashRate = allWorms.reduce((s, w) => s + w.hashRate, 0);
