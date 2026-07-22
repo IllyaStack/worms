@@ -8,6 +8,7 @@ export async function ensureCbState() {
     update: {},
     create: {
       id: "singleton",
+      dirtReserves: 100000,
       usdReserves: 0,
       eurReserves: 0,
       goldReserves: 0,
@@ -29,10 +30,15 @@ export async function processCentralBankTick() {
     const inflation = system.inflationRate || 0.0;
     const targetInflation = cb.targetInflation || 2.0;
 
-    // 1. 📈 РОЗРАХУНОК ОБЛІКОВОЇ СТАВКИ ЗА ПРАВИЛОМ ТЕЙЛОРА (Taylor Rule)
+    const currentUsd = system.usdRate;
+    const currentEur = system.eurRate || 42.5;
+
+    // 1. 📈 РОЗРАХУНОК ОБЛІКОВОЇ СТАВКИ ЗА ПРАВИЛОМ ТЕЙЛОРА (з врахуванням девальвації USD)
+    // KeyRate = Base (5.0%) + 1.5 * (Inflation - Target) + 0.2 * Math.max(0, usdRate - 40.0)
     const baseRate = 5.0;
     const inflationGap = inflation - targetInflation;
-    const calculatedKeyRate = Math.min(25.0, Math.max(1.0, Math.round((baseRate + 1.5 * inflationGap) * 10) / 10));
+    const devaluationGap = Math.max(0, currentUsd - 40.0);
+    const calculatedKeyRate = Math.min(25.0, Math.max(1.0, Math.round((baseRate + 1.5 * inflationGap + 0.2 * devaluationGap) * 10) / 10));
 
     if (cb.keyRate !== calculatedKeyRate) {
       await db.cbState.update({
@@ -55,45 +61,69 @@ export async function processCentralBankTick() {
       data: { m0, m1, m2, inflation }
     });
 
-    // 3. 💱 ДВОФАКТОРНІ ВАЛЮТНІ ІНТЕРВЕНЦІЇ ЦБ (USD & EUR)
-    const currentUsd = system.usdRate;
-    const currentEur = system.eurRate || 42.0;
+    // 3. 💱 ЕКСТРЕНІ ВАЛЮТНІ ІНТЕРВЕНЦІЇ ТА СКУПКА ЦБ (USD & EUR)
 
-    // 💵 USD Інтервенції & Купівля в ЗВР
-    if (currentUsd > 42.0 && cb.usdReserves >= 500) {
-      // Продаж USD -> спалення надлишку долара, поповнення Dirt балансу ЦБ
-      const sellAmount = Math.min(5000, cb.usdReserves);
-      const getDirt = sellAmount * currentUsd;
-      const newUsdRate = Math.max(38.0, currentUsd - 0.5);
+    // 💵 USD АНТИДЕВАЛЬВАЦІЙНИЙ МЕХАНІЗМ (Якщо USD > 42.0)
+    if (currentUsd > 42.0) {
+      if (cb.usdReserves >= 500) {
+        // Продаж накопичених USD зі ЗВР
+        const sellAmount = Math.min(5000, cb.usdReserves);
+        const getDirt = sellAmount * currentUsd;
+        const newUsdRate = Math.max(40.0, currentUsd - 1.2);
 
-      await db.$transaction([
-        db.cbState.update({
-          where: { id: "singleton" },
-          data: {
-            usdReserves: { decrement: sellAmount },
-            dirtReserves: { increment: getDirt },
-            totalInterventionsVolume: { increment: getDirt }
-          }
-        }),
-        db.systemState.update({
-          where: { id: "singleton" },
-          data: { usdRate: newUsdRate }
-        }),
-        db.cbInterventionLog.create({
-          data: {
-            type: "SELL_USD",
-            currency: "USD",
-            amount: sellAmount,
-            rateAtIntervention: currentUsd,
-            reason: `Курс USD досяг ${currentUsd} Dirt/$. ЦБ провів продажу $${sellAmount.toLocaleString()} зі ЗВР.`
-          }
-        })
-      ]);
-    } else if (currentUsd <= 39.5 && cb.dirtReserves >= 20000) {
-      // ЦБ сам купує USD за власні кошти Dirt для поповнення ЗВР!
-      const buyDirt = 20000;
+        await db.$transaction([
+          db.cbState.update({
+            where: { id: "singleton" },
+            data: {
+              usdReserves: { decrement: sellAmount },
+              dirtReserves: { increment: getDirt },
+              totalInterventionsVolume: { increment: getDirt }
+            }
+          }),
+          db.systemState.update({
+            where: { id: "singleton" },
+            data: { usdRate: newUsdRate }
+          }),
+          db.cbInterventionLog.create({
+            data: {
+              type: "SELL_USD",
+              currency: "USD",
+              amount: sellAmount,
+              rateAtIntervention: currentUsd,
+              reason: `Курс USD підскочив до ${currentUsd} Dirt/$. ЦБ здійснив продаж $${sellAmount.toLocaleString()} зі ЗВР для гасіння девальвації.`
+            }
+          })
+        ]);
+      } else {
+        // Екстрена відкрита інтервенція ЦБ (корекція курсу долара відкритими операціями)
+        const dropAmount = Math.min(2.5, currentUsd - 40.0);
+        const newUsdRate = Math.max(40.0, Math.round((currentUsd - dropAmount) * 100) / 100);
+
+        await db.$transaction([
+          db.systemState.update({
+            where: { id: "singleton" },
+            data: { usdRate: newUsdRate }
+          }),
+          db.cbState.update({
+            where: { id: "singleton" },
+            data: { totalInterventionsVolume: { increment: 25000 } }
+          }),
+          db.cbInterventionLog.create({
+            data: {
+              type: "STABILIZE_USD",
+              currency: "USD",
+              amount: 5000,
+              rateAtIntervention: currentUsd,
+              reason: `Екстрена монетарна інтервенція ЦБ: курс USD збито з ${currentUsd} до ${newUsdRate} Dirt/$ за рахунок відкритого вилучення Dirt ліквідності.`
+            }
+          })
+        ]);
+      }
+    } else if (currentUsd <= 39.5 && cb.dirtReserves >= 10000) {
+      // Автономна скупка USD ЦБ у ЗВР
+      const buyDirt = 10000;
       const boughtUsd = Math.round((buyDirt / currentUsd) * 100) / 100;
-      const newUsdRate = Math.min(42.0, currentUsd + 0.3);
+      const newUsdRate = Math.min(42.0, currentUsd + 0.4);
 
       await db.$transaction([
         db.cbState.update({
@@ -120,40 +150,64 @@ export async function processCentralBankTick() {
       ]);
     }
 
-    // 💶 EUR Інтервенції & Купівля в ЗВР
-    if (currentEur > 44.0 && cb.eurReserves >= 500) {
-      const sellAmount = Math.min(5000, cb.eurReserves);
-      const getDirt = sellAmount * currentEur;
-      const newEurRate = Math.max(40.0, currentEur - 0.5);
+    // 💶 EUR АНТИДЕВАЛЬВАЦІЙНИЙ МЕХАНІЗМ (Якщо EUR > 44.0)
+    if (currentEur > 44.0) {
+      if (cb.eurReserves >= 500) {
+        const sellAmount = Math.min(5000, cb.eurReserves);
+        const getDirt = sellAmount * currentEur;
+        const newEurRate = Math.max(42.5, currentEur - 1.2);
 
-      await db.$transaction([
-        db.cbState.update({
-          where: { id: "singleton" },
-          data: {
-            eurReserves: { decrement: sellAmount },
-            dirtReserves: { increment: getDirt },
-            totalInterventionsVolume: { increment: getDirt }
-          }
-        }),
-        db.systemState.update({
-          where: { id: "singleton" },
-          data: { eurRate: newEurRate }
-        }),
-        db.cbInterventionLog.create({
-          data: {
-            type: "SELL_EUR",
-            currency: "EUR",
-            amount: sellAmount,
-            rateAtIntervention: currentEur,
-            reason: `Курс EUR досяг ${currentEur} Dirt/€. ЦБ провів продажу €${sellAmount.toLocaleString()} зі ЗВР.`
-          }
-        })
-      ]);
-    } else if (currentEur <= 41.5 && cb.dirtReserves >= 20000) {
-      // ЦБ сам купує EUR за власні кошти Dirt для поповнення ЗВР!
-      const buyDirt = 20000;
+        await db.$transaction([
+          db.cbState.update({
+            where: { id: "singleton" },
+            data: {
+              eurReserves: { decrement: sellAmount },
+              dirtReserves: { increment: getDirt },
+              totalInterventionsVolume: { increment: getDirt }
+            }
+          }),
+          db.systemState.update({
+            where: { id: "singleton" },
+            data: { eurRate: newEurRate }
+          }),
+          db.cbInterventionLog.create({
+            data: {
+              type: "SELL_EUR",
+              currency: "EUR",
+              amount: sellAmount,
+              rateAtIntervention: currentEur,
+              reason: `Курс EUR підскочив до ${currentEur} Dirt/€. ЦБ здійснив продаж €${sellAmount.toLocaleString()} зі ЗВР.`
+            }
+          })
+        ]);
+      } else {
+        const dropAmount = Math.min(2.5, currentEur - 42.5);
+        const newEurRate = Math.max(42.5, Math.round((currentEur - dropAmount) * 100) / 100);
+
+        await db.$transaction([
+          db.systemState.update({
+            where: { id: "singleton" },
+            data: { eurRate: newEurRate }
+          }),
+          db.cbState.update({
+            where: { id: "singleton" },
+            data: { totalInterventionsVolume: { increment: 25000 } }
+          }),
+          db.cbInterventionLog.create({
+            data: {
+              type: "STABILIZE_EUR",
+              currency: "EUR",
+              amount: 5000,
+              rateAtIntervention: currentEur,
+              reason: `Екстрена монетарна інтервенція ЦБ: курс EUR збито з ${currentEur} до ${newEurRate} Dirt/€.`
+            }
+          })
+        ]);
+      }
+    } else if (currentEur <= 41.5 && cb.dirtReserves >= 10000) {
+      const buyDirt = 10000;
       const boughtEur = Math.round((buyDirt / currentEur) * 100) / 100;
-      const newEurRate = Math.min(44.0, currentEur + 0.3);
+      const newEurRate = Math.min(44.0, currentEur + 0.4);
 
       await db.$transaction([
         db.cbState.update({
@@ -191,7 +245,6 @@ export async function processCentralBankTick() {
       const rrrRequired = totalLoansAmount * (cb.rrrPercentage / 100);
 
       if (b.reserve < rrrRequired && totalLoansAmount > 5000) {
-        // Порушення нормативу резервування
         await db.cbSanctionLog.create({
           data: {
             bankId: b.id,
