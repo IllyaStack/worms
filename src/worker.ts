@@ -528,15 +528,13 @@ cron.schedule('* * * * *', async () => {
       await spawnCommercialBanks();
     }
 
-    if (tickCounter % 3 === 0) {
-      await generateNewsArticles(
-        rateResult?.usd ?? 40,
-        rateResult?.eur ?? 42.5,
-        rateResult?.smoothedInflation ?? 0,
-        monetaryResult?.newKeyRate ?? 5,
-        monetaryResult?.qeActive ?? false
-      );
-    }
+    await generateNewsArticles(
+      rateResult?.usd ?? 40,
+      rateResult?.eur ?? 42.5,
+      rateResult?.smoothedInflation ?? 0,
+      monetaryResult?.newKeyRate ?? 5,
+      monetaryResult?.qeActive ?? false
+    );
   } catch (err) {
     console.error("[Worker Error]", err);
   }

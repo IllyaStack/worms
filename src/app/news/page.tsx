@@ -37,7 +37,7 @@ export default function NewsPage() {
 
   useEffect(() => {
     fetchNewspapers();
-    const interval = setInterval(fetchNewspapers, 5000);
+    const interval = setInterval(fetchNewspapers, 4000);
     return () => clearInterval(interval);
   }, []);
 
@@ -105,7 +105,7 @@ export default function NewsPage() {
   const handleReport = async (articleId: string) => {
     if (!session) return alert("Спочатку увійдіть у систему!");
     try {
-      const res = await fetch("/api/news", {
+      const res = await fetch("/api/newspapers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "REPORT", articleId })
@@ -206,7 +206,7 @@ export default function NewsPage() {
         </div>
       </div>
 
-      {/* Яскраві Висококонтрастні Вкладки Газет */}
+      {/* ВКЛАДКИ ГАЗЕТ ІЗ СТИЛЬНИМ ТЕМНИМ ФОНОМ ТА НЕОНОВОЮ РАМКОЮ */}
       <div style={{
         display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "0.9rem",
         marginBottom: "1.5rem"
@@ -221,26 +221,25 @@ export default function NewsPage() {
               style={{
                 padding: "14px 16px",
                 borderRadius: "16px",
-                border: `2px solid ${isSelected ? "#ffffff" : "rgba(255,255,255,0.12)"}`,
-                background: isSelected ? theme.bg : "rgba(15,23,42,0.85)",
+                border: `2px solid ${isSelected ? theme.border : "rgba(255,255,255,0.12)"}`,
+                background: isSelected ? "#151b28" : "rgba(15,23,42,0.75)",
                 textAlign: "left",
                 cursor: "pointer",
                 transition: "all 0.2s ease",
-                boxShadow: isSelected ? `0 0 25px ${theme.bg}, 0 0 15px rgba(255,255,255,0.3)` : "none"
+                boxShadow: isSelected ? `0 0 20px ${theme.border}55` : "none"
               }}
             >
               <div style={{
                 fontWeight: isSelected ? "900" : "600",
                 fontSize: isSelected ? "0.98rem" : "0.9rem",
-                color: isSelected ? "#ffffff" : "#a6b4c9",
-                textShadow: isSelected ? "0 0 12px #ffffff, 0 0 20px rgba(255,255,255,0.6)" : "none",
+                color: isSelected ? "#ffffff" : "#94a3b8",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
               }}>
                 {paper.name}
               </div>
-              <div style={{ fontSize: "0.78rem", color: isSelected ? "#ffffff" : "#cbd5e1", marginTop: "6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontWeight: isSelected ? "800" : "600" }}>{theme.tag}</span>
-                <span style={{ background: isSelected ? "#ffffff" : "rgba(255,255,255,0.1)", padding: "2px 8px", borderRadius: "8px", color: isSelected ? "#000" : "#fff", fontWeight: "bold" }}>
+              <div style={{ fontSize: "0.78rem", color: isSelected ? "#e2e8f0" : "#64748b", marginTop: "6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontWeight: isSelected ? "800" : "600", color: isSelected ? theme.color : "#64748b" }}>{theme.tag}</span>
+                <span style={{ background: isSelected ? theme.bg : "rgba(255,255,255,0.1)", padding: "2px 8px", borderRadius: "8px", color: isSelected ? theme.color : "#fff", fontWeight: "bold", border: `1px solid ${isSelected ? theme.border : "transparent"}` }}>
                   {paper.articles?.length || 0}
                 </span>
               </div>
