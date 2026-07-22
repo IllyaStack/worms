@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { executeTickIfNeeded } from "@/lib/tickEngine";
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    // ⚡ Автоматичний тік кожні 15 секунд під час запиту курсів!
+    await executeTickIfNeeded();
+
     const [state, cb] = await Promise.all([
       prisma.systemState.findUnique({ where: { id: "singleton" } }),
       prisma.centralBank.findUnique({ where: { id: "singleton" } })
@@ -21,7 +25,7 @@ export async function GET() {
     const trend = usdRate - prevUsdRate;
     const trendPct = prevUsdRate > 0 ? ((usdRate - prevUsdRate) / prevUsdRate) * 100 : 0;
 
-    // 1-хвилинні зрізи історії курсу
+    // Історія курсів
     let history = await prisma.rateHistory.findMany({
       orderBy: { createdAt: 'desc' },
       take: 120
@@ -33,7 +37,7 @@ export async function GET() {
       const now = Date.now();
       const synthetic = [];
       for (let i = 20; i >= 0; i--) {
-        const time = new Date(now - i * 60 * 1000);
+        const time = new Date(now - i * 15 * 1000);
         const noise = Math.sin(i * 0.5) * 0.6;
         synthetic.push({
           id: `syn-${i}`,

@@ -222,24 +222,30 @@ export default function NewsPage() {
                 padding: "14px 16px",
                 borderRadius: "16px",
                 border: `2px solid ${isSelected ? theme.border : "rgba(255,255,255,0.12)"}`,
-                background: isSelected ? "#151b28" : "rgba(15,23,42,0.75)",
+                background: isSelected ? theme.bg : "rgba(15,23,42,0.85)",
                 textAlign: "left",
                 cursor: "pointer",
                 transition: "all 0.2s ease",
-                boxShadow: isSelected ? `0 0 20px ${theme.border}55` : "none"
+                boxShadow: isSelected ? `0 0 20px ${theme.border}66` : "none"
               }}
             >
               <div style={{
-                fontWeight: isSelected ? "900" : "600",
+                fontWeight: "900",
                 fontSize: isSelected ? "0.98rem" : "0.9rem",
-                color: isSelected ? "#ffffff" : "#94a3b8",
+                color: isSelected ? "#000000" : "#94a3b8",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
               }}>
                 {paper.name}
               </div>
-              <div style={{ fontSize: "0.78rem", color: isSelected ? "#e2e8f0" : "#64748b", marginTop: "6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontWeight: isSelected ? "800" : "600", color: isSelected ? theme.color : "#64748b" }}>{theme.tag}</span>
-                <span style={{ background: isSelected ? theme.bg : "rgba(255,255,255,0.1)", padding: "2px 8px", borderRadius: "8px", color: isSelected ? theme.color : "#fff", fontWeight: "bold", border: `1px solid ${isSelected ? theme.border : "transparent"}` }}>
+              <div style={{ fontSize: "0.78rem", marginTop: "6px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontWeight: "800", color: isSelected ? "#000000" : "#64748b" }}>{theme.tag}</span>
+                <span style={{
+                  background: isSelected ? "#000000" : "rgba(255,255,255,0.1)",
+                  padding: "2px 8px",
+                  borderRadius: "8px",
+                  color: "#ffffff",
+                  fontWeight: "bold"
+                }}>
                   {paper.articles?.length || 0}
                 </span>
               </div>
