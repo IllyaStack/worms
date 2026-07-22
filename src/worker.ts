@@ -450,7 +450,7 @@ async function generateNewsArticles(usd: number, eur: number, inflation: number,
       }
     }
     // 4. 🕵️ Тіньовий Інсайдер (fakeRatio = 0.65)
-    else if (np.name.includes("Тіньовий")) {
+    else if (paperName.includes("Тіньовий")) {
       if (isFake) {
         title = `🕵️ ТАЄМНИЙ ЗМОВ: ЦБ таємно вивозить черв'яків зі Стратегічного Резерву!`;
         content = `Тіньові інсайдери стверджують: Резерв ЦБ спорожнів, а черв'яків таємно вивозять на закритих потягах у невідомому напрямку!`;
@@ -462,7 +462,7 @@ async function generateNewsArticles(usd: number, eur: number, inflation: number,
       }
     }
     // 5. 🌶️ Черв'ячна Жовта Преса (fakeRatio = 0.85)
-    else if (np.name.includes("Жовта")) {
+    else if (paperName.includes("Жовта")) {
       if (topUsers[0] && isFake) {
         title = `🌶️ ШОК! ${topUsers[0].username} виявився масонським клоном Володимира Попова!`;
         content: `Жовта Преса розкриває змову століття! Найбагатший гравець ${topUsers[0].username} (баланс ${Math.round(topUsers[0].balance)} Dirt) таємно друкує фальшивий Dirt у гаражі!`;
@@ -475,8 +475,8 @@ async function generateNewsArticles(usd: number, eur: number, inflation: number,
     }
     // Для приватних газет гравців
     else {
-      title = `📰 Новий випуск видавництва "${np.name}"`;
-      content: isFake ? `Чутки та сенсаційні новини від нашого анонімного джерела!` : `Перевірений аналітичний огляд подій тижня від нашої редакції.`;
+      title = `📰 Новий випуск видавництва "${paperName}"`;
+      content = isFake ? `Чутки та сенсаційні новини від нашого анонімного джерела!` : `Перевірений аналітичний огляд подій тижня від нашої редакції.`;
     }
 
     if (title && content) {
