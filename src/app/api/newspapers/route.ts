@@ -8,30 +8,35 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     // 1. Автоматично видаляємо застарілі дублікати газет без емодзі
-    const legacyNames = ["Урядовий Фінансовий Вісник", "Загальний Вісник Черв'яків", "Черв'ячна Жовта Преса"];
-    for (const legName of legacyNames) {
-      const oldDup = await prisma.newspaper.findFirst({ where: { name: legName } });
-      if (oldDup) {
-        await prisma.article.deleteMany({ where: { newspaperId: oldDup.id } });
-        await prisma.newspaper.delete({ where: { id: oldDup.id } });
+    try {
+      const legacyNames = ["Урядовий Фінансовий Вісник", "Загальний Вісник Черв'яків", "Черв'ячна Жовта Преса"];
+      for (const legName of legacyNames) {
+        const oldDup = await prisma.newspaper.findFirst({ where: { name: legName } });
+        if (oldDup) {
+          await (prisma as any).articleReport?.deleteMany?.({ where: { article: { newspaperId: oldDup.id } } }).catch(() => {});
+          await prisma.article.deleteMany({ where: { newspaperId: oldDup.id } }).catch(() => {});
+          await prisma.newspaper.delete({ where: { id: oldDup.id } }).catch(() => {});
+        }
       }
-    }
 
-    // 2. Гарантуємо 5 унікальних системних газет
-    const SYSTEM_PAPERS = [
-      { name: "🏛️ Урядовий Фінансовий Вісник", isOfficial: true, fakeRatio: 0.0 },
-      { name: "📰 Загальний Вісник Черв'яків", isOfficial: false, fakeRatio: 0.15 },
-      { name: "🍺 Підземний Поголос", isOfficial: false, fakeRatio: 0.45 },
-      { name: "🕵️ Тіньовий Інсайдер", isOfficial: false, fakeRatio: 0.65 },
-      { name: "🌶️ Черв'ячна Жовта Преса", isOfficial: false, fakeRatio: 0.85 },
-    ];
+      // 2. Гарантуємо 5 унікальних системних газет
+      const SYSTEM_PAPERS = [
+        { name: "🏛️ Урядовий Фінансовий Вісник", isOfficial: true, fakeRatio: 0.0 },
+        { name: "📰 Загальний Вісник Черв'яків", isOfficial: false, fakeRatio: 0.15 },
+        { name: "🍺 Підземний Поголос", isOfficial: false, fakeRatio: 0.45 },
+        { name: "🕵️ Тіньовий Інсайдер", isOfficial: false, fakeRatio: 0.65 },
+        { name: "🌶️ Черв'ячна Жовта Преса", isOfficial: false, fakeRatio: 0.85 },
+      ];
 
-    for (const p of SYSTEM_PAPERS) {
-      await (prisma as any).newspaper.upsert({
-        where: { name: p.name },
-        update: { fakeRatio: p.fakeRatio },
-        create: { name: p.name, isOfficial: p.isOfficial, fakeRatio: p.fakeRatio, isClosed: false }
-      });
+      for (const p of SYSTEM_PAPERS) {
+        await (prisma as any).newspaper.upsert({
+          where: { name: p.name },
+          update: { fakeRatio: p.fakeRatio },
+          create: { name: p.name, isOfficial: p.isOfficial, fakeRatio: p.fakeRatio, isClosed: false }
+        }).catch(() => {});
+      }
+    } catch (e) {
+      console.error("[Newspapers Cleanup Error]", e);
     }
 
     const newspapers = await prisma.newspaper.findMany({

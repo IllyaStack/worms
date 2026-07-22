@@ -83,8 +83,11 @@ async function ensureMarketReplenished() {
   }
 }
 
+import { spawnMarketWormsIfNeeded } from "@/lib/tickEngine";
+
 export async function GET() {
   try {
+    await spawnMarketWormsIfNeeded();
     await ensureMarketReplenished();
 
     const marketWorms = await prisma.worm.findMany({

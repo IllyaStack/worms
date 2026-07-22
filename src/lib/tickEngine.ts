@@ -67,7 +67,7 @@ async function ensureForeignEconomiesAndContracts() {
   }
 }
 
-// Спавн нових черв'яків на ринку кожні 15 секунд
+// Спавн 3 нових черв'яків на ринку кожні 15 секунд!
 export async function spawnMarketWormsIfNeeded() {
   const now = Date.now();
   if (now - lastMarketSpawnTime < 15000) return;
@@ -75,40 +75,41 @@ export async function spawnMarketWormsIfNeeded() {
 
   try {
     const marketWormsCount = await prisma.worm.count({ where: { isForSale: true, ownerId: null } });
-    if (marketWormsCount < 15) {
+    if (marketWormsCount < 60) {
       const rarities = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
       const roles = ["MINER", "ATTACKER", "DEFENDER", "SCOUT"];
+      const namePrefixes = ["🪱 Гірський", "⚡ Кварцовий", "🛡️ Броньований", "🔥 Лавовий", "💎 Алмазний", "🌪️ Швидкісний", "⚔️ Бойовий", "🔮 Ефірний", "🦾 Кібер-"];
+      const nameTypes = ["Бурильник", "Магнат", "Жнець", "Титан", "Кріт", "Страж", "Штурмовик", "Стратег", "Сапер"];
 
-      const randRarity = rarities[Math.floor(Math.random() * rarities.length)];
-      const randRole = roles[Math.floor(Math.random() * roles.length)];
+      // Створюємо РІВНО 3 НОВИХ ЧЕРВ'ЯКИ за раз!
+      for (let i = 0; i < 3; i++) {
+        const randRarity = rarities[Math.floor(Math.random() * rarities.length)];
+        const randRole = roles[Math.floor(Math.random() * roles.length)];
 
-      const baseHash = randRarity === "COMMON" ? 15 : randRarity === "RARE" ? 35 : randRarity === "EPIC" ? 75 : 150;
-      const baseAtk = randRole === "ATTACKER" ? baseHash * 1.5 : baseHash * 0.5;
-      const baseDef = randRole === "DEFENDER" ? baseHash * 1.8 : baseHash * 0.6;
-      const baseSpeed = randRole === "SCOUT" ? 50 : 20;
+        const baseHash = randRarity === "COMMON" ? 15 : randRarity === "RARE" ? 35 : randRarity === "EPIC" ? 75 : 150;
+        const baseAtk = randRole === "ATTACKER" ? baseHash * 1.5 : baseHash * 0.5;
+        const baseDef = randRole === "DEFENDER" ? baseHash * 1.8 : baseHash * 0.6;
+        const baseSpeed = randRole === "SCOUT" ? 50 : 20;
 
-      const price = Math.round(baseHash * (25 + Math.random() * 25));
+        const price = Math.round(baseHash * (20 + Math.random() * 20));
+        const randomName = `${namePrefixes[Math.floor(Math.random() * namePrefixes.length)]} ${nameTypes[Math.floor(Math.random() * nameTypes.length)]} #${Math.floor(Math.random() * 999)}`;
 
-      const namePrefixes = ["🪱 Гірський", "⚡ Кварцовий", "🛡️ Броньований", "🔥 Лавовий", "💎 Алмазний", "🌪️ Швидкісний", "⚔️ Бойовий"];
-      const nameTypes = ["Бурильник", "Магнат", "Жнець", "Титан", "Кріт", "Страж", "Штурмовик"];
-
-      const randomName = `${namePrefixes[Math.floor(Math.random() * namePrefixes.length)]} ${nameTypes[Math.floor(Math.random() * nameTypes.length)]} #${Math.floor(Math.random() * 999)}`;
-
-      await prisma.worm.create({
-        data: {
-          name: randomName,
-          rarity: randRarity as any,
-          role: randRole,
-          hashRate: baseHash,
-          price,
-          isForSale: true,
-          atk: Math.round(baseAtk),
-          def: Math.round(baseDef),
-          speed: Math.round(baseSpeed),
-          hp: 100,
-          maxHp: 100
-        }
-      });
+        await prisma.worm.create({
+          data: {
+            name: randomName,
+            rarity: randRarity as any,
+            role: randRole,
+            hashRate: baseHash,
+            price,
+            isForSale: true,
+            atk: Math.round(baseAtk),
+            def: Math.round(baseDef),
+            speed: Math.round(baseSpeed),
+            hp: 100,
+            maxHp: 100
+          }
+        });
+      }
     }
   } catch (e) {
     console.error("[MarketSpawn Error]", e);
