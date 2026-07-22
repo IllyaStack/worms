@@ -161,8 +161,8 @@ export default function Navbar() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
         <Link href="/" className="nav-link" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center' }}>
           WORM-PLACE
-          <span style={{ fontSize: '0.65rem', background: '#ff3333', color: '#fff', padding: '2px 6px', borderRadius: '8px', marginLeft: '6px', fontWeight: 'bold', letterSpacing: '0.5px' }}>
-            Патч #2
+          <span style={{ fontSize: '0.65rem', background: '#00cc88', color: '#fff', padding: '2px 6px', borderRadius: '8px', marginLeft: '6px', fontWeight: 'bold', letterSpacing: '0.5px' }}>
+            Патч #3 (FOREX)
           </span>
         </Link>
         <span style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.06)', padding: '5px 12px', borderRadius: '14px', color: 'var(--primary)', border: '1px solid var(--border)' }}>
@@ -213,7 +213,7 @@ export default function Navbar() {
         </Link>
       </div>
 
-      {/* Правий блок (з повернутим нікнеймом юзера) */}
+      {/* Правий блок */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         {session ? (
           <>
@@ -284,7 +284,6 @@ export default function Navbar() {
             <span style={{ fontSize: "0.85rem", fontWeight: "bold" }}>Розділи</span>
           </button>
 
-          {/* ТОЧНА КОПІЯ СТАРОГО БУРГЕР МЕНЮ ЗІ СКРІНШОТА */}
           {mobileMenuOpen && (
             <div style={{
               position: 'absolute',
@@ -314,6 +313,32 @@ export default function Navbar() {
               }}>
                 🛠️ ДОДАТКОВІ РОЗДІЛИ
               </div>
+
+              <Link
+                href="/trade"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(0, 204, 136, 0.15)', border: '1px solid rgba(0, 204, 136, 0.4)',
+                  color: '#00cc88', fontWeight: 700, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>💱</span> Біржа FOREX & Трейд
+              </Link>
+
+              <Link
+                href="/agency"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(0, 112, 255, 0.15)', border: '1px solid rgba(0, 112, 255, 0.4)',
+                  color: '#0070ff', fontWeight: 700, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>🏢</span> Агентство Ризиків & Консалтингу
+              </Link>
 
               <Link
                 href="/academy"
@@ -355,19 +380,6 @@ export default function Navbar() {
               </Link>
 
               <Link
-                href="/trade"
-                onClick={() => setMobileMenuOpen(false)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '10px',
-                  padding: '10px 14px', borderRadius: '12px',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  color: '#a6b4c9', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none'
-                }}
-              >
-                <span>🔄</span> Трейд (P2P Обмін)
-              </Link>
-
-              <Link
                 href="/cases"
                 onClick={() => setMobileMenuOpen(false)}
                 style={{
@@ -378,19 +390,6 @@ export default function Navbar() {
                 }}
               >
                 <span>📦</span> Скриньки та Кейси
-              </Link>
-
-              <Link
-                href="/agency"
-                onClick={() => setMobileMenuOpen(false)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '10px',
-                  padding: '10px 14px', borderRadius: '12px',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  color: '#a6b4c9', fontWeight: 600, fontSize: '0.9rem', textDecoration: 'none'
-                }}
-              >
-                <span>🛡️</span> Агентство Ризиків
               </Link>
 
               <Link

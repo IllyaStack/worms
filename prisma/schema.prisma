@@ -11,30 +11,35 @@ datasource db {
 }
 
 model User {
-  id               String        @id @default(uuid())
-  username         String        @unique
-  passwordHash     String
-  balance          Float         @default(100)
-  avatarUrl        String?       // Аватарка профілю
-  bannedUntil      DateTime?     // Поле для тимчасового бану за непогашений кредит
-  worms            Worm[]
-  equipments       Equipment[]   // Екіпірування в інвентарі
-  loans            Loan[]        // Кредити
-  bonds            Bond[]        // Облігації ЦБ
-  createdBanks     Bank[]        @relation("CreatedBanks")
-  newspapers       Newspaper[]
-  coalitionId      String?
-  coalition        Coalition?         @relation("CoalitionMembers", fields: [coalitionId], references: [id])
-  ledCoalitions    Coalition[]        @relation("CoalitionLeader")
+  id                String             @id @default(uuid())
+  username          String             @unique
+  passwordHash      String
+  balance           Float              @default(100)
+  usdBalance        Float              @default(0) // Баланс USD
+  eurBalance        Float              @default(0) // Баланс EUR
+  creditScore       Int                @default(720) // Кредитний рейтинг (300-850)
+  avatarUrl         String?            // Аватарка профілю
+  bannedUntil       DateTime?          // Поле для тимчасового бану за непогашений кредит
+  worms             Worm[]
+  equipments        Equipment[]        // Екіпірування в інвентарі
+  loans             Loan[]             // Кредити
+  bonds             Bond[]             // Облігації ЦБ
+  insurancePolicies InsurancePolicy[]  // Страхові поліси
+  createdBanks      Bank[]             @relation("CreatedBanks")
+  newspapers        Newspaper[]
+  coalitionId       String?
+  coalition         Coalition?         @relation("CoalitionMembers", fields: [coalitionId], references: [id])
+  ledCoalitions     Coalition[]        @relation("CoalitionLeader")
   coalitionRequests CoalitionRequest[]
-  sentOffers       TradeOffer[]       @relation("SentOffers")
-  receivedOffers   TradeOffer[]       @relation("ReceivedOffers")
-  sentMessages     ChatMessage[]      @relation("SentMessages")
-  receivedMessages ChatMessage[]      @relation("ReceivedMessages")
-  tradeMessages    TradeMessage[]
-  articleReports   ArticleReport[]
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  sentOffers        TradeOffer[]       @relation("SentOffers")
+  receivedOffers    TradeOffer[]       @relation("ReceivedOffers")
+  sentMessages      ChatMessage[]      @relation("SentMessages")
+  receivedMessages  ChatMessage[]      @relation("ReceivedMessages")
+  tradeMessages     TradeMessage[]
+  articleReports    ArticleReport[]
+  completedContracts ExportContract[]  @relation("UserCompletedContracts")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 }
 
 model Worm {
@@ -81,18 +86,19 @@ model Coalition {
 }
 
 model Sector {
-  id             String     @id @default(uuid())
-  code           String     @unique // e.g. "SEC-A1", "SEC-A2"
-  name           String
-  type           String     // "MINING", "DEFENSE", "TREASURY", "MILITARY"
-  bonusText      String
-  treasuryBonus  Float      @default(0) // Dirt/tick to owner coalition
-  miningBonusPct Float      @default(0) // % mining boost to coalition members
-  coalitionId    String?
-  coalition      Coalition? @relation(fields: [coalitionId], references: [id])
-  stationedWorms Worm[]
-  fortification  Int        @default(100) // Base DEF bonus of sector
-  updatedAt      DateTime   @updatedAt
+  id                String            @id @default(uuid())
+  code              String            @unique // e.g. "SEC-A1", "SEC-A2"
+  name              String
+  type              String            // "MINING", "DEFENSE", "TREASURY", "MILITARY"
+  bonusText         String
+  treasuryBonus     Float             @default(0) // Dirt/tick to owner coalition
+  miningBonusPct    Float             @default(0) // % mining boost to coalition members
+  coalitionId       String?
+  coalition         Coalition?        @relation(fields: [coalitionId], references: [id])
+  stationedWorms    Worm[]
+  insurancePolicies InsurancePolicy[]
+  fortification     Int               @default(100) // Base DEF bonus of sector
+  updatedAt         DateTime          @updatedAt
 }
 
 model CoalitionRequest {
@@ -165,8 +171,52 @@ model Bond {
   user         User     @relation(fields: [userId], references: [id])
   amount       Float
   interestRate Float    @default(12.0)
+  isForSale    Boolean  @default(false)
+  salePrice    Float?
   dueDate      DateTime
   createdAt    DateTime @default(now())
+}
+
+model ForeignEconomy {
+  id             String           @id // "US" or "EU"
+  name           String
+  currency       String           // "USD" or "EUR"
+  exchangeRate   Float
+  interestRate   Float            @default(4.0)
+  reserveBalance Float            @default(1000000)
+  contracts      ExportContract[]
+  updatedAt      DateTime         @updatedAt
+}
+
+model ExportContract {
+  id                 String         @id @default(uuid())
+  foreignId          String
+  foreign            ForeignEconomy @relation(fields: [foreignId], references: [id])
+  title              String
+  description        String
+  requiredDirt       Float          @default(0)
+  requiredRole       String?        // e.g. "ATTACKER", "MINER"
+  requiredWormsCount Int            @default(0)
+  rewardCurrency     String         // "USD" or "EUR"
+  rewardAmount       Float
+  isCompleted        Boolean        @default(false)
+  completedByUserId  String?
+  completedByUser    User?          @relation("UserCompletedContracts", fields: [completedByUserId], references: [id])
+  createdAt          DateTime       @default(now())
+}
+
+model InsurancePolicy {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  sectorId       String?
+  sector         Sector?  @relation(fields: [sectorId], references: [id])
+  policyType     String   // "SECTOR_GARRISON", "CURRENCY_HEDGE"
+  coverageAmount Float
+  premiumPaid    Float
+  isClaimed      Boolean  @default(false)
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
 }
 
 model Newspaper {
@@ -176,7 +226,7 @@ model Newspaper {
   owner       User?     @relation(fields: [ownerId], references: [id])
   isOfficial  Boolean   @default(false)
   isClosed    Boolean   @default(false)
-  fakeRatio   Float     @default(0.0) // Прихований коефіцієнт фейковості (НЕ показується у фронтенді)
+  fakeRatio   Float     @default(0.0) // Прихований коефіцієнт фейковості
   articles    Article[]
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -274,7 +324,6 @@ model RateHistory {
   createdAt DateTime @default(now())
 }
 
-
 enum TradeStatus {
   PENDING
   ACCEPTED
@@ -288,6 +337,6 @@ enum Rarity {
   EPIC
   LEGENDARY
   BOSS
-  ANICHKIN // Особливий черв'як
-  CHARLIE_KIRKA // Колекційний черв'як "Чарлі Кирка" (hashRate = 0)
+  ANICHKIN
+  CHARLIE_KIRKA
 }

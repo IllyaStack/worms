@@ -97,7 +97,12 @@ export default function TradePage() {
   const [players, setPlayers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [tab, setTab] = useState<"incoming" | "outgoing" | "create">("incoming");
+  const [tab, setTab] = useState<"forex" | "incoming" | "outgoing" | "create">("forex");
+
+  // Стейт FOREX біржі
+  const [forexData, setForexData] = useState<any>(null);
+  const [tradeAmount, setTradeAmount] = useState<number>(100);
+  const [foreignEconomies, setForeignEconomies] = useState<any[]>([]);
 
   // Форма нового трейду
   const [selectedPlayer, setSelectedPlayer] = useState<any | null>(null);
@@ -111,24 +116,23 @@ export default function TradePage() {
 
   const fetchData = async () => {
     try {
-      const [tradeRes, myWormsRes, playersRes] = await Promise.all([
+      const [tradeRes, myWormsRes, playersRes, forexRes, foreignRes] = await Promise.all([
         fetch("/api/trade"),
         fetch("/api/worms/my"),
-        fetch("/api/users")
+        fetch("/api/users"),
+        fetch("/api/trade/forex"),
+        fetch("/api/foreign")
       ]);
 
       if (tradeRes.ok) {
         const data = await tradeRes.json();
         const newIncoming = data.incoming || [];
-
-        // Якщо прийшли нові вхідні трейди — програємо звук і показуємо сповіщення
         if (newIncoming.length > prevIncomingCount.current && prevIncomingCount.current !== 0) {
           if ("Notification" in window && Notification.permission === "granted") {
             new Notification("🔄 Новий трейд-запит!", { body: "До вас надійшла нова пропозиція обміну черв'яками!" });
           }
         }
         prevIncomingCount.current = newIncoming.length;
-
         setIncoming(newIncoming);
         setOutgoing(data.outgoing || []);
       }
@@ -138,19 +142,53 @@ export default function TradePage() {
         const pData = await playersRes.json();
         setPlayers(Array.isArray(pData) ? pData : pData.users || []);
       }
+      if (forexRes.ok) setForexData(await forexRes.json());
+      if (foreignRes.ok) {
+        const fData = await foreignRes.json();
+        setForeignEconomies(fData.economies || []);
+      }
     } catch (e) {}
     finally { setLoading(false); }
   };
 
   useEffect(() => {
     fetchData();
-    // Запросити дозвіл на сповіщення
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission();
     }
     const interval = setInterval(fetchData, 5000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleForexTrade = async (action: "BUY_USD" | "SELL_USD" | "BUY_EUR" | "SELL_EUR") => {
+    try {
+      const res = await fetch("/api/trade/forex", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, amount: tradeAmount })
+      });
+      const data = await res.json();
+      alert(data.message);
+      fetchData();
+    } catch {
+      alert("Помилка виконання валютної операції");
+    }
+  };
+
+  const handleCompleteContract = async (contractId: string) => {
+    try {
+      const res = await fetch("/api/foreign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contractId })
+      });
+      const data = await res.json();
+      alert(data.message);
+      fetchData();
+    } catch {
+      alert("Помилка виконання контракту");
+    }
+  };
 
   const fetchTheirWorms = async (playerId: string) => {
     try {
@@ -170,12 +208,8 @@ export default function TradePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ offerId: id, action })
       });
-      const data = await res.json();
-      if (res.ok) {
-        await fetchData();
-      } else {
-        alert(data.message || "Помилка");
-      }
+      if (res.ok) await fetchData();
+      else alert((await res.json()).message || "Помилка");
     } catch (e) {
       alert("Помилка при обробці трейду");
     } finally {
@@ -247,94 +281,148 @@ export default function TradePage() {
   };
 
   return (
-    <div className="container">
+    <div className="container" style={{ width: "100%", maxWidth: "1100px", margin: "0 auto", padding: "1rem" }}>
       {/* Заголовок */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "2rem", flexWrap: "wrap", gap: "1rem" }}>
         <div>
-          <h1 style={{ color: "var(--primary)", margin: 0 }}>🔄 Трейд-Центр</h1>
-          <p style={{ color: "var(--text-muted)", margin: "4px 0 0" }}>Обмінюйтесь черв'яками напряму з іншими гравцями P2P</p>
+          <h1 style={{ color: "#000000", margin: 0, fontWeight: "900", fontSize: "1.8rem" }}>💱 Валютна Біржа FOREX & P2P Трейд</h1>
+          <p style={{ color: "#334155", margin: "4px 0 0", fontWeight: "600", fontSize: "0.95rem" }}>
+            Торгуйте іноземною валютою (USD/EUR), виконуйте міжнародні контракти США та ЄС і обмінюйтесь черв'яками P2P.
+          </p>
         </div>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button className={`btn ${tab === "incoming" ? "" : "btn-secondary"}`} onClick={() => setTab("incoming")} style={{ position: "relative" }}>
-            📥 Вхідні
-            {incoming.length > 0 && (
-              <span style={{
-                position: "absolute", top: "-8px", right: "-8px",
-                background: "#ff3333", color: "#fff", borderRadius: "50%",
-                width: "20px", height: "20px", fontSize: "0.75rem", fontWeight: "bold",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                boxShadow: "0 0 8px #ff3333"
-              }}>{incoming.length}</span>
-            )}
+          <button className={`btn ${tab === "forex" ? "" : "btn-secondary"}`} onClick={() => setTab("forex")} style={{ fontWeight: "bold" }}>
+            💱 Біржа FOREX & Експорт
           </button>
-          <button className={`btn ${tab === "outgoing" ? "" : "btn-secondary"}`} onClick={() => setTab("outgoing")}>
+          <button className={`btn ${tab === "incoming" ? "" : "btn-secondary"}`} onClick={() => setTab("incoming")} style={{ position: "relative", fontWeight: "bold" }}>
+            📥 Вхідні {incoming.length > 0 && `(${incoming.length})`}
+          </button>
+          <button className={`btn ${tab === "outgoing" ? "" : "btn-secondary"}`} onClick={() => setTab("outgoing")} style={{ fontWeight: "bold" }}>
             📤 Вихідні {outgoing.length > 0 && `(${outgoing.length})`}
           </button>
-          <button className={`btn ${tab === "create" ? "" : "btn-secondary"}`} onClick={() => setTab("create")}>
+          <button className={`btn ${tab === "create" ? "" : "btn-secondary"}`} onClick={() => setTab("create")} style={{ fontWeight: "bold" }}>
             ➕ Новий Трейд
           </button>
         </div>
       </div>
 
       {loading ? (
-        <WormLoader text="Завантаження трейд-центру..." />
+        <WormLoader text="Завантаження валютної біржі та трейд-центру..." />
       ) : (
         <>
+          {/* === 💱 ВБЛАДКА FOREX ТА ЗОВНІШНІ КОНТРАКТИ === */}
+          {tab === "forex" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
+              {/* Показники Валютного Портфеля */}
+              <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", border: "2px solid #00cc88", borderRadius: "18px" }}>
+                <h3 style={{ margin: "0 0 1rem", color: "#000000", fontWeight: "900" }}>💵 Ваш Валютний Портфель & Поточні Курси</h3>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "1rem" }}>
+                  <div style={{ background: "#f8fafc", padding: "12px 16px", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>Курс USD / Dirt</div>
+                    <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#0070ff" }}>💵 1 USD = {forexData?.usdRate?.toFixed(2)} Dirt</div>
+                  </div>
+                  <div style={{ background: "#f8fafc", padding: "12px 16px", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>Курс EUR / Dirt</div>
+                    <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#a000ff" }}>💶 1 EUR = {forexData?.eurRate?.toFixed(2)} Dirt</div>
+                  </div>
+                  <div style={{ background: "#e6fff5", padding: "12px 16px", borderRadius: "12px", border: "1px solid #00cc88" }}>
+                    <div style={{ fontSize: "0.8rem", color: "#047857", fontWeight: "bold" }}>Ваші збереження</div>
+                    <div style={{ fontSize: "0.95rem", fontWeight: "900", color: "#000000", marginTop: "4px" }}>
+                      💵 ${(forexData?.user?.usdBalance || 0).toLocaleString()} USD | 💶 €{(forexData?.user?.eurBalance || 0).toLocaleString()} EUR
+                    </div>
+                  </div>
+                </div>
+
+                {/* Форма обміну FOREX */}
+                <div style={{ marginTop: "1.5rem", background: "#f8fafc", padding: "1.2rem", borderRadius: "14px", border: "1px solid #cbd5e1" }}>
+                  <h4 style={{ margin: "0 0 0.8rem", color: "#000000", fontWeight: "900" }}>💱 Швидка Торгівля Валютою</h4>
+                  <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap", marginBottom: "1rem" }}>
+                    <label style={{ fontSize: "0.85rem", fontWeight: "900", color: "#000" }}>Сума валюти:</label>
+                    <input
+                      type="number"
+                      value={tradeAmount}
+                      onChange={e => setTradeAmount(Math.max(1, Number(e.target.value)))}
+                      style={{ padding: "8px 14px", borderRadius: "10px", border: "1px solid #cbd5e1", fontWeight: "bold", width: "140px" }}
+                    />
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "10px" }}>
+                    <button onClick={() => handleForexTrade("BUY_USD")} className="btn" style={{ background: "#0070ff", color: "#fff", fontWeight: "bold" }}>
+                      📥 Купити USD за Dirt
+                    </button>
+                    <button onClick={() => handleForexTrade("SELL_USD")} className="btn" style={{ background: "#0284c7", color: "#fff", fontWeight: "bold" }}>
+                      📤 Продати USD за Dirt
+                    </button>
+                    <button onClick={() => handleForexTrade("BUY_EUR")} className="btn" style={{ background: "#a000ff", color: "#fff", fontWeight: "bold" }}>
+                      📥 Купити EUR за Dirt
+                    </button>
+                    <button onClick={() => handleForexTrade("SELL_EUR")} className="btn" style={{ background: "#7e22ce", color: "#fff", fontWeight: "bold" }}>
+                      📤 Продати EUR за Dirt
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 🌍 МІЖНАРОДНІ ЕКСПОРТНІ КОНТРАКТИ З США ТА ЄС */}
+              <div>
+                <h3 style={{ color: "#000000", fontWeight: "900", margin: "0 0 1rem" }}>🌍 Міжнародні Експортні Контракти США та ЄС</h3>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "1.2rem" }}>
+                  {foreignEconomies.flatMap(fe => fe.contracts || []).map((contract: any) => (
+                    <div key={contract.id} className="glass-panel" style={{ padding: "1.4rem", background: "#ffffff", border: "2px solid #0070ff", borderRadius: "18px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                        <span style={{ fontSize: "0.8rem", background: "#e0f2fe", color: "#0369a1", padding: "3px 8px", borderRadius: "6px", fontWeight: "bold" }}>
+                          {contract.foreignId === "US" ? "🗽 Сполучені Штати" : "🏰 Європейський Союз"}
+                        </span>
+                        <b style={{ color: "#047857", fontSize: "0.95rem" }}>
+                          +{contract.rewardAmount} {contract.rewardCurrency}
+                        </b>
+                      </div>
+
+                      <h4 style={{ margin: "0 0 0.4rem", color: "#000000", fontWeight: "900", fontSize: "1.1rem" }}>{contract.title}</h4>
+                      <p style={{ fontSize: "0.85rem", color: "#475569", margin: "0 0 0.8rem", lineHeight: "1.4" }}>{contract.description}</p>
+
+                      <div style={{ fontSize: "0.82rem", background: "#f8fafc", padding: "8px", borderRadius: "8px", marginBottom: "1rem", color: "#000", fontWeight: "bold" }}>
+                        <div>⛏️ Вимоги Dirt: {contract.requiredDirt > 0 ? `${contract.requiredDirt.toLocaleString()} Dirt` : "Не потрібно"}</div>
+                        {contract.requiredWormsCount > 0 && (
+                          <div>🪱 Вимоги Бійців: {contract.requiredWormsCount} черв'яків ролі {contract.requiredRole || "будь-якої"}</div>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={() => handleCompleteContract(contract.id)}
+                        className="btn"
+                        style={{ width: "100%", padding: "8px", background: "#00cc88", color: "#fff", fontWeight: "bold" }}
+                      >
+                        🚀 Виконати Експортний Контракт
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* === ВХІДНІ ТРЕЙДИ === */}
           {tab === "incoming" && (
             <div>
               {incoming.length === 0 ? (
-                <div className="glass-panel" style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)" }}>
+                <div className="glass-panel" style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
                   <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>📭</div>
                   <p>Вхідних пропозицій немає. Попросіть гравців надіслати трейди!</p>
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
                   {incoming.map(offer => (
-                    <div key={offer.id} className="glass-panel" style={{ padding: "1.5rem", border: "2px solid var(--primary)", position: "relative" }}>
-                      <div style={{ position: "absolute", top: "1rem", right: "1rem" }}>
-                        <span style={{ background: "#0070ff22", color: "var(--primary)", border: "1px solid var(--primary)", padding: "3px 10px", borderRadius: "20px", fontSize: "0.8rem", fontWeight: "bold" }}>
-                          🆕 Нова Пропозиція
-                        </span>
-                      </div>
-
-                      <p style={{ margin: "0 0 4px", fontSize: "0.9rem", color: "var(--text-muted)" }}>
-                        Запит від гравця:
-                      </p>
-                      <h3 style={{ margin: "0 0 1rem", color: "var(--primary)" }}>
-                        👤 {offer.sender?.username || "Невідомий"}
-                      </h3>
-
-                      {/* Візуалізатор обміну */}
-                      <TradeVisualizer
-                        offered={offer.offeredWorm}
-                        requested={offer.requestedWorm}
-                        direction="incoming"
-                      />
-
-                      <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "center", margin: "0 0 1rem" }}>
-                        {offer.sender?.username} пропонує <b style={{ color: RarityColors[offer.offeredWorm.rarity as Rarity] }}>{offer.offeredWorm.name}</b> натомість отримує вашого <b style={{ color: RarityColors[offer.requestedWorm.rarity as Rarity] }}>{offer.requestedWorm.name}</b>
-                      </p>
-
+                    <div key={offer.id} className="glass-panel" style={{ padding: "1.5rem", border: "2px solid var(--primary)", background: "#ffffff", borderRadius: "18px" }}>
+                      <h3 style={{ margin: "0 0 1rem", color: "#000" }}>👤 Запит від гравця: {offer.sender?.username || "Невідомий"}</h3>
+                      <TradeVisualizer offered={offer.offeredWorm} requested={offer.requestedWorm} direction="incoming" />
                       <div style={{ display: "flex", gap: "1rem", justifyContent: "center" }}>
-                        <button
-                          className="btn"
-                          onClick={() => handleAction(offer.id, "ACCEPT")}
-                          disabled={actionLoading === offer.id + "ACCEPT"}
-                          style={{ padding: "10px 24px", background: "rgba(0,255,136,0.1)", borderColor: "#00ff88", color: "#00ff88" }}
-                        >
-                          {actionLoading === offer.id + "ACCEPT" ? "⏳..." : "✅ Прийняти Обмін"}
+                        <button className="btn" onClick={() => handleAction(offer.id, "ACCEPT")} style={{ padding: "10px 24px", background: "#00cc88", color: "#fff", fontWeight: "bold" }}>
+                          ✅ Прийняти Обмін
                         </button>
-                        <button
-                          className="btn btn-secondary"
-                          onClick={() => handleAction(offer.id, "REJECT")}
-                          disabled={actionLoading === offer.id + "REJECT"}
-                          style={{ padding: "10px 24px", borderColor: "#ff3333", color: "#ff3333" }}
-                        >
-                          {actionLoading === offer.id + "REJECT" ? "⏳..." : "❌ Відхилити"}
+                        <button className="btn btn-secondary" onClick={() => handleAction(offer.id, "REJECT")} style={{ padding: "10px 24px", borderColor: "#ff3333", color: "#ff3333" }}>
+                          ❌ Відхилити
                         </button>
                       </div>
-                      {/* Приватний чат конкретного трейду */}
                       <TradeChatBox tradeOfferId={offer.id} offerStatus={offer.status} />
                     </div>
                   ))}
@@ -347,45 +435,24 @@ export default function TradePage() {
           {tab === "outgoing" && (
             <div>
               {outgoing.length === 0 ? (
-                <div className="glass-panel" style={{ padding: "3rem", textAlign: "center", color: "var(--text-muted)" }}>
+                <div className="glass-panel" style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>
                   <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>📤</div>
                   <p>Ви ще не надіслали жодного трейду. Натисніть "➕ Новий Трейд"!</p>
                 </div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
                   {outgoing.map(offer => (
-                    <div key={offer.id} className="glass-panel" style={{ padding: "1.5rem", border: "1px solid var(--border)" }}>
+                    <div key={offer.id} className="glass-panel" style={{ padding: "1.5rem", border: "1px solid #cbd5e1", background: "#ffffff", borderRadius: "18px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-                        <div>
-                          <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>Пропозиція для:</p>
-                          <h3 style={{ margin: 0, color: "var(--primary)" }}>👤 {offer.receiver?.username}</h3>
-                        </div>
+                        <h3 style={{ margin: 0, color: "#000" }}>👤 Пропозиція для: {offer.receiver?.username}</h3>
                         {statusBadge(offer.status)}
                       </div>
-
-                      <TradeVisualizer
-                        offered={offer.offeredWorm}
-                        requested={offer.requestedWorm}
-                        direction="outgoing"
-                      />
-
-                      <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "center", margin: "0 0 1rem" }}>
-                        Ви пропонуєте <b style={{ color: RarityColors[offer.offeredWorm.rarity as Rarity] }}>{offer.offeredWorm.name}</b> і хочете отримати <b style={{ color: RarityColors[offer.requestedWorm.rarity as Rarity] }}>{offer.requestedWorm.name}</b>
-                      </p>
-
+                      <TradeVisualizer offered={offer.offeredWorm} requested={offer.requestedWorm} direction="outgoing" />
                       {offer.status === "PENDING" && (
                         <div style={{ textAlign: "center" }}>
-                          <button
-                            className="btn btn-secondary"
-                            onClick={() => handleCancel(offer.id)}
-                            disabled={actionLoading === offer.id + "CANCEL"}
-                            style={{ borderColor: "#888", color: "#888" }}
-                          >
-                            {actionLoading === offer.id + "CANCEL" ? "⏳..." : "🚫 Скасувати Пропозицію"}
-                          </button>
+                          <button className="btn btn-secondary" onClick={() => handleCancel(offer.id)}>🚫 Скасувати Пропозицію</button>
                         </div>
                       )}
-                      {/* Приватний чат конкретного трейду */}
                       <TradeChatBox tradeOfferId={offer.id} offerStatus={offer.status} />
                     </div>
                   ))}
@@ -397,9 +464,8 @@ export default function TradePage() {
           {/* === НОВИЙ ТРЕЙД === */}
           {tab === "create" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
-              {/* Крок 1: Обери гравця */}
-              <div className="glass-panel" style={{ padding: "2rem" }}>
-                <h3 style={{ margin: "0 0 1rem", color: "var(--primary)" }}>① Оберіть гравця для обміну</h3>
+              <div className="glass-panel" style={{ padding: "2rem", background: "#ffffff", borderRadius: "18px" }}>
+                <h3 style={{ margin: "0 0 1rem", color: "#000" }}>① Оберіть гравця для обміну</h3>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.7rem" }}>
                   {players.map((p: any) => (
                     <button
@@ -410,7 +476,7 @@ export default function TradePage() {
                         fetchTheirWorms(p.id);
                       }}
                       className={selectedPlayer?.id === p.id ? "btn" : "btn btn-secondary"}
-                      style={{ padding: "6px 16px", fontSize: "0.85rem" }}
+                      style={{ padding: "6px 16px", fontSize: "0.85rem", fontWeight: "bold" }}
                     >
                       👤 {p.username}
                     </button>
@@ -418,11 +484,10 @@ export default function TradePage() {
                 </div>
               </div>
 
-              {/* Крок 2: Оберіть свого черв'яка */}
-              <div className="glass-panel" style={{ padding: "2rem" }}>
-                <h3 style={{ margin: "0 0 1rem", color: "var(--primary)" }}>② Оберіть черв'яка, якого Ви даєте</h3>
+              <div className="glass-panel" style={{ padding: "2rem", background: "#ffffff", borderRadius: "18px" }}>
+                <h3 style={{ margin: "0 0 1rem", color: "#000" }}>② Оберіть черв'яка, якого Ви даєте</h3>
                 {myWorms.length === 0 ? (
-                  <p style={{ color: "var(--text-muted)" }}>У вас немає черв'яків для трейду</p>
+                  <p style={{ color: "#64748b" }}>У вас немає черв'яків для трейду</p>
                 ) : (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem" }}>
                     {myWorms.map(w => (
@@ -445,13 +510,12 @@ export default function TradePage() {
                 )}
               </div>
 
-              {/* Крок 3: Оберіть черв'яка від гравця */}
-              <div className="glass-panel" style={{ padding: "2rem" }}>
-                <h3 style={{ margin: "0 0 1rem", color: "var(--primary)" }}>③ Оберіть черв'яка, якого Ви хочете отримати від {selectedPlayer?.username || "гравця"}</h3>
+              <div className="glass-panel" style={{ padding: "2rem", background: "#ffffff", borderRadius: "18px" }}>
+                <h3 style={{ margin: "0 0 1rem", color: "#000" }}>③ Оберіть черв'яка, якого Ви хочете отримати від {selectedPlayer?.username || "гравця"}</h3>
                 {!selectedPlayer ? (
-                  <p style={{ color: "var(--text-muted)" }}>Спочатку оберіть гравця на кроці ①</p>
+                  <p style={{ color: "#64748b" }}>Спочатку оберіть гравця на кроці ①</p>
                 ) : theirWorms.length === 0 ? (
-                  <p style={{ color: "var(--text-muted)" }}>У цього гравця немає черв'яків</p>
+                  <p style={{ color: "#64748b" }}>У цього гравця немає черв'яків</p>
                 ) : (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem" }}>
                     {theirWorms.map(w => (
@@ -474,23 +538,17 @@ export default function TradePage() {
                 )}
               </div>
 
-              {/* Фінальний Прев'ю та Кнопка Відправки */}
               {mySelectedWorm && theirSelectedWorm && selectedPlayer && (() => {
                 const myW = myWorms.find(w => w.id === mySelectedWorm);
                 const theirW = theirWorms.find(w => w.id === theirSelectedWorm);
                 if (!myW || !theirW) return null;
                 return (
-                  <div className="glass-panel" style={{ padding: "2rem", border: "2px solid var(--primary)" }}>
-                    <h3 style={{ margin: "0 0 1rem", textAlign: "center" }}>④ Перевірте та надішліть пропозицію</h3>
+                  <div className="glass-panel" style={{ padding: "2rem", border: "2px solid #00cc88", background: "#ffffff", borderRadius: "18px" }}>
+                    <h3 style={{ margin: "0 0 1rem", textAlign: "center", color: "#000" }}>④ Перевірте та надішліть пропозицію</h3>
                     <TradeVisualizer offered={myW} requested={theirW} direction="outgoing" />
-                    <p style={{ textAlign: "center", fontSize: "0.9rem", color: "var(--text-muted)", margin: "0 0 1.5rem" }}>
-                      Ви надсилаєте <b style={{ color: RarityColors[myW.rarity as Rarity] }}>{myW.name}</b> гравцю <b>{selectedPlayer.username}</b> і натомість хочете отримати <b style={{ color: RarityColors[theirW.rarity as Rarity] }}>{theirW.name}</b>
-                    </p>
-                    {createError && (
-                      <p style={{ color: "#ff3333", textAlign: "center", marginBottom: "1rem" }}>⚠️ {createError}</p>
-                    )}
+                    {createError && <p style={{ color: "#ff3333", textAlign: "center" }}>⚠️ {createError}</p>}
                     <div style={{ textAlign: "center" }}>
-                      <button className="btn" onClick={handleCreateTrade} disabled={createLoading} style={{ padding: "12px 32px", fontSize: "1rem" }}>
+                      <button className="btn" onClick={handleCreateTrade} disabled={createLoading} style={{ padding: "12px 32px", fontSize: "1rem", background: "#00cc88", color: "#fff", fontWeight: "bold" }}>
                         {createLoading ? "⏳ Надсилаємо..." : "🤝 Надіслати Пропозицію Обміну"}
                       </button>
                     </div>

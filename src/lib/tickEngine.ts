@@ -1,10 +1,74 @@
 import { prisma } from "@/lib/prisma";
-import { Rarity } from "@/generated/prisma/client";
 
 let isTicking = false;
 let lastMarketSpawnTime = 0;
 
-// Функція спавну нових черв'яків на ринку кожні 15 секунд
+// Функція ініціалізації та поповнення Зовнішніх Держав (США та ЄС)
+async function ensureForeignEconomiesAndContracts() {
+  try {
+    // 1. США (US Federation)
+    await prisma.foreignEconomy.upsert({
+      where: { id: "US" },
+      update: {},
+      create: {
+        id: "US",
+        name: "Сполучені Штати Кротів (US Federation)",
+        currency: "USD",
+        exchangeRate: 40.0,
+        interestRate: 4.5,
+        reserveBalance: 2500000
+      }
+    });
+
+    // 2. ЄС (European Union)
+    await prisma.foreignEconomy.upsert({
+      where: { id: "EU" },
+      update: {},
+      create: {
+        id: "EU",
+        name: "Європейський Союз Землерийок (EU Union)",
+        currency: "EUR",
+        exchangeRate: 42.5,
+        interestRate: 3.5,
+        reserveBalance: 3100000
+      }
+    });
+
+    // 3. Перевірка та генерація Експортних Контрактів
+    const activeContractsCount = await prisma.exportContract.count({ where: { isCompleted: false } });
+    if (activeContractsCount < 6) {
+      const needed = 6 - activeContractsCount;
+      const contractTemplates = [
+        { foreignId: "US", title: "🏗️ Інфраструктура Вашингтона", desc: "Потрібно 40,000 Dirt для будівництва підземної метрополії.", reqDirt: 40000, reqWorms: 0, rewardCurr: "USD", rewardAmt: 1000 },
+        { foreignId: "US", title: "🪖 Військовий Гарнізон Пентагону", desc: "Закуповуємо 2 черв'яків-штурмовиків для фортифікації кордону.", reqDirt: 10000, reqRole: "ATTACKER", reqWorms: 2, rewardCurr: "USD", rewardAmt: 1500 },
+        { foreignId: "EU", title: "🌿 Зелена Енергетика Брюсселя", desc: "Постачання 35,000 Dirt для екологічного відновлення ґрунту.", reqDirt: 35000, reqWorms: 0, rewardCurr: "EUR", rewardAmt: 850 },
+        { foreignId: "EU", title: "⛏️ Шахтарський Десант у Альпах", desc: "Потрібно 3 черв'яка-майнера для розробки платинових жил.", reqDirt: 5000, reqRole: "MINER", reqWorms: 3, rewardCurr: "EUR", rewardAmt: 1800 },
+        { foreignId: "US", title: "🚀 Стратегічний Резерв США", desc: "Закуповуємо 60,000 Dirt у державний резерв штату Техас.", reqDirt: 60000, reqWorms: 0, rewardCurr: "USD", rewardAmt: 1500 },
+        { foreignId: "EU", title: "🛡️ Оборонний Щит Берліна", desc: "Закуповуємо 2 черв'яка-захисника для оборонного бастіону.", reqDirt: 15000, reqRole: "DEFENDER", reqWorms: 2, rewardCurr: "EUR", rewardAmt: 1400 },
+      ];
+
+      for (let i = 0; i < needed; i++) {
+        const tpl = contractTemplates[i % contractTemplates.length];
+        await prisma.exportContract.create({
+          data: {
+            foreignId: tpl.foreignId,
+            title: tpl.title,
+            description: tpl.desc,
+            requiredDirt: tpl.reqDirt,
+            requiredRole: tpl.reqRole || null,
+            requiredWormsCount: tpl.reqWorms || 0,
+            rewardCurrency: tpl.rewardCurr,
+            rewardAmount: tpl.rewardAmt
+          }
+        });
+      }
+    }
+  } catch (e) {
+    console.error("[Foreign Economies Error]", e);
+  }
+}
+
+// Спавн нових черв'яків на ринку кожні 15 секунд
 export async function spawnMarketWormsIfNeeded() {
   const now = Date.now();
   if (now - lastMarketSpawnTime < 15000) return;
@@ -53,15 +117,14 @@ export async function spawnMarketWormsIfNeeded() {
 }
 
 export async function executeTickIfNeeded() {
-  // Постійний спавн черв'яків на ринку (кожні 15 секунд)
   await spawnMarketWormsIfNeeded();
+  await ensureForeignEconomiesAndContracts();
 
   if (isTicking) return;
 
   try {
     isTicking = true;
 
-    // Перевіряємо коли був останній тік у RateHistory
     const lastHistory = await prisma.rateHistory.findFirst({
       orderBy: { createdAt: 'desc' }
     });
@@ -69,17 +132,19 @@ export async function executeTickIfNeeded() {
     const now = new Date();
     const elapsedSeconds = lastHistory ? (now.getTime() - new Date(lastHistory.createdAt).getTime()) / 1000 : 999;
 
-    // Економічний тік відбувається кожні 60 секунд (1 хвилина)!
     if (elapsedSeconds < 60) {
       return;
     }
 
-    // 1. Оновлення курсів USD / EUR
     const state = await prisma.systemState.findUnique({ where: { id: "singleton" } });
     const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
 
     const activeWorms = await prisma.worm.findMany({ where: { ownerId: { not: null } } });
     const totalSupplyRate = activeWorms.reduce((acc, w) => acc + w.hashRate, 0);
+
+    const allUsers = await prisma.user.findMany({ select: { balance: true } });
+    const totalUserDirt = allUsers.reduce((s, u) => s + u.balance, 0);
+    const m2MoneySupply = totalUserDirt + (cb?.bailoutFund || 0);
 
     let currentUsd = state ? state.usdRate : 40.0;
     let currentEur = state ? state.eurRate : 42.5;
@@ -87,28 +152,26 @@ export async function executeTickIfNeeded() {
     let currencyName = state ? state.currencyName : "Dirt";
     let currencyVersion = state ? state.currencyVersion : 1;
 
-    const supplyImpact = (totalSupplyRate / 100) * 0.4;
-    const usdShift = (Math.random() * 2.5) - 1.2;
-    const eurShift = (Math.random() * 2.5) - 1.1;
+    // ── РЕАЛЬНА МАКРОЕКОНОМІЧНА ФОРМУЛА ПЛАВАЮЧОГО КУРСУ (PPP + M2) ──────
+    // 1. Вплив грошової маси (M2 / GDP ratio):
+    const baseGdp = Math.max(100000, totalSupplyRate * 120 + 50000);
+    const m2Ratio = m2MoneySupply / baseGdp; // Якщо > 1, інфляційний тиск
+    const moneySupplyImpact = (m2Ratio - 1.0) * 1.5;
 
-    currentUsd = Math.round(Math.max(15.0, currentUsd + usdShift + supplyImpact) * 100) / 100;
-    currentEur = Math.round(Math.max(16.0, currentEur + eurShift + supplyImpact * 1.05) * 100) / 100;
+    // 2. Вплив ключової ставки ЦБ (High Key Rate strengthens Dirt -> drops USD):
+    const keyRateDiff = ((cb?.keyRate || 5.0) - 5.0) * 0.4;
 
-    // Деномінація якщо курс > 150
-    if (currentUsd > 150.0 || currentEur > 160.0) {
-      currencyVersion += 1;
-      currencyName = `Dirt v${currencyVersion}.0`;
-      currentUsd = 40.0;
-      currentEur = 42.5;
+    // 3. Ринковий випадковий пошук ризиків (-1.5 ... +1.5)
+    const marketNoiseUsd = (Math.random() * 2.0) - 1.0;
+    const marketNoiseEur = (Math.random() * 2.0) - 0.95;
 
-      const users = await prisma.user.findMany();
-      for (const u of users) {
-        await prisma.user.update({
-          where: { id: u.id },
-          data: { balance: Math.max(10, Math.floor(u.balance / 10)) }
-        });
-      }
-    }
+    // Зміна курсу за тік
+    const usdDelta = marketNoiseUsd + moneySupplyImpact - keyRateDiff;
+    const eurDelta = marketNoiseEur + moneySupplyImpact * 1.05 - keyRateDiff * 0.9;
+
+    // Плавне плавання курсу у діапазоні 25.0 ... 85.0 Dirt (без штучних скидань до 40!)
+    currentUsd = Math.round(Math.min(85.0, Math.max(25.0, currentUsd + usdDelta)) * 100) / 100;
+    currentEur = Math.round(Math.min(90.0, Math.max(26.0, currentEur + eurDelta)) * 100) / 100;
 
     const rawInflation = prevUsdRate > 0 ? ((currentUsd - prevUsdRate) / prevUsdRate) * 100 : 0;
     const smoothedInflation = state ? state.inflationRate * 0.7 + rawInflation * 0.3 : 0;
@@ -120,6 +183,7 @@ export async function executeTickIfNeeded() {
         eurRate: currentEur,
         prevUsdRate: prevUsdRate,
         inflationRate: Math.round(smoothedInflation * 100) / 100,
+        moneySupply: m2MoneySupply,
         currencyName,
         currencyVersion
       },
@@ -129,12 +193,16 @@ export async function executeTickIfNeeded() {
         eurRate: currentEur,
         prevUsdRate: prevUsdRate,
         inflationRate: Math.round(smoothedInflation * 100) / 100,
+        moneySupply: m2MoneySupply,
         currencyName,
         currencyVersion
       }
     });
 
-    // 2. Запис ТІКУ в RateHistory
+    // Оновлення курсів іноземних держав США та ЄС
+    await prisma.foreignEconomy.update({ where: { id: "US" }, data: { exchangeRate: currentUsd } });
+    await prisma.foreignEconomy.update({ where: { id: "EU" }, data: { exchangeRate: currentEur } });
+
     await prisma.rateHistory.create({
       data: {
         usdRate: currentUsd,
@@ -143,7 +211,7 @@ export async function executeTickIfNeeded() {
       }
     });
 
-    // 3. 🏦 АКТИВНА МОНЕТАРНА ПОЛІТИКА ЦЕНТРАЛЬНОГО БАНКУ (Оновлення ЦБ)
+    // ── МОНЕТАРНА ПОЛІТИКА ЦЕНТРАЛЬНОГО БАНКУ ───────────────────────────
     if (cb) {
       let newKeyRate = cb.keyRate;
       let qeActive = cb.qeActive;
@@ -192,10 +260,8 @@ export async function executeTickIfNeeded() {
         await prisma.loan.delete({ where: { id: loan.id } });
       }
 
-      const allUsersForM2 = await prisma.user.findMany({ select: { balance: true } });
-      const totalUserMoney = allUsersForM2.reduce((s, u) => s + u.balance, 0);
       const newBailoutFund = Math.max(0, cb.bailoutFund + bailoutDelta);
-      const newGdp = Math.round(totalSupplyRate * 120 + totalUserMoney * 0.4 + newBailoutFund);
+      const newGdp = Math.round(totalSupplyRate * 120 + totalUserDirt * 0.4 + newBailoutFund);
 
       await prisma.centralBank.update({
         where: { id: "singleton" },
@@ -208,7 +274,7 @@ export async function executeTickIfNeeded() {
       });
     }
 
-    // 4. РЕГЕНЕРАЦІЯ ХП ЧЕРВ'ЯКІВ (+5 HP щохвилини) & НАРАХУВАННЯ DIRT
+    // ── РЕГЕНЕРАЦІЯ ХП ТА НАРАХУВАННЯ DIRT ГРАВЦЯМ ─────────────────────
     const activeUsers = await prisma.user.findMany({
       include: { worms: { include: { equipment: true } }, coalition: true }
     });
@@ -220,10 +286,7 @@ export async function executeTickIfNeeded() {
       if (u.bannedUntil && new Date(u.bannedUntil) > new Date()) continue;
       let userHashrate = 0;
       for (const worm of u.worms) {
-        // Регенерація HP (+5 HP кожну хвилину)
         const updatedHp = Math.min(worm.maxHp || 100, (worm.hp || 100) + 5);
-
-        // Черв'яки з HP < 30 поранені і не майнять до відновлення!
         const isOperational = updatedHp >= 30;
         const equipBonus = (worm.equipment && isOperational) ? worm.equipment.bonusRate : 0;
 
@@ -231,7 +294,6 @@ export async function executeTickIfNeeded() {
           userHashrate += worm.hashRate + equipBonus;
         }
 
-        // XP та прокачка рівнів черв'яків
         const newXp = worm.xp + 5;
         let newLevel = worm.level;
         let newHashRate = worm.hashRate;
@@ -252,7 +314,6 @@ export async function executeTickIfNeeded() {
       }
 
       const coalitionBonus = u.coalition ? 1.05 : 1.0;
-      // Прибуток за 1 тік (60 секунд = 1 повна хвилина від робочого hashrate)
       const tickProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * 100) / 100;
 
       if (tickProfit > 0) {
@@ -261,21 +322,6 @@ export async function executeTickIfNeeded() {
           data: { balance: { increment: tickProfit } }
         });
       }
-    }
-
-    // 5. ГЕНЕРАЦІЯ НОВИН ДЛЯ ГАЗЕТ
-    const allPapers = await prisma.newspaper.findMany({ where: { isClosed: false } });
-    if (allPapers.length > 0 && Math.random() < 0.4) {
-      const paper = allPapers[Math.floor(Math.random() * allPapers.length)];
-      await prisma.article.create({
-        data: {
-          newspaperId: paper.id,
-          title: `📈 Динаміка Ринку: Курс USD=${currentUsd} Dirt | Хешрейт ${totalSupplyRate} TH/s`,
-          content: `Фінансові аналітики відзначають високу активність підземних майнерів. Курс EUR закріпився на позначці ${currentEur} Dirt.`,
-          category: "FINANCE",
-          isFake: false
-        }
-      });
     }
 
   } catch (e) {
