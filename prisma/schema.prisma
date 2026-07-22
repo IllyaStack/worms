@@ -51,6 +51,8 @@ model Worm {
   atk               Float        @default(0)
   def               Float        @default(0)
   speed             Float        @default(0)
+  hp                Float        @default(100) // Поточне здоров'я
+  maxHp             Float        @default(100) // Максимальне здоров'я
   stationedSectorId String?
   stationedSector   Sector?      @relation(fields: [stationedSectorId], references: [id])
   ownerId           String?

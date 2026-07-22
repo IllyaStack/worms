@@ -30,15 +30,20 @@ const DEFAULT_SECTORS = [
 export async function GET() {
   try {
     let sectors = await prisma.sector.findMany({
-      include: { coalition: { select: { id: true, name: true } }, stationedWorms: true },
+      include: {
+        coalition: { select: { id: true, name: true } },
+        stationedWorms: { include: { owner: { select: { username: true } } } }
+      },
       orderBy: { code: 'asc' }
     });
 
-    // Сідінг 16 секторів при першому вході
     if (sectors.length === 0) {
       await prisma.sector.createMany({ data: DEFAULT_SECTORS });
       sectors = await prisma.sector.findMany({
-        include: { coalition: { select: { id: true, name: true } }, stationedWorms: true },
+        include: {
+          coalition: { select: { id: true, name: true } },
+          stationedWorms: { include: { owner: { select: { username: true } } } }
+        },
         orderBy: { code: 'asc' }
       });
     }
@@ -65,14 +70,59 @@ export async function POST(req: Request) {
     if (!session) return NextResponse.json({ message: "Не авторизовано" }, { status: 401 });
     const userId = (session.user as any).id;
 
-    const { sectorId, selectedWormIds } = await req.json();
+    const body = await req.json();
+    const { action, sectorId, wormId, selectedWormIds } = body;
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
       include: { coalition: true }
     });
 
-    if (!user || !user.coalitionId) {
+    if (!user) return NextResponse.json({ message: "Користувача не знайдено" }, { status: 404 });
+
+    // 1. ЗАКРІПЛЕННЯ ЧЕРВ'ЯКА ЗА СЕКТОРОМ ДЛЯ ПОСИЛЕННЯ
+    if (action === "STATION_WORM") {
+      const worm = await prisma.worm.findUnique({ where: { id: wormId } });
+      if (!worm || worm.ownerId !== userId) {
+        return NextResponse.json({ message: "Це не ваш черв'як!" }, { status: 400 });
+      }
+
+      const sector = await prisma.sector.findUnique({ where: { id: sectorId } });
+      if (!sector || sector.coalitionId !== user.coalitionId) {
+        return NextResponse.json({ message: "Ви можете закріпити черв'яка лише за Сектором вашої коаліції!" }, { status: 400 });
+      }
+
+      await prisma.worm.update({
+        where: { id: wormId },
+        data: { stationedSectorId: sectorId }
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `🛡️ Черв'яка "${worm.name}" закріплено за Сектором ${sector.name}! Захист сектору +${worm.def}, Атака +${worm.atk}.`
+      });
+    }
+
+    // 2. ВІДДІЛЕННЯ ЧЕРВ'ЯКА ВІД СЕКТОРА
+    if (action === "UNSTATION_WORM") {
+      const worm = await prisma.worm.findUnique({ where: { id: wormId } });
+      if (!worm || worm.ownerId !== userId) {
+        return NextResponse.json({ message: "Це не ваш черв'як!" }, { status: 400 });
+      }
+
+      await prisma.worm.update({
+        where: { id: wormId },
+        data: { stationedSectorId: null }
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `🔓 Черв'яка "${worm.name}" повернуто з гарнізону сектору.`
+      });
+    }
+
+    // 3. ШТУРМ / АТАКА СЕКТОРА
+    if (!user.coalitionId) {
       return NextResponse.json({ message: "Ви повинні перебувати у Коаліції для штурму Секторів!" }, { status: 400 });
     }
 
@@ -95,17 +145,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Виберіть хоча б одного черв'яка для атаки!" }, { status: 400 });
     }
 
-    // Обчислюємо Силу Атаки та Силу Захисту
+    // Обчислюємо Силу Атаки та Силу Захисту Сектору з урахуванням гарнізону!
     const attackForce = attackingWorms.reduce((s, w) => s + w.atk + (w.speed * 0.5) + (w.level * 5), 0);
-    const defendingWormsDef = sector.stationedWorms.reduce((s, w) => s + w.def, 0);
+    const defendingWormsDef = sector.stationedWorms.reduce((s, w) => s + (w.hp >= 30 ? w.def : 0), 0);
     const defenseForce = sector.fortification + defendingWormsDef;
 
     if (attackForce >= defenseForce) {
-      // ПЕРЕМОГА! Захоплення Сектора
+      // 🏆 ПЕРЕМОГА! Захоплення Сектора
       await prisma.sector.update({
         where: { id: sector.id },
         data: { coalitionId: user.coalitionId }
       });
+
+      // 🪱 ЗАХОПЛЕННЯ ТА ТРАВМУВАННЯ ВОРОЖИХ ЧЕРВ'ЯКІВ!
+      // Захисники сектору переходять до переможця, але з 10 HP (поранені, не можуть майнити до HP >= 30)
+      const capturedWormsCount = sector.stationedWorms.length;
+      if (capturedWormsCount > 0) {
+        for (const defenderWorm of sector.stationedWorms) {
+          await prisma.worm.update({
+            where: { id: defenderWorm.id },
+            data: {
+              ownerId: userId, // Перехід у власність завойовника!
+              hp: 10,          // Тяжке поранення (10 HP out of 100)
+              stationedSectorId: sector.id
+            }
+          });
+        }
+      }
 
       // Нагорода генералу атаки
       await prisma.user.update({
@@ -116,20 +182,27 @@ export async function POST(req: Request) {
       await prisma.news.create({
         data: {
           title: `⚔️ БИТВА ЗА СЕКТОР: "${sector.name}" Захоплено!`,
-          content: `Коаліція "${user.coalition?.name || 'Коаліція'}" під проводом бійця ${user.username} розбила оборону та захопила Сектор ${sector.name}! (+1,000 Dirt генералу).`,
+          content: `Коаліція "${user.coalition?.name || 'Коаліція'}" під проводом бійця ${user.username} розбила оборону та захопила Сектор ${sector.name}! Захоплено ${capturedWormsCount} ворожих черв'яків з пораненням 10 HP. (+1,000 Dirt генералу).`,
           category: "COALITION"
         }
       });
 
       return NextResponse.json({
         success: true,
-        message: `⚔️ ПЕРЕМОГА! Коаліція "${user.coalition?.name || 'Коаліція'}" захопила Сектор ${sector.name}! (Сила Атаки: ${attackForce.toFixed(0)} vs Захист: ${defenseForce.toFixed(0)})`
+        message: `⚔️ ПЕРЕМОГА! Коаліція "${user.coalition?.name || 'Коаліція'}" захопила Сектор ${sector.name}! Захоплено ${capturedWormsCount} черв'яків ворога (HP знижено до 10 HP, відновлення +5 HP/хв). (Атака: ${attackForce.toFixed(0)} vs Захист: ${defenseForce.toFixed(0)})`
       });
     } else {
-      // ПОРАЗКА
+      // 💥 ПОРАЗКА: Черв'яки атаки зазнають шкоди (HP -15)
+      for (const w of attackingWorms) {
+        await prisma.worm.update({
+          where: { id: w.id },
+          data: { hp: Math.max(1, w.hp - 15) }
+        });
+      }
+
       return NextResponse.json({
         success: false,
-        message: `💥 ПОРАЗКА! Ворожа оборона вистояла. Сила Атаки: ${attackForce.toFixed(0)} vs Захист Сектора: ${defenseForce.toFixed(0)}. Підкачайте Армію в Академії!`
+        message: `💥 ПОРАЗКА! Ворожа оборона вистояла. Ваші бійці зазнали шкоди (-15 HP). Сила Атаки: ${attackForce.toFixed(0)} vs Захист Сектора: ${defenseForce.toFixed(0)}.`
       });
     }
   } catch (error: any) {

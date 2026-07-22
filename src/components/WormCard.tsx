@@ -13,6 +13,12 @@ interface WormCardProps {
     isForSale: boolean;
     xp?: number;
     level?: number;
+    role?: string;
+    atk?: number;
+    def?: number;
+    speed?: number;
+    hp?: number;
+    maxHp?: number;
     equipment?: { name: string; bonusRate: number } | null;
     owner?: { id: string; username: string } | null;
   };
@@ -49,8 +55,13 @@ export default function WormCard({ worm, onAction, actionText, isActionLoading }
   const xpPercent = Math.min(100, Math.floor((xp / maxXp) * 100));
   const isCharlie = worm.rarity === "CHARLIE_KIRKA" || worm.name.includes("Чарлі");
 
+  const hp = worm.hp ?? 100;
+  const maxHp = worm.maxHp ?? 100;
+  const hpPercent = Math.min(100, Math.max(0, Math.floor((hp / maxHp) * 100)));
+  const isInjured = hp < 30;
+
   return (
-    <div className="glass-panel worm-card" data-rarity={worm.rarity}>
+    <div className="glass-panel worm-card" data-rarity={worm.rarity} style={{ border: isInjured ? "2px solid #ff0055" : undefined }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         <div 
           style={{ 
@@ -72,37 +83,60 @@ export default function WormCard({ worm, onAction, actionText, isActionLoading }
           <h3 style={{ margin: 0, fontSize: '1.2rem', color: RarityColors[worm.rarity] }}>
             {worm.name}
           </h3>
-          <span style={{ fontSize: '0.8rem', background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
-            Lv. {level}
-          </span>
+          <div style={{ display: "flex", gap: "6px", alignItems: "center", marginTop: "2px" }}>
+            <span style={{ fontSize: '0.78rem', background: 'rgba(255,255,255,0.1)', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
+              Lv. {level}
+            </span>
+            {worm.role && (
+              <span style={{ fontSize: '0.75rem', color: '#00d4ff', fontWeight: 'bold' }}>
+                {worm.role}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
+      {/* Шкала Здоров'я (HP Bar) */}
       <div style={{ margin: '0.5rem 0' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', marginBottom: '2px', fontWeight: 'bold' }}>
+          <span style={{ color: isInjured ? '#ff0055' : '#00ffaa' }}>
+            ❤️ HP: {hp} / {maxHp} {isInjured ? '[ПОРАНЕНИЙ - МЕДБАТ]' : ''}
+          </span>
+          <span style={{ color: '#aaa' }}>+5 HP/хв</span>
+        </div>
+        <div style={{ width: '100%', height: '7px', background: 'rgba(255,255,255,0.1)', borderRadius: '4px', overflow: 'hidden' }}>
+          <div style={{ width: `${hpPercent}%`, height: '100%', background: isInjured ? '#ff0055' : '#00ffaa', transition: 'width 0.4s ease' }} />
+        </div>
+      </div>
+
+      {/* Шкала XP */}
+      <div style={{ marginBottom: '0.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '2px' }}>
           <span>Досвід (XP):</span>
           <span>{xp} / {maxXp} XP</span>
         </div>
-        <div style={{ width: '100%', height: '6px', background: 'rgba(0,0,0,0.06)', borderRadius: '3px', overflow: 'hidden' }}>
+        <div style={{ width: '100%', height: '5px', background: 'rgba(255,255,255,0.08)', borderRadius: '3px', overflow: 'hidden' }}>
           <div style={{ width: `${xpPercent}%`, height: '100%', background: 'var(--primary)', transition: 'width 0.4s ease' }} />
         </div>
       </div>
       
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.88rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: 'var(--text-muted)' }}>Рідкісність:</span>
-          <span style={{ fontWeight: 'bold', color: RarityColors[worm.rarity] }}>{RarityLabels[worm.rarity]}</span>
+          <span style={{ color: 'var(--text-muted)' }}>Бойові стани:</span>
+          <span style={{ fontWeight: 'bold', color: '#fff' }}>
+            🗡️ {worm.atk ?? 0} ATK | 🛡️ {worm.def ?? 0} DEF
+          </span>
         </div>
-        
+
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
           <span style={{ color: 'var(--text-muted)' }}>Продуктивність:</span>
-          <span style={{ fontWeight: 'bold', color: isCharlie ? 'var(--rarity-boss)' : 'inherit' }}>
-            {isCharlie ? '0 Dirt/хв (Не працює, просто є! 💤)' : `${worm.hashRate} Dirt/хв`}
+          <span style={{ fontWeight: 'bold', color: isInjured ? '#ff0055' : isCharlie ? 'var(--rarity-boss)' : '#00ffaa' }}>
+            {isInjured ? '0 Dirt/хв (У медбаті ⚠️)' : isCharlie ? '0 Dirt/хв (Не працює 💤)' : `${worm.hashRate} Dirt/хв`}
           </span>
         </div>
 
         {worm.equipment && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(0,0,0,0.05)', padding: '4px 8px', borderRadius: '4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(255,255,255,0.05)', padding: '4px 8px', borderRadius: '4px' }}>
             <span style={{ color: 'var(--text-muted)' }}>Екіпіровка:</span>
             <span style={{ fontWeight: 'bold', color: 'var(--primary)' }}>{worm.equipment.name} (+{worm.equipment.bonusRate})</span>
           </div>
@@ -128,7 +162,7 @@ export default function WormCard({ worm, onAction, actionText, isActionLoading }
           className="btn" 
           onClick={() => onAction(worm.id)} 
           disabled={isActionLoading}
-          style={{ marginTop: 'auto' }}
+          style={{ marginTop: '0.8rem' }}
         >
           {isActionLoading ? 'Завантаження...' : actionText}
         </button>

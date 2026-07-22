@@ -1,8 +1,60 @@
 import { prisma } from "@/lib/prisma";
 
 let isTicking = false;
+let lastMarketSpawnTime = 0;
+
+// Функція спавну нових черв'яків на ринку кожні 15 секунд
+export async function spawnMarketWormsIfNeeded() {
+  const now = Date.now();
+  if (now - lastMarketSpawnTime < 15000) return;
+  lastMarketSpawnTime = now;
+
+  try {
+    const marketWormsCount = await prisma.worm.count({ where: { isForSale: true, ownerId: null } });
+    if (marketWormsCount < 15) {
+      const rarities = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
+      const roles = ["MINER", "ATTACKER", "DEFENDER", "SCOUT"];
+
+      const randRarity = rarities[Math.floor(Math.random() * rarities.length)];
+      const randRole = roles[Math.floor(Math.random() * roles.length)];
+
+      const baseHash = randRarity === "COMMON" ? 15 : randRarity === "RARE" ? 35 : randRarity === "EPIC" ? 75 : 150;
+      const baseAtk = randRole === "ATTACKER" ? baseHash * 1.5 : baseHash * 0.5;
+      const baseDef = randRole === "DEFENDER" ? baseHash * 1.8 : baseHash * 0.6;
+      const baseSpeed = randRole === "SCOUT" ? 50 : 20;
+
+      const price = Math.round(baseHash * (25 + Math.random() * 25));
+
+      const namePrefixes = ["🪱 Гірський", "⚡ Кварцовий", "🛡️ Броньований", "🔥 Лавовий", "💎 Алмазний", "🌪️ Швидкісний", "⚔️ Бойовий"];
+      const nameTypes = ["Бурильник", "Магнат", "Жнець", "Титан", "Кріт", "Страж", "Штурмовик"];
+
+      const randomName = `${namePrefixes[Math.floor(Math.random() * namePrefixes.length)]} ${nameTypes[Math.floor(Math.random() * nameTypes.length)]} #${Math.floor(Math.random() * 999)}`;
+
+      await prisma.worm.create({
+        data: {
+          name: randomName,
+          rarity: randRarity as any,
+          role: randRole,
+          hashRate: baseHash,
+          price,
+          isForSale: true,
+          atk: Math.round(baseAtk),
+          def: Math.round(baseDef),
+          speed: Math.round(baseSpeed),
+          hp: 100,
+          maxHp: 100
+        }
+      });
+    }
+  } catch (e) {
+    console.error("[MarketSpawn Error]", e);
+  }
+}
 
 export async function executeTickIfNeeded() {
+  // Спавн ринку черв'яків перевіряється при кожному виклику (кожні 15 секунд)
+  await spawnMarketWormsIfNeeded();
+
   if (isTicking) return;
 
   try {
@@ -16,7 +68,7 @@ export async function executeTickIfNeeded() {
     const now = new Date();
     const elapsedSeconds = lastHistory ? (now.getTime() - new Date(lastHistory.createdAt).getTime()) / 1000 : 999;
 
-    // Тік відбувається кожні 60 секунд (1 хвилина)!
+    // Економічний тік відбувається кожні 60 секунд (1 хвилина)!
     if (elapsedSeconds < 60) {
       return;
     }
@@ -88,7 +140,7 @@ export async function executeTickIfNeeded() {
       }
     });
 
-    // 3. НАРАХУВАННЯ DIRT (ЗЕМЛІ) ВСІМ ГРАВЦЯМ
+    // 3. РЕГЕНЕРАЦІЯ ХП ЧЕРВ'ЯКІВ (+5 HP щохвилини) & НАРАХУВАННЯ DIRT
     const activeUsers = await prisma.user.findMany({
       include: { worms: { include: { equipment: true } }, coalition: true }
     });
@@ -100,8 +152,16 @@ export async function executeTickIfNeeded() {
       if (u.bannedUntil && new Date(u.bannedUntil) > new Date()) continue;
       let userHashrate = 0;
       for (const worm of u.worms) {
-        const equipBonus = worm.equipment ? worm.equipment.bonusRate : 0;
-        userHashrate += worm.hashRate + equipBonus;
+        // Регенерація HP (+5 HP кожну хвилину)
+        const updatedHp = Math.min(worm.maxHp || 100, (worm.hp || 100) + 5);
+
+        // Черв'яки з HP < 30 поранені і не майнять до відновлення!
+        const isOperational = updatedHp >= 30;
+        const equipBonus = (worm.equipment && isOperational) ? worm.equipment.bonusRate : 0;
+
+        if (isOperational) {
+          userHashrate += worm.hashRate + equipBonus;
+        }
 
         // XP та прокачка рівнів черв'яків
         const newXp = worm.xp + 5;
@@ -111,14 +171,20 @@ export async function executeTickIfNeeded() {
           newLevel += 1;
           newHashRate = Math.round((worm.hashRate * 1.1) * 10) / 10;
         }
+
         await prisma.worm.update({
           where: { id: worm.id },
-          data: { xp: newXp, level: newLevel, hashRate: newHashRate }
+          data: {
+            hp: updatedHp,
+            xp: newXp,
+            level: newLevel,
+            hashRate: newHashRate
+          }
         });
       }
 
       const coalitionBonus = u.coalition ? 1.05 : 1.0;
-      // Прибуток за 1 тік (60 секунд = 1 повна хвилина від загального hashrate)
+      // Прибуток за 1 тік (60 секунд = 1 повна хвилина від робочого hashrate)
       const tickProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * 100) / 100;
 
       if (tickProfit > 0) {
@@ -129,33 +195,7 @@ export async function executeTickIfNeeded() {
       }
     }
 
-    // 4. СПАВН НОВИХ ЧЕРВ'ЯКІВ НА РИНКУ
-    const marketWormsCount = await prisma.worm.count({ where: { isForSale: true, ownerId: null } });
-    if (marketWormsCount < 10) {
-      const rarities = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
-      const randRarity = rarities[Math.floor(Math.random() * rarities.length)];
-      const baseHash = randRarity === "COMMON" ? 15 : randRarity === "RARE" ? 35 : randRarity === "EPIC" ? 75 : 150;
-      const price = Math.round(baseHash * (30 + Math.random() * 20));
-
-      const names = ["🪱 Гірський Бурильник", "⚡ Кварцовий Магнат", "🛡️ Залізний Жнец", "🔥 Лавовий Титан", "💎 Алмазний Кріт"];
-      const randomName = names[Math.floor(Math.random() * names.length)] + " #" + Math.floor(Math.random() * 999);
-
-      await prisma.worm.create({
-        data: {
-          name: randomName,
-          rarity: randRarity as any,
-          hashRate: baseHash,
-          price,
-          isForSale: true,
-          role: "MINER",
-          atk: 10,
-          def: 10,
-          speed: 10
-        }
-      });
-    }
-
-    // 5. ГЕНЕРАЦІЯ НОВИН ДЛЯ ГАЗЕТ
+    // 4. ГЕНЕРАЦІЯ НОВИН ДЛЯ ГАЗЕТ
     const allPapers = await prisma.newspaper.findMany({ where: { isClosed: false } });
     if (allPapers.length > 0 && Math.random() < 0.4) {
       const paper = allPapers[Math.floor(Math.random() * allPapers.length)];

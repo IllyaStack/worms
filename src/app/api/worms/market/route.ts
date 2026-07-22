@@ -10,43 +10,49 @@ async function ensureMarketReplenished() {
       where: { ownerId: null, isForSale: true }
     });
 
-    if (systemWormsCount < 8) {
-      const needed = 8 - systemWormsCount;
-      const prefixes = ["Швидкий", "Грунтовий", "Підземний", "Супер-Грунтовий", "Механізований", "Титановий", "Квантовий"];
-      const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий"];
+    if (systemWormsCount < 12) {
+      const needed = 12 - systemWormsCount;
+      const prefixes = ["Швидкий", "Ґрунтовий", "Підземний", "Супер-Ґрунтовий", "Механізований", "Титановий", "Квантовий", "Бойовий", "Магматичний"];
+      const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий", "Штурмовик", "Гвардієць"];
+      const roles = ["MINER", "ATTACKER", "DEFENDER", "SCOUT"];
 
       const newWorms = [];
       for (let i = 0; i < needed; i++) {
         const rand = Math.random();
         let rarity: Rarity = Rarity.COMMON;
-        let hashRate = 1;
-        let price = 150;
+        let hashRate = 15;
+        let price = 450;
 
-        if (rand > 0.97) {
+        if (rand > 0.98) {
           rarity = Rarity.ANICHKIN;
-          hashRate = 0.1;
+          hashRate = 500;
           price = 50000;
-        } else if (rand > 0.92) {
+        } else if (rand > 0.94) {
           rarity = Rarity.CHARLIE_KIRKA;
-          hashRate = 0; // Не працює, просто існує як колекційний предмет
+          hashRate = 0;
           price = 12000;
-        } else if (rand > 0.80) {
+        } else if (rand > 0.85) {
           rarity = Rarity.LEGENDARY;
-          hashRate = Math.round((45 + Math.random() * 45) * 10) / 10;
-          price = Math.round(hashRate * 120);
-        } else if (rand > 0.70) {
+          hashRate = Math.round((120 + Math.random() * 80) * 10) / 10;
+          price = Math.round(hashRate * 50);
+        } else if (rand > 0.65) {
           rarity = Rarity.EPIC;
-          hashRate = Math.round((12 + Math.random() * 13) * 10) / 10;
-          price = Math.round(hashRate * 90);
-        } else if (rand > 0.40) {
+          hashRate = Math.round((50 + Math.random() * 40) * 10) / 10;
+          price = Math.round(hashRate * 35);
+        } else if (rand > 0.35) {
           rarity = Rarity.RARE;
-          hashRate = Math.round((4 + Math.random() * 4) * 10) / 10;
-          price = Math.round(hashRate * 70);
+          hashRate = Math.round((25 + Math.random() * 20) * 10) / 10;
+          price = Math.round(hashRate * 25);
         } else {
           rarity = Rarity.COMMON;
-          hashRate = Math.round((1 + Math.random() * 2) * 10) / 10;
-          price = Math.round(hashRate * 50);
+          hashRate = Math.round((10 + Math.random() * 10) * 10) / 10;
+          price = Math.round(hashRate * 20);
         }
+
+        const role = roles[Math.floor(Math.random() * roles.length)];
+        const atk = Math.round(role === "ATTACKER" ? hashRate * 1.5 : hashRate * 0.6);
+        const def = Math.round(role === "DEFENDER" ? hashRate * 1.8 : hashRate * 0.7);
+        const speed = Math.round(role === "SCOUT" ? 60 : 25);
 
         const namePrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
         const nameBase = names[Math.floor(Math.random() * names.length)];
@@ -55,8 +61,14 @@ async function ensureMarketReplenished() {
         newWorms.push({
           name,
           rarity,
+          role,
           hashRate,
           price,
+          atk,
+          def,
+          speed,
+          hp: 100,
+          maxHp: 100,
           isForSale: true,
           ownerId: null
         });
