@@ -334,28 +334,52 @@ export default function CoalitionsPage() {
                     )}
                   </div>
 
-                  {/* Метрики */}
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "0.8rem" }}>
+                  {/* Метрики Коаліції */}
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: "0.8rem" }}>
                     <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
-                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Потужність</span>
-                      <h4 style={{ margin: "2px 0 0", color: "var(--secondary)", fontSize: "1rem" }}>⚡ {item.totalPower} Dirt/хв</h4>
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Потужність Майнінгу</span>
+                      <h4 style={{ margin: "2px 0 0", color: "#047857", fontSize: "1rem" }}>⚡ {item.totalPower} Dirt/хв</h4>
                     </div>
 
                     <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
-                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Спільна Казна</span>
-                      <h4 style={{ margin: "2px 0 0", color: "var(--primary)", fontSize: "1rem" }}>💰 {Math.floor(item.treasury)} Dirt</h4>
-                    </div>
-
-                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
-                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Учасників</span>
-                      <h4 style={{ margin: "2px 0 0", fontSize: "1rem" }}>👥 {item.memberCount} гравців</h4>
-                    </div>
-
-                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
-                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Топ-Черв'як</span>
-                      <h4 style={{ margin: "2px 0 0", color: "var(--rarity-legendary)", fontSize: "0.85rem", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
-                        {item.strongestWorm ? `👑 ${item.strongestWorm.name}` : "Немає"}
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>🏰 Сектори ({item.sectorsCount})</span>
+                      <h4 style={{ margin: "2px 0 0", color: "#0070ff", fontSize: "0.85rem", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                        {item.sectorsList && item.sectorsList.length > 0 ? item.sectorsList.map((s: any) => s.code).join(", ") : "Немає"}
                       </h4>
+                    </div>
+
+                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>⚔️ Армія ({item.totalWormsCount} черв'яків)</span>
+                      <h4 style={{ margin: "2px 0 0", color: "#991b1b", fontSize: "0.85rem" }}>
+                        {item.totalArmyAtk || 0} ATK | {item.totalArmyDef || 0} DEF
+                      </h4>
+                    </div>
+
+                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>💰 Спільна Казна</span>
+                      <h4 style={{ margin: "2px 0 0", color: "var(--primary)", fontSize: "1rem" }}>{Math.floor(item.treasury).toLocaleString()} Dirt</h4>
+                    </div>
+
+                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>💵 Капітал Гравців</span>
+                      <h4 style={{ margin: "2px 0 0", color: "#000", fontSize: "0.95rem" }}>{(item.totalPlayerMoney || 0).toLocaleString()} Dirt</h4>
+                    </div>
+
+                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>🏛️ Вплив на Уряд</span>
+                      <h4 style={{ margin: "2px 0 0", color: "#a000ff", fontSize: "0.95rem" }}>{(item.lobbyingPower || 0).toLocaleString()} Dirt</h4>
+                    </div>
+
+                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>🏦 Банки / 📰 Газети</span>
+                      <h4 style={{ margin: "2px 0 0", color: "#000", fontSize: "0.85rem" }}>
+                        🏦 {item.banksCount || 0} / 📰 {item.newspapersCount || 0}
+                      </h4>
+                    </div>
+
+                    <div style={{ background: "rgba(0,0,0,0.03)", padding: "0.8rem", borderRadius: "8px" }}>
+                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>👥 Склад</span>
+                      <h4 style={{ margin: "2px 0 0", fontSize: "0.95rem" }}>{item.memberCount} гравців</h4>
                     </div>
                   </div>
                 </div>

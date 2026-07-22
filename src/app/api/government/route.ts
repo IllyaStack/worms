@@ -150,7 +150,10 @@ export async function POST(req: Request) {
 
       await db.coalition.update({
         where: { id: user.coalition.id },
-        data: { treasury: { decrement: LOBBY_FEE } }
+        data: {
+          treasury: { decrement: LOBBY_FEE },
+          lobbyingPower: { increment: LOBBY_FEE }
+        }
       });
 
       await db.government.update({

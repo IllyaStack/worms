@@ -12,12 +12,15 @@ export async function GET() {
 
     const coalitions = await (prisma as any).coalition.findMany({
       include: {
+        sectors: true,
         members: {
           include: {
             worms: {
               include: { equipment: true },
               orderBy: { hashRate: 'desc' }
-            }
+            },
+            createdBanks: true,
+            newspapers: true
           }
         },
         requests: true
@@ -33,31 +36,57 @@ export async function GET() {
     const requestedCoalitionIds = new Set(myRequests.map(r => r.coalitionId));
 
     const result = coalitions.map((c: any) => {
-      const totalPower = (c.members || []).reduce((acc: number, m: any) => {
-        return acc + (m.worms || []).reduce((wAcc: number, w: any) => wAcc + w.hashRate + (w.equipment ? w.equipment.bonusRate : 0), 0);
-      }, 0);
+      const members = c.members || [];
+      const sectors = c.sectors || [];
 
+      let totalPower = 0;
+      let totalArmyAtk = 0;
+      let totalArmyDef = 0;
+      let totalWormsCount = 0;
+      let totalPlayerMoney = 0;
+      let banksList: any[] = [];
+      let newspapersList: any[] = [];
       let strongestWorm: any = null;
-      (c.members || []).forEach((m: any) => {
-        if (m.worms.length > 0) {
-          const topWorm = m.worms[0];
-          if (!strongestWorm || topWorm.hashRate > strongestWorm.hashRate) {
-            strongestWorm = { ...topWorm, ownerName: m.username };
+
+      members.forEach((m: any) => {
+        totalPlayerMoney += (m.balance || 0) + ((m.usdBalance || 0) * 40.0) + ((m.eurBalance || 0) * 42.5);
+        if (m.createdBanks) banksList.push(...m.createdBanks.map((b: any) => ({ id: b.id, name: b.name, ownerName: m.username, isClosed: b.isClosedByCB })));
+        if (m.newspapers) newspapersList.push(...m.newspapers.map((n: any) => ({ id: n.id, name: n.name || n.title, ownerName: m.username })));
+
+        (m.worms || []).forEach((w: any) => {
+          totalWormsCount++;
+          totalPower += w.hashRate + (w.equipment ? w.equipment.bonusRate : 0);
+          totalArmyAtk += (w.atk || 0);
+          totalArmyDef += (w.def || 0);
+
+          if (!strongestWorm || w.hashRate > strongestWorm.hashRate) {
+            strongestWorm = { ...w, ownerName: m.username };
           }
-        }
+        });
       });
 
       return {
         id: c.id,
         name: c.name,
         description: c.description,
-        treasury: c.treasury,
+        treasury: Math.round(c.treasury),
+        lobbyingPower: Math.round(c.lobbyingPower || 0),
         leaderId: c.leaderId,
         leaderName: c.leader?.username || "Невідомий",
-        memberCount: c.members.length,
+        memberCount: members.length,
         totalPower: Math.round(totalPower * 10) / 10,
+        totalArmyAtk: Math.round(totalArmyAtk),
+        totalArmyDef: Math.round(totalArmyDef),
+        totalWormsCount,
+        totalPlayerMoney: Math.round(totalPlayerMoney),
+        sectorsCount: sectors.length,
+        sectorsList: sectors.map((s: any) => ({ id: s.id, code: s.code, name: s.name })),
+        banksCount: banksList.length,
+        banksList,
+        newspapersCount: newspapersList.length,
+        newspapersList,
         strongestWorm,
-        members: (c.members || []).map((m: any) => ({ id: m.id, username: m.username })),
+        members: members.map((m: any) => ({ id: m.id, username: m.username })),
         pendingRequests: (c.requests || []).map((r: any) => ({ id: r.id, userId: r.userId, username: r.user?.username })),
         hasRequested: requestedCoalitionIds.has(c.id)
       };

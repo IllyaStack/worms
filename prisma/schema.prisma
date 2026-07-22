@@ -83,16 +83,17 @@ model Equipment {
 }
 
 model Coalition {
-  id          String   @id @default(uuid())
-  name        String   @unique
-  description String?
-  leaderId    String?
-  treasury    Float    @default(0)
-  members     User[]
-  sectors     Sector[]
-  messages    ChatMessage[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @default(now()) @updatedAt
+  id            String   @id @default(uuid())
+  name          String   @unique
+  description   String?
+  leaderId      String?
+  treasury      Float    @default(0)
+  lobbyingPower Float    @default(0)
+  members       User[]
+  sectors       Sector[]
+  messages      ChatMessage[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
 }
 
 model Sector {
