@@ -20,10 +20,12 @@ export async function GET() {
       userId = null;
     }
 
-    const [cb, state, cbState] = await Promise.all([
+    const [cb, state, cbState, stateBudget, moneySupplyHistory] = await Promise.all([
       prisma.centralBank.findUnique({ where: { id: "singleton" } }),
       prisma.systemState.findUnique({ where: { id: "singleton" } }),
-      (prisma as any).cbState.findUnique({ where: { id: "singleton" } })
+      (prisma as any).cbState.findUnique({ where: { id: "singleton" } }),
+      (prisma as any).stateBudget.findUnique({ where: { id: "singleton" } }),
+      (prisma as any).moneySupplyStats.findMany({ orderBy: { createdAt: 'desc' }, take: 1 })
     ]);
 
     const banks = await prisma.bank.findMany({
@@ -46,9 +48,25 @@ export async function GET() {
       orderBy: { hashRate: 'desc' }
     });
 
-    const synchronizedCb = cb ? { ...cb, keyRate: cbState?.keyRate ?? cb.keyRate } : cb;
+    const moneySupply = moneySupplyHistory[0] || { m0: 100000, m1: 150000, m2: 250000 };
+    const synchronizedCb = cb ? {
+      ...cb,
+      keyRate: cbState?.keyRate ?? cb.keyRate,
+      bailoutFund: stateBudget?.socialFund ?? cb.bailoutFund ?? 25000,
+      gdp: moneySupply.m2 || cb.gdp || 250000
+    } : cb;
 
-    return NextResponse.json({ centralBank: synchronizedCb, systemState: state, banks, myLoans, myBonds, cbReserveWorms });
+    return NextResponse.json({
+      centralBank: synchronizedCb,
+      cbState,
+      stateBudget,
+      systemState: state,
+      moneySupply,
+      banks,
+      myLoans,
+      myBonds,
+      cbReserveWorms
+    });
   } catch (error: any) {
     console.error("BANK GET ERROR:", error);
     return NextResponse.json({ message: error?.message || "Error" }, { status: 500 });

@@ -31,8 +31,11 @@ export async function GET() {
 
     const latestMoneySupply = moneySupplyHistory[0] || { m0: 100000, m1: 150000, m2: 250000 };
 
+    const stateBudget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
+
     return NextResponse.json({
       cbState,
+      stateBudget,
       systemState,
       interventions,
       sanctions,

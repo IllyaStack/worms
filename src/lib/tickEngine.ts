@@ -371,9 +371,19 @@ export async function executeTickIfNeeded() {
     const miningTaxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
     const coalitionBonus = u.coalition ? 1.05 : 1.0;
 
-    const grossProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * decreeMultiplier * 100) / 100;
+    let miningFundBonus = 1.0;
+    let subsidyFromFund = 0;
+    if (stateBudget && stateBudget.miningFund >= 50) {
+      miningFundBonus = 1.05; // +5% субсидія з Фонду Майнінгу
+    }
+
+    const grossProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * decreeMultiplier * miningFundBonus * 100) / 100;
     const taxAmount = Math.round(grossProfit * miningTaxRate * 100) / 100;
     const netProfit = Math.round((grossProfit - taxAmount) * 100) / 100;
+
+    if (miningFundBonus > 1.0 && grossProfit > 0) {
+      subsidyFromFund = Math.round(grossProfit * 0.05 * 100) / 100;
+    }
 
       if (netProfit > 0) {
         await prisma.$transaction([
@@ -385,6 +395,12 @@ export async function executeTickIfNeeded() {
             prisma.stateBudget.update({
               where: { id: "singleton" },
               data: { treasury: { increment: taxAmount } }
+            })
+          ] : []),
+          ...(subsidyFromFund > 0 ? [
+            prisma.stateBudget.update({
+              where: { id: "singleton" },
+              data: { miningFund: { decrement: subsidyFromFund } }
             })
           ] : [])
         ]);

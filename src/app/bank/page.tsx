@@ -78,15 +78,21 @@ export default function BankPage() {
   };
 
   const cb = data?.centralBank;
+  const cbState = data?.cbState;
+  const stateBudget = data?.stateBudget;
   const banks: any[] = data?.banks || [];
   const myLoans: any[] = data?.myLoans || [];
   const myBonds: any[] = data?.myBonds || [];
   const cbReserveWorms: any[] = data?.cbReserveWorms || [];
 
-  const cbRate = cb?.keyRate?.toFixed(1) ?? "5.0";
-  const bailout = Math.floor(cb?.bailoutFund ?? 0).toLocaleString();
-  const gdp = Math.floor(cb?.gdp ?? 0).toLocaleString();
-  const totalLoans = Math.floor(cb?.totalLoans ?? 0).toLocaleString();
+  const cbRate = (cbState?.keyRate || cb?.keyRate || 7.5).toFixed(1);
+  const treasury = Math.floor(stateBudget?.treasury ?? 100000).toLocaleString();
+  const defenseFund = Math.floor(stateBudget?.defenseFund ?? 25000).toLocaleString();
+  const miningFund = Math.floor(stateBudget?.miningFund ?? 25000).toLocaleString();
+  const socialFund = Math.floor(stateBudget?.socialFund ?? 25000).toLocaleString();
+  const usdReserves = Math.floor(cbState?.usdReserves ?? 0).toLocaleString();
+  const eurReserves = Math.floor(cbState?.eurReserves ?? 0).toLocaleString();
+  const gdp = Math.floor(data?.moneySupply?.m2 ?? 250000).toLocaleString();
 
   const reserveHash = cbReserveWorms.reduce((a: number, w: any) => a + w.hashRate, 0);
   const activeBanks = banks.filter(b => !b.isBankrupt && !b.isClosedByCB);
@@ -213,12 +219,12 @@ export default function BankPage() {
               {/* KPI метрики */}
               <div className="grid">
                 {[
-                  { label: "Ключова Ставка ЦБ", value: `${cbRate}%`, color: "var(--primary)", icon: "📈", desc: "Базова ставка для всіх кредитів" },
-                  { label: "Bailout Фонд", value: `${bailout} Dirt`, color: "var(--secondary)", icon: "🛡️", desc: "Наповнюється податком на розкіш (1.5%)" },
-                  { label: "ВВП Черв'яків", value: `${gdp} Dirt`, color: "#00ffaa", icon: "🌐", desc: "Сума всього майна в економіці" },
-                  { label: "Активних Банків", value: activeBanks.length, color: "#ffb000", icon: "🏦", desc: "Банки під регуляцією ЦБ" },
-                  { label: "Черв'яків у Резерві", value: cbReserveWorms.length, color: "#00ff88", icon: "🐛", desc: "Конфісковані та викуплені особини" },
-                  { label: "Потужність Резерву", value: `${Math.round(reserveHash)} Dirt/хв`, color: "var(--rarity-anichkin)", icon: "⚡", desc: "Сумарний хешрейт резервних черв'яків" },
+                  { label: "Ключова Ставка ЦБ", value: `${cbRate}%`, color: "#0070ff", icon: "📈", desc: "Базова ставка за правилом Тейлора" },
+                  { label: "Головна Казна Країни", value: `${treasury} Dirt`, color: "#047857", icon: "🏛️", desc: "Поповнюється податками на видобуток і митами" },
+                  { label: "ЗВР Резерви ЦБ", value: `$${usdReserves} / €${eurReserves}`, color: "#6b21a8", icon: "💵", desc: "Поповнюються з валютних угод гравців" },
+                  { label: "Фонд Майнінгу", value: `${miningFund} Dirt`, color: "#00ffaa", icon: "⚡", desc: "Використовується для субсидій майнерам" },
+                  { label: "Фонд Оборони", value: `${defenseFund} Dirt`, color: "#be123c", icon: "🦅", desc: "Використовується для підтримки фортець" },
+                  { label: "Соціальний Фонд", value: `${socialFund} Dirt`, color: "#ffb000", icon: "📢", desc: "Виплати допомоги новачків та підтримки" },
                 ].map(m => (
                   <div key={m.label} className="glass-panel" style={{ padding: "1.5rem", borderLeft: `4px solid ${m.color}` }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>

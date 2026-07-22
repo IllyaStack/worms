@@ -101,6 +101,42 @@ export default function CentralBankDashboardPage() {
         </div>
       </div>
 
+      {/* 🏛️ СТАН ДЕРЖАВНОЇ КАЗНИ ТА ФОНДІВ */}
+      <h2 style={{ color: "#000", fontWeight: "900", marginBottom: "1rem" }}>🏛️ Стан Державної Казни та Галузевих Фондів</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "1rem", marginBottom: "1.8rem" }}>
+        <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #047857", borderRadius: "14px" }}>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🏛️ Головна Казна Країни</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#047857", marginTop: "4px" }}>
+            {Math.round(data?.stateBudget?.treasury || 100000).toLocaleString()} Dirt
+          </div>
+          <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>Податок видобутку: {data?.stateBudget?.dirtMiningTax || 2.0}%</div>
+        </div>
+
+        <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #00ffaa", borderRadius: "14px" }}>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>⚡ Фонд Майнінгу</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#00b377", marginTop: "4px" }}>
+            {Math.round(data?.stateBudget?.miningFund || 25000).toLocaleString()} Dirt
+          </div>
+          <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>Динамічні субсидії майнерам</div>
+        </div>
+
+        <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #be123c", borderRadius: "14px" }}>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🦅 Фонд Оборони</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#be123c", marginTop: "4px" }}>
+            {Math.round(data?.stateBudget?.defenseFund || 25000).toLocaleString()} Dirt
+          </div>
+          <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>Оборона секторів та гарнізонів</div>
+        </div>
+
+        <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #ffb000", borderRadius: "14px" }}>
+          <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>📢 Соціальний Фонд</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#d97706", marginTop: "4px" }}>
+            {Math.round(data?.stateBudget?.socialFund || 25000).toLocaleString()} Dirt
+          </div>
+          <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "4px" }}>Допомога новачків та субсидії</div>
+        </div>
+      </div>
+
       {/* 📊 ГРОШОВІ АГРЕГАТИ M0, M1, M2 */}
       <h2 style={{ color: "#000", fontWeight: "900", marginBottom: "1rem" }}>📊 Грошові Агрегати Монетарної Бази</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1.2rem", marginBottom: "1.8rem" }}>
