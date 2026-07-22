@@ -108,6 +108,7 @@ export async function ensureGovernmentAndElections() {
 
     await ensureStateBudget();
     await ensureStateProjects();
+    await tickPresidentAutonomousActions(gov);
 
     // Якщо термін 24-годинної каденції/виборів вичерпано — підбиваємо підсумки виборів!
     if (gov.electionEndsAt < now) {
@@ -307,5 +308,130 @@ export async function ensureStateProjects() {
         }
       ]
     });
+  }
+}
+
+// 🤖 АВТОНОМНИЙ ДВИГУН РІШЕНЬ ШІ-ПРЕЗИДЕНТА
+export async function tickPresidentAutonomousActions(gov: any) {
+  try {
+    const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
+    if (!budget) return;
+
+    // Перевіряємо чи ШІ-Президент робив дію протягом останніх 15 хвилин
+    const lastAction = await db.presidentActionLog.findFirst({
+      orderBy: { createdAt: 'desc' }
+    });
+
+    const FIFTEEN_MIN = 15 * 60 * 1000;
+    const shouldTakeAction = !lastAction || (Date.now() - new Date(lastAction.createdAt).getTime()) > FIFTEEN_MIN;
+
+    if (shouldTakeAction && budget.treasury >= 10000) {
+      const docCode = gov.doctrine || "TECHNOCRAT";
+      const ALLOC_AMT = 10000;
+
+      if (docCode === "TECHNOCRAT") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: {
+            treasury: { decrement: ALLOC_AMT },
+            miningFund: { increment: ALLOC_AMT },
+            dirtMiningTax: 1.0
+          }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `🤖 ШІ-Президент (${gov.presidentName}): Інвестиція 10,000 Dirt у розбудову шахт`,
+            description: `Президент-Технократ самостійно ухвалив рішення спрямувати 10,000 Dirt у Фонд Майнінгу та знизив податок на видобуток до 1.0%.`,
+            actionType: "BUDGET_ALLOCATION",
+            amountSpent: ALLOC_AMT
+          }
+        });
+      } else if (docCode === "HAWK") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: {
+            treasury: { decrement: ALLOC_AMT },
+            defenseFund: { increment: ALLOC_AMT },
+            dirtMiningTax: 4.0
+          }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `🦅 ШІ-Президент (${gov.presidentName}): Підсилення Фонду Оборони на 10,000 Dirt`,
+            description: `Президент-Яструб самостійно ухвалив рішення зміцнити кордони та ввів 4.0% військовий збір з майнінгу.`,
+            actionType: "BUDGET_ALLOCATION",
+            amountSpent: ALLOC_AMT
+          }
+        });
+      } else if (docCode === "POPULIST") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: {
+            treasury: { decrement: ALLOC_AMT },
+            socialFund: { increment: ALLOC_AMT }
+          }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `📢 ШІ-Президент (${gov.presidentName}): Соціальна виплата 10,000 Dirt у Фонд Допомоги`,
+            description: `Президент-Популіст спрямував кошторис у Соціальний Фонд для підтримки громадян та новачків.`,
+            actionType: "BUDGET_ALLOCATION",
+            amountSpent: ALLOC_AMT
+          }
+        });
+      } else if (docCode === "LAISSEZ_FAIRE") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: {
+            p2pTradeTax: 0.5,
+            forexTax: 1.0
+          }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `🗽 ШІ-Президент (${gov.presidentName}): Ліквідація ринкових мит`,
+            description: `Президент-Лібертаріанець скасував регуляторні бар'єри: P2P мито 0.5%, FOREX мито 1.0%.`,
+            actionType: "TAX_CHANGE"
+          }
+        });
+      } else {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: {
+            treasury: { decrement: ALLOC_AMT },
+            reserveFund: { increment: ALLOC_AMT }
+          }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `🏛️ ШІ-Президент (${gov.presidentName}): Зміцнення Страхового Резерву Країни`,
+            description: `Президент виділив 10,000 Dirt для поповнення Страхового Гарантійного Резерву.`,
+            actionType: "BUDGET_ALLOCATION",
+            amountSpent: ALLOC_AMT
+          }
+        });
+      }
+    }
+
+    // Динамічний перерахунок рейтингу схвалення на основі оцінок гравців 👍 vs 👎
+    const totalRatings = await db.presidentActionLog.aggregate({
+      _sum: {
+        supportVotesCount: true,
+        condemnVotesCount: true
+      }
+    });
+
+    const sup = totalRatings._sum.supportVotesCount || 0;
+    const con = totalRatings._sum.condemnVotesCount || 0;
+
+    if (sup + con > 0) {
+      const calculatedRating = Math.min(95, Math.max(10, Math.round((sup / (sup + con)) * 100)));
+      await db.government.update({
+        where: { id: "singleton" },
+        data: { approvalRating: calculatedRating }
+      });
+    }
+  } catch (e) {
+    console.error("[AutonomousPresident Error]", e);
   }
 }

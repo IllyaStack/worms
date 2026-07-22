@@ -88,7 +88,7 @@ export default function GovernmentPage() {
           <div style={{ flex: 1, minWidth: "280px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <span style={{ background: "#0070ff", color: "#fff", padding: "4px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: "900" }}>
-                🏛️ ЧИННИЙ ПРЕЗИДЕНТ
+                🤖 АВТОНОМНИЙ ШІ-ПРЕЗИДЕНТ
               </span>
               <h1 style={{ margin: 0, color: "#000000", fontWeight: "900", fontSize: "2rem" }}>{gov?.presidentName}</h1>
             </div>
@@ -162,9 +162,9 @@ export default function GovernmentPage() {
       {/* ------------------- TAB 1: ЖИВА СТРІЧКА ДІЙ ТА ОЦІНКИ (FEED) ------------------- */}
       {activeTab === "FEED" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <h3 style={{ margin: 0, color: "#000", fontWeight: "900" }}>⭐ Живий Журнал Рішень Уряду та Оцінки Гравців</h3>
+          <h3 style={{ margin: 0, color: "#000", fontWeight: "900" }}>⭐ Живий Журнал Рішень ШІ-Президента та Оцінки Громадян</h3>
           <p style={{ color: "#475569", fontSize: "0.9rem", margin: 0 }}>
-            Оцінюйте кожен указ, виділення коштів з Казни чи зміну податків! Ваша оцінка безпосередньо впливає на рейтинг довіри Президента.
+            Президент у грі — це 100% Автономний ШІ (AI). Він самостійно приймає держрішення, виділяє Бюджет та змінює податки. Оцінюйте кожен крок ШІ кнопками 👍 Схвалюю або 👎 Засуджую, формуючи народний рейтинг довіри!
           </p>
 
           {actionLogs.length === 0 ? (
