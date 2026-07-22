@@ -106,6 +106,9 @@ export async function ensureGovernmentAndElections() {
       });
     }
 
+    await ensureStateBudget();
+    await ensureStateProjects();
+
     // Якщо термін 24-годинної каденції/виборів вичерпано — підбиваємо підсумки виборів!
     if (gov.electionEndsAt < now) {
       await processElectionResults(gov);
@@ -253,4 +256,56 @@ export async function checkDecreeVetoStatus(decreeId: string) {
   }
 
   return { vetoed: false, percentage: vetoPercentage };
+}
+
+export async function ensureStateBudget() {
+  await db.stateBudget.upsert({
+    where: { id: "singleton" },
+    update: {},
+    create: {
+      id: "singleton",
+      treasury: 100000,
+      defenseFund: 25000,
+      miningFund: 25000,
+      socialFund: 25000,
+      reserveFund: 25000,
+      dirtMiningTax: 2.0,
+      p2pTradeTax: 1.5,
+      forexTax: 3.0
+    }
+  });
+}
+
+export async function ensureStateProjects() {
+  const count = await db.stateProject.count();
+  if (count === 0) {
+    await db.stateProject.createMany({
+      data: [
+        {
+          title: "⚡ Підземна Квантова Турбіна",
+          description: "Будівництво потужної енерготурбіни, яка збільшить майнінг Dirt на +10% для всіх гравців країни.",
+          targetCost: 100000,
+          currentFunding: 15000,
+          effectType: "MINING_BOOST",
+          effectValue: 1.10
+        },
+        {
+          title: "🛡️ Великий Бастіон Оборони",
+          description: "Зведення єдиної системи оборони для підсилення фортець усіх Секторів на +20% HP.",
+          targetCost: 150000,
+          currentFunding: 30000,
+          effectType: "FORTRESS_BOOST",
+          effectValue: 1.20
+        },
+        {
+          title: "🏦 Страховий Гарантійний Резерв",
+          description: "Створення страхового баферу Держави для покриття виплат вкладникам банків при дефолтах.",
+          targetCost: 200000,
+          currentFunding: 50000,
+          effectType: "INSURANCE_BOOST",
+          effectValue: 1.15
+        }
+      ]
+    });
+  }
 }

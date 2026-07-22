@@ -32,9 +32,11 @@ model User {
   tradeOffersSent  TradeOffer[] @relation("OffersSent")
   tradeOffersRecv  TradeOffer[] @relation("OffersReceived")
   tradeChatMessages TradeChatMessage[]
-  exportContracts  ExportContract[]
+  completedExportContracts ExportContract[]
   presidentVotes   PresidentVote[]
   decreeVotes      DecreeVote[]
+  actionRatings    ActionRating[]
+  impeachmentVote  ImpeachmentVote?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @default(now()) @updatedAt
 }
@@ -406,4 +408,62 @@ enum Rarity {
   BOSS
   ANICHKIN
   CHARLIE_KIRKA
+}
+
+model StateBudget {
+  id              String   @id @default("singleton")
+  treasury        Float    @default(100000)
+  defenseFund     Float    @default(25000)
+  miningFund      Float    @default(25000)
+  socialFund      Float    @default(25000)
+  reserveFund     Float    @default(25000)
+  dirtMiningTax   Float    @default(2.0)
+  p2pTradeTax     Float    @default(1.5)
+  forexTax        Float    @default(3.0)
+  emergencyState  String?
+  emergencyEndsAt DateTime?
+  updatedAt       DateTime @updatedAt
+}
+
+model PresidentActionLog {
+  id                 String         @id @default(uuid())
+  title              String
+  description        String
+  actionType         String
+  amountSpent        Float          @default(0)
+  supportVotesCount  Int            @default(0)
+  condemnVotesCount  Int            @default(0)
+  ratings            ActionRating[]
+  createdAt          DateTime       @default(now())
+}
+
+model ActionRating {
+  id         String             @id @default(uuid())
+  userId     String
+  user       User               @relation(fields: [userId], references: [id])
+  actionId   String
+  action     PresidentActionLog @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  ratingType String
+  createdAt  DateTime           @default(now())
+
+  @@unique([userId, actionId])
+}
+
+model StateProject {
+  id             String   @id @default(uuid())
+  title          String
+  description    String
+  targetCost     Float    @default(100000)
+  currentFunding Float    @default(0)
+  effectType     String
+  effectValue    Float    @default(1.2)
+  isCompleted    Boolean  @default(false)
+  createdAt      DateTime @default(now())
+}
+
+model ImpeachmentVote {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
 }
