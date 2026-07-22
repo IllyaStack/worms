@@ -23,7 +23,7 @@ export async function GET() {
       prisma.bank.findMany({ include: { owner: { select: { username: true } }, loans: true } }),
       prisma.systemState.findUnique({ where: { id: "singleton" } }),
       prisma.centralBank.findUnique({ where: { id: "singleton" } }),
-      prisma.sector.findMany({ include: { stationedWorms: true, coalition: true } }),
+      prisma.sector.findMany({ include: { garrison: true, coalition: true } }),
       prisma.worm.findMany({ where: { isForSale: true }, take: 30, orderBy: { price: 'desc' } })
     ]);
 
@@ -36,7 +36,7 @@ export async function GET() {
     // Фінансові індекси
     const avgWormPrice = topWorms.length > 0 ? topWorms.reduce((s, w) => s + (w.price || 150), 0) / topWorms.length : 450;
     const wix30Index = Math.round(avgWormPrice * 1.5);
-    const lviLandIndex = Math.round(sectors.reduce((s, sec) => s + sec.fortification * 10 + (sec.treasuryBonus * 20), 0) / (sectors.length || 1));
+    const lviLandIndex = Math.round(sectors.reduce((s, sec) => s + (sec.fortressHp || 1000) * 1.5 + ((sec.treasuryBonus || 100) * 20), 0) / (sectors.length || 1));
 
     // Прогнозування (AI Forecasts)
     const inflation = state?.inflationRate || 0;
@@ -50,10 +50,10 @@ export async function GET() {
 
     // Оцінка секторів (Feasibility Study)
     const sectorStudies = sectors.map(sec => {
-      const garrisonDef = sec.stationedWorms.reduce((s, w) => s + w.def, 0);
-      const totalDef = sec.fortification + garrisonDef;
+      const garrisonDef = (sec.garrison || []).reduce((s: number, w: any) => s + (w.def || 0), 0);
+      const totalDef = (sec.fortressHp || 1000) + garrisonDef;
       const attackRiskScore = totalDef > 300 ? "НИЗЬКА (ФОРТЕЦЯ)" : totalDef > 150 ? "СЕРЕДНЯ" : "ВИСОКА (ВРАЗЛИВИЙ)";
-      const roiEstimate = Math.round(sec.treasuryBonus * 60 + sec.miningBonusPct * 200);
+      const roiEstimate = Math.round((sec.treasuryBonus || 100) * 60 + (sec.miningBonusPct || 5.0) * 200);
 
       return {
         id: sec.id,
@@ -121,8 +121,7 @@ export async function POST(req: Request) {
           data: {
             userId,
             sectorId,
-            policyType: "SECTOR_GARRISON",
-            coverageAmount: 5000,
+            coverageAmt: 5000,
             premiumPaid: premium,
             expiresAt: new Date(Date.now() + 60 * 60 * 1000) // Поліс діє 1 годину
           }

@@ -60,6 +60,37 @@ export async function POST(req: Request) {
 
     const { action, amount, bankId, loanId } = await req.json();
 
+    // 🏛️ ВНЕСЕННЯ ДЕПОЗИТУ У БАНК (Поповнення резерву банку гравцем)
+    if (action === "DEPOSIT_TO_BANK") {
+      const depAmount = Number(amount);
+      if (!depAmount || depAmount < 100) {
+        return NextResponse.json({ message: "Мінімальна сума депозиту: 100 Dirt" }, { status: 400 });
+      }
+
+      const bank = await prisma.bank.findUnique({ where: { id: bankId } });
+      if (!bank || bank.isBankrupt || bank.isClosedByCB) {
+        return NextResponse.json({ message: "Банк не приймає депозити" }, { status: 400 });
+      }
+
+      const user = await prisma.user.findUnique({ where: { id: userId } });
+      if (!user || user.balance < depAmount) {
+        return NextResponse.json({ message: "Недостатньо коштів на балансі!" }, { status: 400 });
+      }
+
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: userId },
+          data: { balance: { decrement: depAmount } }
+        }),
+        prisma.bank.update({
+          where: { id: bankId },
+          data: { reserve: { increment: depAmount } }
+        })
+      ]);
+
+      return NextResponse.json({ message: `✅ Успішно внесено депозит ${depAmount} Dirt у банк "${bank.name}"! Резерви банку поповнено.` });
+    }
+
     if (action === "CLOSE_BANK") {
       const bank = await prisma.bank.findUnique({ where: { id: bankId } });
       if (!bank) {
@@ -124,8 +155,12 @@ export async function POST(req: Request) {
       let interestRate = 5.0;
       if (bankId) {
         const bank = await prisma.bank.findUnique({ where: { id: bankId } });
-        if (!bank || bank.isBankrupt || bank.reserve < takeAmount) {
+        if (!bank || bank.isBankrupt || bank.isClosedByCB) {
           return NextResponse.json({ message: "Банк не може видати цей кредит" }, { status: 400 });
+        }
+        // Захист RRR 25%: Банк не може видати кредит, якщо резерв впаде нижче 25% від початкового
+        if (bank.reserve < takeAmount * 1.25) {
+          return NextResponse.json({ message: `❌ Банк не має достатньо вільних резервів! (Захист нормативу обов'язкових резервів ЦБ RRR 25%). Спробуйте меншу суму або інший банк.` }, { status: 400 });
         }
         interestRate = bank.interestRate;
       } else {

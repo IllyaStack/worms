@@ -37,8 +37,8 @@ export async function POST(req: Request) {
     const wormsCount = user?.worms.length ?? 0;
     const userBalance = user ? Math.round(user.balance).toLocaleString() : "0";
     const coalitionName = user?.coalition?.name || "Не перебуває у коаліції";
-    const userAtk = user?.worms.reduce((s, w) => s + w.atk, 0) ?? 0;
-    const userDef = user?.worms.reduce((s, w) => s + w.def, 0) ?? 0;
+    const userAtk = user?.worms.reduce((s, w) => s + (w.atk || 0), 0) ?? 0;
+    const userDef = user?.worms.reduce((s, w) => s + (w.def || 0), 0) ?? 0;
 
     // 2. Якщо підключено ключ Google Gemini API — здійснюємо прямий виклик LLM
     if (process.env.GEMINI_API_KEY) {

@@ -32,7 +32,7 @@ export async function GET() {
     let sectors = await prisma.sector.findMany({
       include: {
         coalition: { select: { id: true, name: true } },
-        stationedWorms: { include: { owner: { select: { username: true } } } }
+        garrison: { include: { owner: { select: { username: true } } } }
       },
       orderBy: { code: 'asc' }
     });
@@ -42,7 +42,7 @@ export async function GET() {
       sectors = await prisma.sector.findMany({
         include: {
           coalition: { select: { id: true, name: true } },
-          stationedWorms: { include: { owner: { select: { username: true } } } }
+          garrison: { include: { owner: { select: { username: true } } } }
         },
         orderBy: { code: 'asc' }
       });
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
 
     const sector = await prisma.sector.findUnique({
       where: { id: sectorId },
-      include: { stationedWorms: true, coalition: true }
+      include: { garrison: true, coalition: true }
     });
 
     if (!sector) return NextResponse.json({ message: "Сектор не знайдено" }, { status: 404 });
@@ -146,9 +146,9 @@ export async function POST(req: Request) {
     }
 
     // Обчислюємо Силу Атаки та Силу Захисту Сектору з урахуванням гарнізону!
-    const attackForce = attackingWorms.reduce((s, w) => s + w.atk + (w.speed * 0.5) + (w.level * 5), 0);
-    const defendingWormsDef = sector.stationedWorms.reduce((s, w) => s + (w.hp >= 30 ? w.def : 0), 0);
-    const defenseForce = sector.fortification + defendingWormsDef;
+    const attackForce = attackingWorms.reduce((s, w) => s + (w.atk || 0) + ((w.speed || 0) * 0.5) + (w.level * 5), 0);
+    const defendingWormsDef = (sector.garrison || []).reduce((s, w) => s + ((w.hp ?? 100) >= 30 ? (w.def || 0) : 0), 0);
+    const defenseForce = (sector.fortressHp || 1000) + defendingWormsDef;
 
     if (attackForce >= defenseForce) {
       // 🏆 ПЕРЕМОГА! Захоплення Сектора
@@ -159,9 +159,9 @@ export async function POST(req: Request) {
 
       // 🪱 ЗАХОПЛЕННЯ ТА ТРАВМУВАННЯ ВОРОЖИХ ЧЕРВ'ЯКІВ!
       // Захисники сектору переходять до переможця, але з 10 HP (поранені, не можуть майнити до HP >= 30)
-      const capturedWormsCount = sector.stationedWorms.length;
+      const capturedWormsCount = (sector.garrison || []).length;
       if (capturedWormsCount > 0) {
-        for (const defenderWorm of sector.stationedWorms) {
+        for (const defenderWorm of sector.garrison || []) {
           await prisma.worm.update({
             where: { id: defenderWorm.id },
             data: {
@@ -196,7 +196,7 @@ export async function POST(req: Request) {
       for (const w of attackingWorms) {
         await prisma.worm.update({
           where: { id: w.id },
-          data: { hp: Math.max(1, w.hp - 15) }
+          data: { hp: Math.max(1, (w.hp ?? 100) - 15) }
         });
       }
 

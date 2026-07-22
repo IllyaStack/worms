@@ -1,116 +1,179 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
-}
-
 datasource db {
   provider = "postgresql"
 }
 
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
 model User {
-  id                String             @id @default(uuid())
-  username          String             @unique
-  passwordHash      String
-  balance           Float              @default(100)
-  usdBalance        Float              @default(0) // Баланс USD
-  eurBalance        Float              @default(0) // Баланс EUR
-  creditScore       Int                @default(720) // Кредитний рейтинг (300-850)
-  avatarUrl         String?            // Аватарка профілю
-  bannedUntil       DateTime?          // Поле для тимчасового бану за непогашений кредит
-  worms             Worm[]
-  equipments        Equipment[]        // Екіпірування в інвентарі
-  loans             Loan[]             // Кредити
-  bonds             Bond[]             // Облігації ЦБ
-  insurancePolicies InsurancePolicy[]  // Страхові поліси
-  createdBanks      Bank[]             @relation("CreatedBanks")
-  newspapers        Newspaper[]
-  coalitionId       String?
-  coalition         Coalition?         @relation("CoalitionMembers", fields: [coalitionId], references: [id])
-  ledCoalitions     Coalition[]        @relation("CoalitionLeader")
-  coalitionRequests CoalitionRequest[]
-  sentOffers        TradeOffer[]       @relation("SentOffers")
-  receivedOffers    TradeOffer[]       @relation("ReceivedOffers")
-  sentMessages      ChatMessage[]      @relation("SentMessages")
-  receivedMessages  ChatMessage[]      @relation("ReceivedMessages")
-  tradeMessages     TradeMessage[]
-  articleReports    ArticleReport[]
-  completedContracts ExportContract[]  @relation("UserCompletedContracts")
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  id               String       @id @default(uuid())
+  username         String       @unique
+  passwordHash     String
+  balance          Float        @default(1000)
+  usdBalance       Float        @default(0.0)    // Баланс у Доларах США
+  eurBalance       Float        @default(0.0)    // Баланс у Євро ЄС
+  creditScore      Int          @default(720)    // Персональний Кредитний Скоринг (300-850)
+  bannedUntil      DateTime?    // Тимчасове блокування за дефолт
+  coalitionId      String?
+  coalition        Coalition?   @relation(fields: [coalitionId], references: [id])
+  coalitionRole    String?      // "LEADER", "MEMBER"
+  worms            Worm[]
+  equipments       Equipment[]
+  createdBanks     Bank[]       @relation("CreatedBanks")
+  loans            Loan[]
+  bonds            Bond[]
+  insurancePolicies InsurancePolicy[]
+  articles         Article[]
+  newspapers       Newspaper[]  @relation("NewspaperOwner")
+  sentMessages     ChatMessage[] @relation("SentMessages")
+  receivedMessages ChatMessage[] @relation("ReceivedMessages")
+  tradeOffersSent  TradeOffer[] @relation("OffersSent")
+  tradeOffersRecv  TradeOffer[] @relation("OffersReceived")
+  tradeChatMessages TradeChatMessage[]
+  exportContracts  ExportContract[]
+  presidentVotes   PresidentVote[]
+  decreeVotes      DecreeVote[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @default(now()) @updatedAt
 }
 
 model Worm {
-  id                String       @id @default(uuid())
+  id                String      @id @default(uuid())
   name              String
-  imageUrl          String?      // Картинка/аватарка черв'яка
-  rarity            Rarity       @default(COMMON)
-  hashRate          Float
-  price             Float?
-  isForSale         Boolean      @default(false)
-  xp                Int          @default(0) // Досвід черв'яка
-  level             Int          @default(1) // Рівень черв'яка
-  role              String       @default("MINER") // "MINER", "ATTACKER", "DEFENDER", "SCOUT"
-  atk               Float        @default(0)
-  def               Float        @default(0)
-  speed             Float        @default(0)
-  hp                Float        @default(100) // Поточне здоров'я
-  maxHp             Float        @default(100) // Максимальне здоров'я
-  stationedSectorId String?
-  stationedSector   Sector?      @relation(fields: [stationedSectorId], references: [id])
+  rarity            Rarity      @default(COMMON)
+  role              String      @default("MINER")
+  hashRate          Float       // Врожайність Dirt / хв
+  price             Float?      @default(0)       // Вартість на ринку
+  isForSale         Boolean     @default(false)
   ownerId           String?
-  owner             User?        @relation(fields: [ownerId], references: [id])
-  equipmentId       String?      @unique // Одне екіпірування на черв'яка
-  equipment         Equipment?   @relation(fields: [equipmentId], references: [id])
-  offeredIn         TradeOffer[] @relation("OfferedWorms")
-  requestedIn       TradeOffer[] @relation("RequestedWorms")
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  owner             User?       @relation(fields: [ownerId], references: [id])
+  equipmentId       String?     @unique
+  equipment         Equipment?  @relation(fields: [equipmentId], references: [id])
+  hp                Float?      @default(100)
+  maxHp             Float?      @default(100)
+  atk               Float?      @default(10)
+  def               Float?      @default(10)
+  speed             Float?      @default(10)
+  level             Int         @default(1)
+  xp                Int         @default(0)
+  sectorId          String?
+  sector            Sector?     @relation(fields: [sectorId], references: [id])
+  stationedSectorId String?
+  offeredInTrade    TradeOffer[] @relation("OfferedWorm")
+  requestedInTrade  TradeOffer[] @relation("RequestedWorm")
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @default(now()) @updatedAt
+}
+
+model Equipment {
+  id          String   @id @default(uuid())
+  name        String
+  type        String?  @default("TOOL")
+  bonusRate   Float
+  price       Float?   @default(100)
+  isEquipped  Boolean  @default(false)
+  isForSale   Boolean  @default(false)
+  ownerId     String?
+  owner       User?    @relation(fields: [ownerId], references: [id])
+  worm        Worm?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
 }
 
 model Coalition {
-  id          String             @id @default(uuid())
-  name        String             @unique
+  id          String   @id @default(uuid())
+  name        String   @unique
   description String?
-  treasury    Float              @default(0)
   leaderId    String?
-  leader      User?              @relation("CoalitionLeader", fields: [leaderId], references: [id])
-  members     User[]             @relation("CoalitionMembers")
-  requests    CoalitionRequest[]
+  treasury    Float    @default(0)
+  members     User[]
   sectors     Sector[]
-  chat        ChatMessage[]
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  messages    ChatMessage[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
 }
 
 model Sector {
-  id                String            @id @default(uuid())
-  code              String            @unique // e.g. "SEC-A1", "SEC-A2"
-  name              String
-  type              String            // "MINING", "DEFENSE", "TREASURY", "MILITARY"
-  bonusText         String
-  treasuryBonus     Float             @default(0) // Dirt/tick to owner coalition
-  miningBonusPct    Float             @default(0) // % mining boost to coalition members
-  coalitionId       String?
-  coalition         Coalition?        @relation(fields: [coalitionId], references: [id])
-  stationedWorms    Worm[]
-  insurancePolicies InsurancePolicy[]
-  fortification     Int               @default(100) // Base DEF bonus of sector
-  updatedAt         DateTime          @updatedAt
+  id             String   @id @default(uuid())
+  code           String   @unique
+  name           String
+  type           String?  @default("RESOURCE")
+  treasuryBonus  Float?   @default(100)
+  miningBonusPct Float?   @default(5.0)
+  bonusText      String?
+  fortressHp     Int      @default(1000)
+  maxFortress    Int      @default(1000)
+  fortification  Int?     @default(100)
+  coalitionId    String?
+  coalition      Coalition? @relation(fields: [coalitionId], references: [id])
+  garrison       Worm[]
+  insurance      InsurancePolicy[]
+  updatedAt      DateTime @updatedAt
+}
+
+model Newspaper {
+  id          String    @id @default(uuid())
+  name        String?   @default("Газета")
+  title       String?   @default("Газета")
+  description String?
+  isOfficial  Boolean   @default(false)
+  isClosed    Boolean   @default(false)
+  fakeRatio   Float     @default(0)
+  ownerId     String?
+  owner       User?     @relation("NewspaperOwner", fields: [ownerId], references: [id])
+  articles    Article[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+}
+
+model Article {
+  id          String    @id @default(uuid())
+  title       String
+  content     String
+  category    String?   @default("ECONOMY")
+  isFake      Boolean?  @default(false)
+  reportsCount Int?     @default(0)
+  isDeleted   Boolean?  @default(false)
+  newspaperId String
+  newspaper   Newspaper @relation(fields: [newspaperId], references: [id])
+  authorId    String?
+  author      User?     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime  @default(now())
+}
+
+model ArticleReport {
+  id        String   @id @default(uuid())
+  articleId String
+  userId    String
+  reason    String?
+  createdAt DateTime @default(now())
 }
 
 model CoalitionRequest {
-  id          String    @id @default(uuid())
+  id          String   @id @default(uuid())
   coalitionId String
-  coalition   Coalition @relation(fields: [coalitionId], references: [id], onDelete: Cascade)
   userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status      String    @default("PENDING") // "PENDING", "ACCEPTED", "REJECTED"
-  createdAt   DateTime  @default(now())
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+}
 
-  @@unique([coalitionId, userId])
+model News {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  category  String?  @default("GENERAL")
+  createdAt DateTime @default(now())
+}
+
+model TradeMessage {
+  id           String   @id @default(uuid())
+  tradeId      String?
+  tradeOfferId String?
+  senderId     String
+  text         String
+  createdAt    DateTime @default(now())
 }
 
 model ChatMessage {
@@ -121,20 +184,20 @@ model ChatMessage {
   receiver    User?      @relation("ReceivedMessages", fields: [receiverId], references: [id])
   coalitionId String?
   coalition   Coalition? @relation(fields: [coalitionId], references: [id])
-  type        String     // "GLOBAL", "COALITION", "DM"
+  type        String
   text        String
   createdAt   DateTime   @default(now())
 }
 
 model CentralBank {
   id            String   @id @default("singleton")
-  keyRate       Float    @default(5.0)   // Ключова ставка (%)
-  bailoutFund   Float    @default(100000)// Фонд порятунку банків
-  gdp           Float    @default(500000)// ВВП країни черв'яків
+  keyRate       Float    @default(5.0)
+  bailoutFund   Float    @default(100000)
+  gdp           Float    @default(500000)
   totalLoans    Float    @default(0)
-  totalPrinted  Float    @default(0)    // Всього надруковано грошей ЦБ (QE)
-  reserveRatio  Float    @default(25.0) // Норматив обов'язкових резервів банків (%)
-  qeActive      Boolean  @default(false)// Чи активна програма кількісного пом'якшення
+  totalPrinted  Float    @default(0)
+  reserveRatio  Float    @default(25.0)
+  qeActive      Boolean  @default(false)
   updatedAt     DateTime @updatedAt
 }
 
@@ -160,7 +223,7 @@ model Loan {
   bank         Bank?    @relation(fields: [bankId], references: [id])
   amount       Float
   interestRate Float
-  dueDate      DateTime // Термін погашення кредиту
+  dueDate      DateTime
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -178,123 +241,62 @@ model Bond {
 }
 
 model ForeignEconomy {
-  id             String           @id // "US" or "EU"
+  id             String   @id
   name           String
-  currency       String           // "USD" or "EUR"
-  exchangeRate   Float
-  interestRate   Float            @default(4.0)
-  reserveBalance Float            @default(1000000)
+  currency       String
+  exchangeRate   Float    @default(40.0)
+  interestRate   Float    @default(4.0)
+  reserveBalance Float    @default(1000000)
   contracts      ExportContract[]
-  updatedAt      DateTime         @updatedAt
+  updatedAt      DateTime @updatedAt
 }
 
 model ExportContract {
-  id                 String         @id @default(uuid())
+  id                 String   @id @default(uuid())
   foreignId          String
   foreign            ForeignEconomy @relation(fields: [foreignId], references: [id])
   title              String
   description        String
-  requiredDirt       Float          @default(0)
-  requiredRole       String?        // e.g. "ATTACKER", "MINER"
-  requiredWormsCount Int            @default(0)
-  rewardCurrency     String         // "USD" or "EUR"
+  requiredDirt       Float    @default(0)
+  requiredRole       String?
+  requiredWormsCount Int      @default(0)
+  rewardCurrency     String
   rewardAmount       Float
-  isCompleted        Boolean        @default(false)
+  isCompleted        Boolean  @default(false)
   completedByUserId  String?
-  completedByUser    User?          @relation("UserCompletedContracts", fields: [completedByUserId], references: [id])
-  createdAt          DateTime       @default(now())
+  completedByUser    User?    @relation(fields: [completedByUserId], references: [id])
+  createdAt          DateTime @default(now())
 }
 
 model InsurancePolicy {
-  id             String   @id @default(uuid())
-  userId         String
-  user           User     @relation(fields: [userId], references: [id])
-  sectorId       String?
-  sector         Sector?  @relation(fields: [sectorId], references: [id])
-  policyType     String   // "SECTOR_GARRISON", "CURRENCY_HEDGE"
-  coverageAmount Float
-  premiumPaid    Float
-  isClaimed      Boolean  @default(false)
-  expiresAt      DateTime
-  createdAt      DateTime @default(now())
-}
-
-model Newspaper {
-  id          String    @id @default(uuid())
-  name        String    @unique
-  ownerId     String?
-  owner       User?     @relation(fields: [ownerId], references: [id])
-  isOfficial  Boolean   @default(false)
-  isClosed    Boolean   @default(false)
-  fakeRatio   Float     @default(0.0) // Прихований коефіцієнт фейковості
-  articles    Article[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-}
-
-model Article {
-  id           String          @id @default(uuid())
-  newspaperId  String
-  newspaper    Newspaper       @relation(fields: [newspaperId], references: [id])
-  title        String
-  content      String
-  category     String          // "FINANCE", "ANALYSIS", "YELLOW", "CB"
-  isFake       Boolean         @default(false)
-  isDeleted    Boolean         @default(false)
-  reportsCount Int             @default(0)
-  reports      ArticleReport[]
-  createdAt    DateTime        @default(now())
-}
-
-model ArticleReport {
-  id        String   @id @default(uuid())
-  articleId String
-  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-
-  @@unique([articleId, userId])
-}
-
-model News {
-  id        String   @id @default(uuid())
-  title     String
-  content   String
-  category  String   // "CB", "BANK", "MARKET", "LEADERBOARD", "COALITION"
-  createdAt DateTime @default(now())
-}
-
-model Equipment {
   id          String   @id @default(uuid())
-  name        String
-  bonusRate   Float    // Скільки додає до hashRate
-  price       Float?   // Ціна на ринку
-  isForSale   Boolean  @default(false)
-  ownerId     String?
-  owner       User?    @relation(fields: [ownerId], references: [id])
-  worm        Worm?    // Якщо екіпіровано
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  sectorId    String
+  sector      Sector   @relation(fields: [sectorId], references: [id])
+  coverageAmt Float    @default(5000)
+  premiumPaid Float    @default(1000)
+  expiresAt   DateTime
   createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
 }
 
 model TradeOffer {
-  id              String         @id @default(uuid())
+  id              String      @id @default(uuid())
   senderId        String
-  sender          User           @relation("SentOffers", fields: [senderId], references: [id])
+  sender          User        @relation("OffersSent", fields: [senderId], references: [id])
   receiverId      String
-  receiver        User           @relation("ReceivedOffers", fields: [receiverId], references: [id])
+  receiver        User        @relation("OffersReceived", fields: [receiverId], references: [id])
   offeredWormId   String
-  offeredWorm     Worm           @relation("OfferedWorms", fields: [offeredWormId], references: [id])
+  offeredWorm     Worm        @relation("OfferedWorm", fields: [offeredWormId], references: [id])
   requestedWormId String
-  requestedWorm   Worm           @relation("RequestedWorms", fields: [requestedWormId], references: [id])
-  status          TradeStatus    @default(PENDING)
-  messages        TradeMessage[]
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  requestedWorm   Worm        @relation("RequestedWorm", fields: [requestedWormId], references: [id])
+  status          TradeStatus @default(PENDING)
+  chatMessages    TradeChatMessage[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 }
 
-model TradeMessage {
+model TradeChatMessage {
   id           String     @id @default(uuid())
   tradeOfferId String
   tradeOffer   TradeOffer @relation(fields: [tradeOfferId], references: [id], onDelete: Cascade)
@@ -304,13 +306,77 @@ model TradeMessage {
   createdAt    DateTime   @default(now())
 }
 
+// ── 🏛️ МОДЕЛІ ДЛЯ ПАТЧУ #4 (PRESIDENTIAL GOVERNMENT & VETO) ─────────────────
+
+model Government {
+  id              String   @id @default("singleton")
+  presidentName   String   @default("Президент Вольдемар Кротів")
+  presidentAvatar String   @default("🎩")
+  financeMinister String?  @default("Міністр Фінансів Олексій Бурильник 📊")
+  defenseMinister String?  @default("Міністр Оборони Генерал Кротів 🛡️")
+  foreignMinister String?  @default("Міністр Закордонних Справ Дмитро Дипломат 🌍")
+  doctrine        String   @default("TECHNOCRAT")
+  doctrineTitle   String   @default("Технократичний Прогресивізм")
+  manifesto       String   @default("Зростання хешрейту, інвестиції у технології та стійкість макроекономіки.")
+  approvalRating  Float    @default(68.0)
+  electionEndsAt  DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model PresidentCandidate {
+  id            String   @id @default(uuid())
+  name          String
+  avatar        String
+  doctrine      String
+  doctrineTitle String
+  manifesto     String
+  votesCount    Int      @default(0)
+  votes         PresidentVote[]
+  createdAt     DateTime @default(now())
+}
+
+model PresidentVote {
+  id          String             @id @default(uuid())
+  userId      String             @unique
+  user        User               @relation(fields: [userId], references: [id])
+  candidateId String
+  candidate   PresidentCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  createdAt   DateTime           @default(now())
+}
+
+model PresidentialDecree {
+  id            String       @id @default(uuid())
+  title         String
+  description   String
+  doctrine      String
+  effectType    String
+  effectValue   Float        @default(1.0)
+  isVetoed      Boolean      @default(false)
+  expiresAt     DateTime
+  votes         DecreeVote[]
+  createdAt     DateTime     @default(now())
+}
+
+model DecreeVote {
+  id        String             @id @default(uuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id])
+  decreeId  String
+  decree    PresidentialDecree @relation(fields: [decreeId], references: [id], onDelete: Cascade)
+  voteType  String
+  createdAt DateTime           @default(now())
+
+  @@unique([userId, decreeId])
+}
+
 model SystemState {
   id              String   @id @default("singleton")
   usdRate         Float    @default(40.0)
   eurRate         Float    @default(42.0)
-  prevUsdRate     Float    @default(40.0)  // Попередній курс для розрахунку тренду
-  inflationRate   Float    @default(0.0)   // Поточний рівень інфляції (%)
-  moneySupply     Float    @default(0.0)   // Загальна грошова маса в обігу
+  prevUsdRate     Float    @default(40.0)
+  inflationRate   Float    @default(0.0)
+  moneySupply     Float    @default(0.0)
   currencyName    String   @default("Dirt")
   currencyVersion Int      @default(1)
   updatedAt       DateTime @updatedAt

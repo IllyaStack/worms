@@ -6,7 +6,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const user = await prisma.user.findUnique({
       where: { id },
-      select: { id: true, username: true, avatarUrl: true, worms: { include: { equipment: true } } }
+      select: { id: true, username: true, worms: { include: { equipment: true } } }
     });
     if (!user) return NextResponse.json({ message: "Not found" }, { status: 404 });
     return NextResponse.json(user);

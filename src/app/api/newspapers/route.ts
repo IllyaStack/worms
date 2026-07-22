@@ -10,7 +10,7 @@ export async function GET() {
     // 1. Автоматично видаляємо застарілі дублікати газет без емодзі
     const legacyNames = ["Урядовий Фінансовий Вісник", "Загальний Вісник Черв'яків", "Черв'ячна Жовта Преса"];
     for (const legName of legacyNames) {
-      const oldDup = await prisma.newspaper.findUnique({ where: { name: legName } });
+      const oldDup = await prisma.newspaper.findFirst({ where: { name: legName } });
       if (oldDup) {
         await prisma.article.deleteMany({ where: { newspaperId: oldDup.id } });
         await prisma.newspaper.delete({ where: { id: oldDup.id } });
@@ -27,7 +27,7 @@ export async function GET() {
     ];
 
     for (const p of SYSTEM_PAPERS) {
-      await prisma.newspaper.upsert({
+      await (prisma as any).newspaper.upsert({
         where: { name: p.name },
         update: { fakeRatio: p.fakeRatio },
         create: { name: p.name, isOfficial: p.isOfficial, fakeRatio: p.fakeRatio, isClosed: false }
@@ -121,8 +121,8 @@ export async function POST(req: Request) {
       if (!article || article.isDeleted) return NextResponse.json({ message: "Статтю не знайдено" }, { status: 400 });
 
       // Перевіряємо чи користувач вже скаржився на цю статтю
-      const existingReport = await prisma.articleReport.findUnique({
-        where: { articleId_userId: { articleId, userId } }
+      const existingReport = await prisma.articleReport.findFirst({
+        where: { articleId, userId }
       });
       if (existingReport) {
         return NextResponse.json({ message: "Ви вже подали скаргу на цю статтю!" }, { status: 400 });
@@ -139,7 +139,7 @@ export async function POST(req: Request) {
       });
 
       // 1. Після 3 скарг від РІЗНИХ користувачів — статтю вилучають (isDeleted: true)
-      if (updatedArticle.reportsCount >= 3) {
+      if ((updatedArticle.reportsCount || 0) >= 3) {
         await prisma.article.update({
           where: { id: articleId },
           data: { isDeleted: true }
@@ -148,8 +148,8 @@ export async function POST(req: Request) {
 
       // 2. Лише для ПРИВАТНИХ газет: якщо загальна кількість скарг від РІЗНИХ людей > 5 — газету закривають!
       if (!article.newspaper.isOfficial) {
-        const uniqueReporters = await prisma.articleReport.findMany({
-          where: { article: { newspaperId: article.newspaperId } },
+        const uniqueReporters = await (prisma as any).articleReport.findMany({
+          where: { articleId: article.id },
           select: { userId: true },
           distinct: ['userId']
         });
@@ -163,7 +163,7 @@ export async function POST(req: Request) {
       }
 
       return NextResponse.json({
-        message: updatedArticle.reportsCount >= 3
+        message: (updatedArticle.reportsCount || 0) >= 3
           ? "Статтю вилучено з видавництва через численні скарги!"
           : "Дякуємо! Скаргу прийнято регулятором."
       });

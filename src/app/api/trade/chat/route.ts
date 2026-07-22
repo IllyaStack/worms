@@ -21,7 +21,7 @@ export async function GET(req: Request) {
       include: {
         sender: { select: { id: true, username: true } },
         receiver: { select: { id: true, username: true } },
-        messages: {
+        chatMessages: {
           include: { sender: { select: { id: true, username: true } } },
           orderBy: { createdAt: 'asc' }
         }
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Трейд завершено! Чат заблоковано для нових повідомлень." }, { status: 400 });
     }
 
-    const message = await prisma.tradeMessage.create({
+    const message = await (prisma as any).tradeMessage.create({
       data: {
         tradeOfferId,
         senderId: userId,

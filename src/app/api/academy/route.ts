@@ -20,7 +20,7 @@ export async function GET() {
 
     const worms = await prisma.worm.findMany({
       where: { ownerId: userId },
-      include: { equipment: true, stationedSector: true }
+      include: { equipment: true, sector: true }
     });
 
     const user = await prisma.user.findUnique({

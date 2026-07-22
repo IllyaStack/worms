@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma";
 
+import { ensureGovernmentAndElections } from "@/lib/presidentEngine";
+
 let isTicking = false;
 let lastMarketSpawnTime = 0;
 
 // Функція ініціалізації та поповнення Зовнішніх Держав (США та ЄС)
 async function ensureForeignEconomiesAndContracts() {
   try {
-    // 1. США (US Federation)
     await prisma.foreignEconomy.upsert({
       where: { id: "US" },
       update: {},
@@ -20,7 +21,6 @@ async function ensureForeignEconomiesAndContracts() {
       }
     });
 
-    // 2. ЄС (European Union)
     await prisma.foreignEconomy.upsert({
       where: { id: "EU" },
       update: {},
@@ -34,7 +34,6 @@ async function ensureForeignEconomiesAndContracts() {
       }
     });
 
-    // 3. Перевірка та генерація Експортних Контрактів
     const activeContractsCount = await prisma.exportContract.count({ where: { isCompleted: false } });
     if (activeContractsCount < 6) {
       const needed = 6 - activeContractsCount;
@@ -119,6 +118,7 @@ export async function spawnMarketWormsIfNeeded() {
 export async function executeTickIfNeeded() {
   await spawnMarketWormsIfNeeded();
   await ensureForeignEconomiesAndContracts();
+  await ensureGovernmentAndElections();
 
   if (isTicking) return;
 
@@ -153,23 +153,18 @@ export async function executeTickIfNeeded() {
     let currencyVersion = state ? state.currencyVersion : 1;
 
     // ── РЕАЛЬНА МАКРОЕКОНОМІЧНА ФОРМУЛА ПЛАВАЮЧОГО КУРСУ (PPP + M2) ──────
-    // 1. Вплив грошової маси (M2 / GDP ratio):
     const baseGdp = Math.max(100000, totalSupplyRate * 120 + 50000);
-    const m2Ratio = m2MoneySupply / baseGdp; // Якщо > 1, інфляційний тиск
+    const m2Ratio = m2MoneySupply / baseGdp;
     const moneySupplyImpact = (m2Ratio - 1.0) * 1.5;
 
-    // 2. Вплив ключової ставки ЦБ (High Key Rate strengthens Dirt -> drops USD):
     const keyRateDiff = ((cb?.keyRate || 5.0) - 5.0) * 0.4;
 
-    // 3. Ринковий випадковий пошук ризиків (-1.5 ... +1.5)
     const marketNoiseUsd = (Math.random() * 2.0) - 1.0;
     const marketNoiseEur = (Math.random() * 2.0) - 0.95;
 
-    // Зміна курсу за тік
     const usdDelta = marketNoiseUsd + moneySupplyImpact - keyRateDiff;
     const eurDelta = marketNoiseEur + moneySupplyImpact * 1.05 - keyRateDiff * 0.9;
 
-    // Плавне плавання курсу у діапазоні 25.0 ... 85.0 Dirt (без штучних скидань до 40!)
     currentUsd = Math.round(Math.min(85.0, Math.max(25.0, currentUsd + usdDelta)) * 100) / 100;
     currentEur = Math.round(Math.min(90.0, Math.max(26.0, currentEur + eurDelta)) * 100) / 100;
 
@@ -199,7 +194,6 @@ export async function executeTickIfNeeded() {
       }
     });
 
-    // Оновлення курсів іноземних держав США та ЄС
     await prisma.foreignEconomy.update({ where: { id: "US" }, data: { exchangeRate: currentUsd } });
     await prisma.foreignEconomy.update({ where: { id: "EU" }, data: { exchangeRate: currentEur } });
 
@@ -211,7 +205,7 @@ export async function executeTickIfNeeded() {
       }
     });
 
-    // ── МОНЕТАРНА ПОЛІТИКА ЦЕНТРАЛЬНОГО БАНКУ ───────────────────────────
+    // ── МОНЕТАРНА ПОЛІТИКА ТА ОРЕКДА БАНКІВ ЦЕНТРАЛЬНОГО БАНКУ ───────────
     if (cb) {
       let newKeyRate = cb.keyRate;
       let qeActive = cb.qeActive;
@@ -240,6 +234,38 @@ export async function executeTickIfNeeded() {
         if (tax > 0) {
           await prisma.user.update({ where: { id: ru.id }, data: { balance: { decrement: tax } } });
           bailoutDelta += tax;
+        }
+      }
+
+      // 🏦 1. ОРЕКДА ТА ОПЕРАЦІЙНІ ВИТРАТИ БАНКІВ (Bank Operating Rent):
+      // Кожен активний банк сплачує 20 Dirt/хв за утримання серверів та ліцензію.
+      // Якщо в банку < 20 Dirt і ЦБ не може його рефінансувати — банк стає банкрутом через несплату оренди.
+      const activeBanks = await prisma.bank.findMany({ where: { isBankrupt: false, isClosedByCB: false } });
+      const bankRentFee = 20;
+
+      for (const bank of activeBanks) {
+        // Динамічна адаптива ставка банку до інфляції (реальна ставка = KeyRate + Inflation * 0.5)
+        const adjustedInterest = Math.round(Math.max(6.0, newKeyRate + Math.max(0, smoothedInflation * 0.5)) * 10) / 10;
+
+        if (bank.reserve >= bankRentFee) {
+          await prisma.bank.update({
+            where: { id: bank.id },
+            data: { reserve: { decrement: bankRentFee }, interestRate: adjustedInterest }
+          });
+          bailoutDelta += bankRentFee;
+        } else if (cb.bailoutFund >= 5000) {
+          // Рефінансування ЦБ при нестачі оренди
+          await prisma.bank.update({
+            where: { id: bank.id },
+            data: { reserve: { increment: 5000 }, interestRate: adjustedInterest }
+          });
+          bailoutDelta -= 5000;
+        } else {
+          // Банкрутство через неуплату оренди
+          await prisma.bank.update({
+            where: { id: bank.id },
+            data: { isBankrupt: true }
+          });
         }
       }
 
@@ -313,8 +339,20 @@ export async function executeTickIfNeeded() {
         });
       }
 
-      const coalitionBonus = u.coalition ? 1.05 : 1.0;
-      const tickProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * 100) / 100;
+      // Перевірка активного Президента та Указів
+    const activeDecree = await prisma.presidentialDecree.findFirst({
+      where: { expiresAt: { gt: new Date() }, isVetoed: false },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    let decreeMultiplier = 1.0;
+    if (activeDecree) {
+      if (activeDecree.effectType === "MINING_BOOST") decreeMultiplier = activeDecree.effectValue;
+      else if (activeDecree.effectType === "ECO_TAX") decreeMultiplier = activeDecree.effectValue;
+    }
+
+    const coalitionBonus = u.coalition ? 1.05 : 1.0;
+    const tickProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * decreeMultiplier * 100) / 100;
 
       if (tickProfit > 0) {
         await prisma.user.update({

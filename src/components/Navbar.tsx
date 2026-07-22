@@ -161,8 +161,8 @@ export default function Navbar() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '1.2rem' }}>
         <Link href="/" className="nav-link" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center' }}>
           WORM-PLACE
-          <span style={{ fontSize: '0.65rem', background: '#00cc88', color: '#fff', padding: '2px 6px', borderRadius: '8px', marginLeft: '6px', fontWeight: 'bold', letterSpacing: '0.5px' }}>
-            Патч #3 (FOREX)
+          <span style={{ fontSize: '0.65rem', background: '#a000ff', color: '#fff', padding: '2px 6px', borderRadius: '8px', marginLeft: '6px', fontWeight: 'bold', letterSpacing: '0.5px' }}>
+            Патч #4 (Presidential)
           </span>
         </Link>
         <span style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.06)', padding: '5px 12px', borderRadius: '14px', color: 'var(--primary)', border: '1px solid var(--border)' }}>
@@ -172,6 +172,10 @@ export default function Navbar() {
       
       {/* Центральні Посилання зі світлодіодними цятками сповіщень */}
       <div className="nav-links" style={{ display: 'flex', gap: '1.4rem', alignItems: 'center' }}>
+        <Link href="/government" className="nav-link" style={{ position: 'relative', padding: '6px 10px', color: '#a000ff', fontWeight: 'bold' }}>
+          🏛️ Уряд & Президент
+        </Link>
+
         <Link href="/bank" className="nav-link" style={{ position: 'relative', padding: '6px 10px' }}>
           Центрабанк
           {renderRedDot(hasUnreadCB)}
@@ -313,6 +317,19 @@ export default function Navbar() {
               }}>
                 🛠️ ДОДАТКОВІ РОЗДІЛИ
               </div>
+
+              <Link
+                href="/government"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '10px',
+                  padding: '10px 14px', borderRadius: '12px',
+                  background: 'rgba(160, 0, 255, 0.15)', border: '1px solid rgba(160, 0, 255, 0.4)',
+                  color: '#a000ff', fontWeight: 700, fontSize: '0.9rem', textDecoration: 'none'
+                }}
+              >
+                <span>🏛️</span> Уряд & Президент
+              </Link>
 
               <Link
                 href="/trade"

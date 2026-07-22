@@ -1,0 +1,256 @@
+import { prisma } from "@/lib/prisma";
+
+const db = prisma as any;
+
+export interface PresidentialIdeology {
+  code: string;
+  title: string;
+  avatar: string;
+  description: string;
+  manifesto: string;
+  effectType: string;
+  effectValue: number;
+}
+
+export const DOCTRINES: Record<string, PresidentialIdeology> = {
+  TECHNOCRAT: {
+    code: "TECHNOCRAT",
+    title: "Технократичний Прогресивізм",
+    avatar: "🤖",
+    description: "Сприяє технологічному зростанню, підвищує продуктивність черв'яків та інвестує в майнінг.",
+    manifesto: "Обіцяю збільшити хешрейт усіх майнерів на +15% та виділити субсидії на обладнання!",
+    effectType: "MINING_BOOST",
+    effectValue: 1.15
+  },
+  HAWK: {
+    code: "HAWK",
+    title: "Військово-Стратегічний Яструб",
+    avatar: "🦅",
+    description: "Мілітаризація країни, посилення гарнізонів секторів, але введення воєнного податку.",
+    manifesto: "Безпека кордонів понад усе! Посилюємо оборону секторів на +25% за рахунок військового збору.",
+    effectType: "GARRISON_BUFF",
+    effectValue: 1.25
+  },
+  POPULIST: {
+    code: "POPULIST",
+    title: "Соціальний Популізм",
+    avatar: "📢",
+    description: "Перерозподіл статків від манатів до звичайних гравців, субсидування новачків.",
+    manifesto: "Справедливість для кожного! Підвищуємо податок на розкіш та виплачуємо щоденну допомогу новачкам.",
+    effectType: "BAILOUT_SUBSIDY",
+    effectValue: 1.20
+  },
+  GREEN_ECO: {
+    code: "GREEN_ECO",
+    title: "Радикальний Зелений Еколог",
+    avatar: "🌱",
+    description: "Введення екологічних квот на видобуток, обмеження важкого майнінгу для захисту ґрунту.",
+    manifesto: "Захистимо ґрунт від надмірного вибурення! Вводимо еко-податок 10% на інтенсивний майнінг.",
+    effectType: "ECO_TAX",
+    effectValue: 0.90
+  },
+  LAISSEZ_FAIRE: {
+    code: "LAISSEZ_FAIRE",
+    title: "Вільноринковий Лібертаріанець",
+    avatar: "🗽",
+    description: "Повна дерегуляція ринку, скасування податку на розкіш та вільна торгівля валютою.",
+    manifesto: "Руки геть від бізнесу! Скасовуємо регуляції, стимулюємо торгівлю на FOREX біржі.",
+    effectType: "FOREX_BOOST",
+    effectValue: 1.10
+  },
+  PROTECTIONIST: {
+    code: "PROTECTIONIST",
+    title: "Національний Протекціоніст",
+    avatar: "🛡️",
+    description: "Захист внутрішнього ринку, введення мита на експорт до США та ЄС для зміцнення Dirt.",
+    manifesto: "Захистимо національну валюту! Вводимо 15% мито на іноземні контракти для підтримки Dirt.",
+    effectType: "FOREX_TARIFF",
+    effectValue: 0.85
+  },
+  ANCAP: {
+    code: "ANCAP",
+    title: "Анархо-Капіталізм",
+    avatar: "⚡",
+    description: "Скасування обов'язкових банківських резервів RRR та максимальна ринкова волатильність.",
+    manifesto: "Абсолютна свобода фінансів! Скасовуємо банківський контроль та стимулюємо P2P-обмін.",
+    effectType: "P2P_BOOST",
+    effectValue: 1.20
+  }
+};
+
+const NAMES = [
+  "Артур Гірський", "Вольдемар Кротів", "Олена Землерийка", "Богдан Бурильник",
+  "Святослав Титан", "Ярослав Кварцовий", "Вікторія Страж", "Микола Монетарист"
+];
+
+// Ініціалізація Уряду та Виборчих Кандидатів
+export async function ensureGovernmentAndElections() {
+  try {
+    let gov = await db.government.findUnique({ where: { id: "singleton" } });
+
+    const now = new Date();
+
+    if (!gov) {
+      const initialEndsAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 години
+      gov = await db.government.create({
+        data: {
+          id: "singleton",
+          presidentName: "Президент Вольдемар Кротів",
+          presidentAvatar: "🎩",
+          doctrine: "TECHNOCRAT",
+          doctrineTitle: DOCTRINES.TECHNOCRAT.title,
+          manifesto: DOCTRINES.TECHNOCRAT.manifesto,
+          approvalRating: 68.0,
+          electionEndsAt: initialEndsAt
+        }
+      });
+    }
+
+    // Якщо термін 24-годинної каденції/виборів вичерпано — підбиваємо підсумки виборів!
+    if (gov.electionEndsAt < now) {
+      await processElectionResults(gov);
+    }
+
+    // Перевіряємо наявність активних кандидатів на виборах
+    const candidatesCount = await db.presidentCandidate.count();
+    if (candidatesCount < 4) {
+      await generateCandidates();
+    }
+
+    // Перевіряємо наявність активних Президентських Указів
+    const activeDecreesCount = await db.presidentialDecree.count({
+      where: { expiresAt: { gt: now }, isVetoed: false }
+    });
+
+    if (activeDecreesCount === 0) {
+      await generatePresidentialDecree(gov);
+    }
+  } catch (e) {
+    console.error("[PresidentEngine Error]", e);
+  }
+}
+
+// Генерація 4 унікальних AI-кандидатів
+async function generateCandidates() {
+  await db.presidentCandidate.deleteMany();
+
+  const keys = Object.keys(DOCTRINES);
+  const shuffledKeys = keys.sort(() => 0.5 - Math.random());
+  const selectedKeys = shuffledKeys.slice(0, 4);
+
+  for (let i = 0; i < 4; i++) {
+    const doc = DOCTRINES[selectedKeys[i]];
+    const randomName = `${NAMES[Math.floor(Math.random() * NAMES.length)]} #${Math.floor(Math.random() * 90 + 10)}`;
+
+    await db.presidentCandidate.create({
+      data: {
+        name: randomName,
+        avatar: doc.avatar,
+        doctrine: doc.code,
+        doctrineTitle: doc.title,
+        manifesto: doc.manifesto,
+        votesCount: 0
+      }
+    });
+  }
+}
+
+// Підбиття підсумків 24-годинних Виборів
+async function processElectionResults(gov: any) {
+  const topCandidate = await db.presidentCandidate.findFirst({
+    orderBy: { votesCount: 'desc' }
+  });
+
+  const nextEndsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  if (topCandidate && topCandidate.votesCount > 0) {
+    const doc = DOCTRINES[topCandidate.doctrine] || DOCTRINES.TECHNOCRAT;
+    await db.government.update({
+      where: { id: "singleton" },
+      data: {
+        presidentName: topCandidate.name,
+        presidentAvatar: topCandidate.avatar,
+        doctrine: topCandidate.doctrine,
+        doctrineTitle: doc.title,
+        manifesto: doc.manifesto,
+        approvalRating: Math.round(50 + Math.random() * 35),
+        electionEndsAt: nextEndsAt
+      }
+    });
+
+    await generatePresidentialDecree({
+      presidentName: topCandidate.name,
+      doctrine: topCandidate.doctrine
+    });
+  } else {
+    const candidates = await db.presidentCandidate.findMany();
+    if (candidates.length > 0) {
+      const winner = candidates[Math.floor(Math.random() * candidates.length)];
+      const doc = DOCTRINES[winner.doctrine] || DOCTRINES.TECHNOCRAT;
+      await db.government.update({
+        where: { id: "singleton" },
+        data: {
+          presidentName: winner.name,
+          presidentAvatar: winner.avatar,
+          doctrine: winner.doctrine,
+          doctrineTitle: doc.title,
+          manifesto: doc.manifesto,
+          approvalRating: 60.0,
+          electionEndsAt: nextEndsAt
+        }
+      });
+    }
+  }
+
+  await db.presidentVote.deleteMany();
+  await generateCandidates();
+}
+
+// Генерація Указу Президента залежно від ідеології
+async function generatePresidentialDecree(gov: any) {
+  const doc = DOCTRINES[gov.doctrine] || DOCTRINES.TECHNOCRAT;
+  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000); // Діє 12 годин
+
+  const decreeTitles: Record<string, { title: string; desc: string }> = {
+    TECHNOCRAT: { title: "📜 Указ №101: Технократична Інноваційна Субсидія", desc: "Підвищує хешрейт усіх бійців на +15% за рахунок державної субсидії на обладнання." },
+    HAWK: { title: "📜 Указ №102: Закон про Оборонний Щит Держави", desc: "Посилює залогу гарнізонів секторів на +25%, але вводить 5% збір з майнінгу." },
+    POPULIST: { title: "📜 Указ №103: Програма Соціальної Підтримки", desc: "Виділяє субсидії з Bailout-фонду для компенсації збитків новачків." },
+    GREEN_ECO: { title: "📜 Указ №104: Вуглецевий Еко-Тариф на Майнінг", desc: "Вводить 10% еко-податок на інтенсивне вибурювання ґрунту для відновлення екології." },
+    LAISSEZ_FAIRE: { title: "📜 Указ №105: Дерегуляція Валютного Ринку FOREX", desc: "Знімає комісії та стимулює обсяги торгівлі USD та EUR на біржі." },
+    PROTECTIONIST: { title: "📜 Указ №106: Мито на Експорт Валюти до США та ЄС", desc: "Вводить 15% мито на міжнародні контракти для зміцнення курсу Dirt." },
+    ANCAP: { title: "📜 Указ №107: Анархо-Капіталістичний Акт Свободи", desc: "Скасовує обов'язкові нормативи RRR для банків та стимулює P2P-обмін." }
+  };
+
+  const info = decreeTitles[gov.doctrine] || { title: `📜 Указ Президента ${gov.presidentName}`, desc: doc.manifesto };
+
+  await db.presidentialDecree.create({
+    data: {
+      title: info.title,
+      description: info.desc,
+      doctrine: gov.doctrine,
+      effectType: doc.effectType,
+      effectValue: doc.effectValue,
+      expiresAt
+    }
+  });
+}
+
+// Розрахунок Демократичного ВЕТО (якщо більше 50% проголосували ПРОТИ указу)
+export async function checkDecreeVetoStatus(decreeId: string) {
+  const totalUsers = await db.user.count();
+  const vetoVotes = await db.decreeVote.count({
+    where: { decreeId, voteType: "VETO" }
+  });
+
+  const vetoPercentage = totalUsers > 0 ? (vetoVotes / totalUsers) * 100 : 0;
+
+  if (vetoPercentage >= 50.0) {
+    await db.presidentialDecree.update({
+      where: { id: decreeId },
+      data: { isVetoed: true }
+    });
+    return { vetoed: true, percentage: vetoPercentage };
+  }
+
+  return { vetoed: false, percentage: vetoPercentage };
+}
