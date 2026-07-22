@@ -20,12 +20,13 @@ export async function GET() {
       userId = null;
     }
 
-    const [cb, state, cbState, stateBudget, moneySupplyHistory] = await Promise.all([
+    const [cb, state, cbState, stateBudget, moneySupplyHistory, lastIntervention] = await Promise.all([
       prisma.centralBank.findUnique({ where: { id: "singleton" } }),
       prisma.systemState.findUnique({ where: { id: "singleton" } }),
       (prisma as any).cbState.findUnique({ where: { id: "singleton" } }),
       (prisma as any).stateBudget.findUnique({ where: { id: "singleton" } }),
-      (prisma as any).moneySupplyStats.findMany({ orderBy: { createdAt: 'desc' }, take: 1 })
+      (prisma as any).moneySupplyStats.findMany({ orderBy: { createdAt: 'desc' }, take: 1 }),
+      (prisma as any).cbInterventionLog.findFirst({ orderBy: { createdAt: 'desc' } })
     ]);
 
     const banks = await prisma.bank.findMany({
@@ -62,6 +63,7 @@ export async function GET() {
       stateBudget,
       systemState: state,
       moneySupply,
+      lastIntervention,
       banks,
       myLoans,
       myBonds,

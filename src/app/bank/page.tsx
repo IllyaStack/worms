@@ -195,6 +195,58 @@ export default function BankPage() {
         </div>
       )}
 
+      {/* 🔬 ПОЯСНЕННЯ "ЯК БУЛО ЗДІЙСНЕНО ОСТАННЮ ДІЮ ЦБ" */}
+      {!loading && (
+        <div className="glass-panel" style={{
+          padding: "1.5rem",
+          marginBottom: "1.8rem",
+          background: "#ffffff",
+          border: "2px solid #0070ff",
+          borderRadius: "16px"
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "0.8rem" }}>
+            <span style={{ fontSize: "1.5rem" }}>🔬</span>
+            <div>
+              <h3 style={{ margin: 0, color: "#0070ff", fontSize: "1.15rem", fontWeight: "900" }}>
+                ПРОТОКОЛ ВИКОНАННЯ: ЯК ЦЕНТРАЛЬНИЙ БАНК ЗДІЙСНИВ ОСТАННЮ ДІЮ
+              </h3>
+              <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>
+                Вичерпне економічне пояснення математики, причин та грошових потоків останнього рішення регулятора
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", marginTop: "1rem" }}>
+            
+            {/* 1. ПРИЧИНА ТА ЕКОНОМІЧНИЙ СТИМУЛ */}
+            <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
+              <div style={{ fontSize: "0.8rem", color: "#0070ff", fontWeight: "900" }}>📌 1. Причина та Економічний Тригер</div>
+              <p style={{ fontSize: "0.85rem", color: "#334155", margin: "6px 0 0", lineHeight: "1.5" }}>
+                {data?.lastIntervention ? data.lastIntervention.reason : `У зв'язку з інфляцією ${inflation.toFixed(1)}% та таргет-інфляцією 2.0%, регулятор застосував формулу Тейлора для коригування Облікової Ставки.`}
+              </p>
+            </div>
+
+            {/* 2. МАТЕМАТИЧНИЙ МЕХАНІЗМ */}
+            <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
+              <div style={{ fontSize: "0.8rem", color: "#047857", fontWeight: "900" }}>📐 2. Математичний Формульний Механізм</div>
+              <p style={{ fontSize: "0.85rem", color: "#334155", margin: "6px 0 0", lineHeight: "1.5" }}>
+                <b>Формула Тейлора:</b> KeyRate = 5.0% + 1.5 * ({inflation.toFixed(1)}% - 2.0%) = <b>{cbRate}%</b>.<br/>
+                {data?.lastIntervention ? `Обсяг угоди: ${data.lastIntervention.amount.toLocaleString()} ${data.lastIntervention.currency} при курсі ${data.lastIntervention.rateAtIntervention} Dirt/$` : "Облікова ставка автоматично оновлена на цьому тику."}
+              </p>
+            </div>
+
+            {/* 3. ГРОШОВИЙ ПОТІК ТА ДЖЕРЕЛО КОШТІВ */}
+            <div style={{ background: "#f8fafc", padding: "1rem", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
+              <div style={{ fontSize: "0.8rem", color: "#6b21a8", fontWeight: "900" }}>💳 3. Потік Ліквідності та Джерело Коштів</div>
+              <p style={{ fontSize: "0.85rem", color: "#334155", margin: "6px 0 0", lineHeight: "1.5" }}>
+                Використано <b>Власний Грошовий Капітал ЦБ ({dirtReserves} Dirt)</b> та Золотовалютні Резерви (${usdReserves} / €{eurReserves}). Грошова маса M2 вирівняна до {gdp} Dirt.
+              </p>
+            </div>
+
+          </div>
+        </div>
+      )}
+
       <div style={{ marginBottom: "1.5rem" }}>
         <h1 style={{ color: "var(--primary)", margin: 0, fontSize: "1.6rem" }}>🏛️ Центральний Банк Черв'яків</h1>
         <p style={{ color: "var(--text-muted)", marginTop: "4px", fontSize: "0.9rem" }}>
