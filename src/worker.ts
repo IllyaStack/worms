@@ -39,7 +39,7 @@ async function ensureEconomyInitialized() {
 async function ensureNewspapersExist() {
   // 1. Оновлюємо або створюємо 5 точних системних газет
   for (const np of SYSTEM_NEWSPAPERS) {
-    await prisma.newspaper.upsert({
+    await (prisma as any).newspaper.upsert({
       where: { name: np.name },
       update: { fakeRatio: np.fakeRatio },
       create: { name: np.name, isOfficial: np.isOfficial, fakeRatio: np.fakeRatio, isClosed: false },
