@@ -77,7 +77,14 @@ export default function CentralBankDashboardPage() {
         </div>
 
         {/* 💵 ЗОЛОТОВАЛЮТНІ РЕЗЕРВИ (ЗВР) */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1rem", marginTop: "1.5rem", paddingTop: "1.5rem", borderTop: "1px solid #e2e8f0" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: "1rem", marginTop: "1.5rem", paddingTop: "1.5rem", borderTop: "1px solid #e2e8f0" }}>
+          <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "14px", border: "1px solid #cbd5e1" }}>
+            <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>💰 Власний Баланс Dirt ЦБ</div>
+            <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#0284c7" }}>
+              {Math.round(cb?.dirtReserves || 100000).toLocaleString()} Dirt
+            </div>
+          </div>
+
           <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "14px", border: "1px solid #cbd5e1" }}>
             <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🌐 Загальний ВВП Країни</div>
             <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#0070ff" }}>
@@ -100,7 +107,7 @@ export default function CentralBankDashboardPage() {
           </div>
 
           <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "14px", border: "1px solid #cbd5e1" }}>
-            <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🏦 Норматив Обов'язкових Резервів (RRR)</div>
+            <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🏦 Норматив RRR%</div>
             <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>
               {cb?.rrrPercentage}%
             </div>

@@ -92,6 +92,7 @@ export default function BankPage() {
   const socialFund = Math.floor(stateBudget?.socialFund ?? 25000).toLocaleString();
   const usdReserves = Math.floor(cbState?.usdReserves ?? 0).toLocaleString();
   const eurReserves = Math.floor(cbState?.eurReserves ?? 0).toLocaleString();
+  const dirtReserves = Math.floor(cbState?.dirtReserves ?? 100000).toLocaleString();
   const gdp = Math.floor(data?.moneySupply?.m2 ?? 250000).toLocaleString();
 
   const reserveHash = cbReserveWorms.reduce((a: number, w: any) => a + w.hashRate, 0);
@@ -221,12 +222,12 @@ export default function BankPage() {
                 {[
                   { label: "Ключова Ставка ЦБ", value: `${cbRate}%`, color: "#0070ff", icon: "📈", desc: "Правило Тейлора (динамічна ставка)" },
                   { label: "Загальний ВВП Країни", value: `${gdp} Dirt`, color: "#00ffaa", icon: "🌐", desc: "Сума монетарної бази M2" },
+                  { label: "Власний Капітал Dirt ЦБ", value: `${dirtReserves} Dirt`, color: "#0284c7", icon: "💰", desc: "Витрачається ЦБ для скупівлі USD/EUR" },
                   { label: "Головна Казна Країни", value: `${treasury} Dirt`, color: "#047857", icon: "🏛️", desc: "Органічні податки видобутку та мита" },
-                  { label: "Золотовалютні ЗВР ЦБ", value: `$${usdReserves} / €${eurReserves}`, color: "#6b21a8", icon: "💵", desc: "Резерви валюти з обміну гравців" },
+                  { label: "Золотовалютні ЗВР ЦБ", value: `$${usdReserves} / €${eurReserves}`, color: "#6b21a8", icon: "💵", desc: "Скупка та запаси валюти ЦБ" },
                   { label: "Резерв Черв'яків ЦБ", value: `${cbReserveWorms.length} шт (${Math.round(reserveHash)} Dirt/хв)`, color: "#00ff88", icon: "🐛", desc: "Резервний фонд викуплених черв'яків" },
-                  { label: "Фонд Майнінгу", value: `${miningFund} Dirt`, color: "#0284c7", icon: "⚡", desc: "Виплати субсидій для майнерів" },
+                  { label: "Фонд Майнінгу", value: `${miningFund} Dirt`, color: "#059669", icon: "⚡", desc: "Виплати субсидій для майнерів" },
                   { label: "Фонд Оборони", value: `${defenseFund} Dirt`, color: "#be123c", icon: "🦅", desc: "Фортифікація та ремонт гарнізонів" },
-                  { label: "Соціальний Фонд", value: `${socialFund} Dirt`, color: "#d97706", icon: "📢", desc: "Соціальна підтримка та компенсації" },
                 ].map(m => (
                   <div key={m.label} className="glass-panel" style={{ padding: "1.5rem", borderLeft: `4px solid ${m.color}` }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
