@@ -217,117 +217,35 @@ export async function POST(req: Request) {
     }
 
     // 💰 4. РОЗПОДІЛ ДЕРЖАВНОГО БЮДЖЕТУ ПРЕЗИДЕНТОМ
-    if (action === "ALLOCATE_BUDGET") {
-      const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
-      if (!budget || budget.treasury < (amount || 5000)) {
-        return NextResponse.json({ message: "У Казні Держави недостатньо коштів!" }, { status: 400 });
-      }
-
-      const allocateAmt = amount || 5000;
-      let fieldToUpdate = "defenseFund";
-      let fundName = "Фонд Оборони 🛡️";
-
-      if (budgetType === "MINING") { fieldToUpdate = "miningFund"; fundName = "Фонд Майнінгу ⛏️"; }
-      else if (budgetType === "SOCIAL") { fieldToUpdate = "socialFund"; fundName = "Соціальний Фонд 🏥"; }
-      else if (budgetType === "RESERVE") { fieldToUpdate = "reserveFund"; fundName = "Національний Резерв 🏦"; }
-
-      await db.stateBudget.update({
-        where: { id: "singleton" },
-        data: {
-          treasury: { decrement: allocateAmt },
-          [fieldToUpdate]: { increment: allocateAmt }
-        }
-      });
-
-      // Логування дії
-      await db.presidentActionLog.create({
-        data: {
-          title: `💰 Виділення ${allocateAmt.toLocaleString()} Dirt у ${fundName}`,
-          description: `Президент та Уряд спрямували ${allocateAmt.toLocaleString()} Dirt з Казни на підсилення ${fundName}.`,
-          actionType: "BUDGET_ALLOCATION",
-          amountSpent: allocateAmt
-        }
-      });
-
-      return NextResponse.json({ message: `🏛️ Виділено ${allocateAmt.toLocaleString()} Dirt у ${fundName}!` });
+    // 💰 4. РОЗПОДІЛ ДЕРЖАВНОГО БЮДЖЕТУ (Лише ШІ-Президент)
+    if (action === "ALLOCATE_BUDGET" || action === "SET_TAX_RATES" || action === "DECLARE_EMERGENCY") {
+      return NextResponse.json({
+        message: "🚫 Лише Автономний ШІ-Президент має повноваження регулювати Бюджет, податки та надзвичайні стани! Ви можете оцінювати рішення ШІ 👍/👎, лобіювати або висувати Імпічмент."
+      }, { status: 403 });
     }
 
-    // 🏷️ 5. ЗМІНА ПОДАТКІВ ТА МИТ УРЯДОМ
-    if (action === "SET_TAX_RATES") {
-      await db.stateBudget.update({
-        where: { id: "singleton" },
-        data: {
-          dirtMiningTax: Math.min(10, Math.max(0, miningTax ?? 2.0)),
-          p2pTradeTax: Math.min(8, Math.max(0, tradeTax ?? 1.5)),
-          forexTax: Math.min(15, Math.max(0, forexTax ?? 3.0))
-        }
-      });
-
-      await db.presidentActionLog.create({
-        data: {
-          title: `🏷️ Оновлення Державних Податків & Мит`,
-          description: `Уряд встановив нові ставки: Податок на майнінг ${miningTax}%, Торгове мито ${tradeTax}%, FOREX мито ${forexTax}%.`,
-          actionType: "TAX_CHANGE"
-        }
-      });
-
-      return NextResponse.json({ message: "🏷️ Податкові ставки успішно оновлено!" });
-    }
-
-    // 🚨 6. ОГОЛОШЕННЯ НАДЗВИЧАЙНОГО / ВОЄННОГО СТАНУ
-    if (action === "DECLARE_EMERGENCY") {
-      const endsAt = new Date(Date.now() + 60 * 60 * 1000); // 1 година
-      await db.stateBudget.update({
-        where: { id: "singleton" },
-        data: {
-          emergencyState: emergencyType,
-          emergencyEndsAt: endsAt
-        }
-      });
-
-      const titleText = emergencyType === "MARTIAL" ? "🚨 ОГОЛОШЕНО ВОЄННИЙ СТАН У КРАЇНІ!" : "⚠️ ОГОЛОШЕНО НАДЗВИЧАЙНИЙ ЕКОНОМІЧНИЙ СТАН!";
-      await db.presidentActionLog.create({
-        data: {
-          title: titleText,
-          description: `Указ Президенства №99: Запроваджено ${emergencyType === "MARTIAL" ? "Воєнний стан для фортифікації Секторів" : "Надзвичайний Економічний Стан для стабілізації банків"} на 60 хвилин.`,
-          actionType: "EMERGENCY_DECLARED"
-        }
-      });
-
-      return NextResponse.json({ message: titleText });
-    }
-
-    // 🏗️ 7. ДОФІНАНСУВАННЯ МЕГА-ПРОЄКТУ
+    // 🏗️ 5. ГРОМАДЯНСЬКИЙ ВНЕСОК У МЕГА-ПРОЄКТ
     if (action === "FUND_PROJECT") {
       if (!projectId) return NextResponse.json({ message: "Оберіть проєкт" }, { status: 400 });
       const project = await db.stateProject.findUnique({ where: { id: projectId } });
       if (!project || project.isCompleted) return NextResponse.json({ message: "Проєкт не знайдено або вже завершено" }, { status: 400 });
 
-      const fundAmt = amount || 5000;
-      const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
-      if (!budget || budget.treasury < fundAmt) return NextResponse.json({ message: "Недостатньо коштів у Казні!" }, { status: 400 });
+      const user = await db.user.findUnique({ where: { id: userId } });
+      const fundAmt = amount || 1000;
+      if (!user || user.balance < fundAmt) return NextResponse.json({ message: "Недостатньо власних коштів на балансі!" }, { status: 400 });
 
       const newFunding = project.currentFunding + fundAmt;
       const isCompleted = newFunding >= project.targetCost;
 
       await db.$transaction([
-        db.stateBudget.update({ where: { id: "singleton" }, data: { treasury: { decrement: fundAmt } } }),
+        db.user.update({ where: { id: userId }, data: { balance: { decrement: fundAmt } } }),
         db.stateProject.update({
           where: { id: projectId },
           data: { currentFunding: newFunding, isCompleted }
         })
       ]);
 
-      await db.presidentActionLog.create({
-        data: {
-          title: `🏗️ Фінансування Мега-Проєкту "${project.title}" (+${fundAmt.toLocaleString()} Dirt)`,
-          description: `Виділено ${fundAmt.toLocaleString()} Dirt у кошторис об'єкту. Прогрес: ${Math.round((newFunding / project.targetCost) * 100)}%`,
-          actionType: "PROJECT_STARTED",
-          amountSpent: fundAmt
-        }
-      });
-
-      return NextResponse.json({ message: `🏗️ Виділено ${fundAmt.toLocaleString()} Dirt на проєкт "${project.title}"!` });
+      return NextResponse.json({ message: `🏗️ Дякуємо! Ви внесли громадянський спонсорський внесок ${fundAmt.toLocaleString()} Dirt у об'єкт "${project.title}"!` });
     }
 
     // ⚖️ 8. ГОЛОСУВАННЯ ЗА ІМПІЧМЕНТ ПРЕЗИДЕНТА

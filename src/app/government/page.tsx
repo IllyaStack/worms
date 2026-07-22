@@ -245,14 +245,7 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#991b1b" }}>
                   {Math.round(budget?.defenseFund || 0).toLocaleString()} Dirt
                 </div>
-                <button
-                  className="btn"
-                  onClick={() => handlePostAction({ action: "ALLOCATE_BUDGET", budgetType: "DEFENSE", amount: 10000 }, "ALLOC_DEF")}
-                  disabled={actionLoading === "ALLOC_DEF"}
-                  style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}
-                >
-                  +10k у Оборону
-                </button>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
               </div>
 
               <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
@@ -260,14 +253,7 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#047857" }}>
                   {Math.round(budget?.miningFund || 0).toLocaleString()} Dirt
                 </div>
-                <button
-                  className="btn"
-                  onClick={() => handlePostAction({ action: "ALLOCATE_BUDGET", budgetType: "MINING", amount: 10000 }, "ALLOC_MIN")}
-                  disabled={actionLoading === "ALLOC_MIN"}
-                  style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}
-                >
-                  +10k у Майнінг
-                </button>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
               </div>
 
               <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
@@ -275,14 +261,7 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#6b21a8" }}>
                   {Math.round(budget?.socialFund || 0).toLocaleString()} Dirt
                 </div>
-                <button
-                  className="btn"
-                  onClick={() => handlePostAction({ action: "ALLOCATE_BUDGET", budgetType: "SOCIAL", amount: 10000 }, "ALLOC_SOC")}
-                  disabled={actionLoading === "ALLOC_SOC"}
-                  style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}
-                >
-                  +10k у Соціалку
-                </button>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
               </div>
 
               <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
@@ -290,64 +269,34 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#0284c7" }}>
                   {Math.round(budget?.reserveFund || 0).toLocaleString()} Dirt
                 </div>
-                <button
-                  className="btn"
-                  onClick={() => handlePostAction({ action: "ALLOCATE_BUDGET", budgetType: "RESERVE", amount: 10000 }, "ALLOC_RES")}
-                  disabled={actionLoading === "ALLOC_RES"}
-                  style={{ marginTop: "8px", fontSize: "0.75rem", padding: "4px 8px", width: "100%" }}
-                >
-                  +10k у Резерв
-                </button>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
               </div>
             </div>
           </div>
 
-          {/* Податковий Регулятор */}
+          {/* Чинні Податкові Ставки (Read-Only) */}
           <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "16px" }}>
-            <h3 style={{ margin: "0 0 1rem", color: "#000", fontWeight: "900" }}>🏷️ Податковий & Тарифний Регулятор Країни</h3>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "1.2rem" }}>
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: "bold", color: "#334155" }}>
-                  ⛏️ Податок на видобуток Dirt: <b>{miningTax}%</b>
-                </label>
-                <input
-                  type="range" min="0" max="10" step="0.5"
-                  value={miningTax} onChange={(e) => setMiningTax(Number(e.target.value))}
-                  style={{ width: "100%", marginTop: "6px" }}
-                />
+            <h3 style={{ margin: "0 0 0.5rem", color: "#000", fontWeight: "900" }}>🏷️ Чинні Державні Податкові Ставки & Мита</h3>
+            <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "0 0 1rem" }}>
+              Встановлюються Автономним ШІ-Президентом залежно від ідеології та макроекономічного стану країни. Громадяни можуть оцінювати ці рішення 👍/👎 у стрічці Дій.
+            </p>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "1rem" }}>
+              <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>⛏️ Податок на видобуток Dirt</div>
+                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.dirtMiningTax || 2.0}%</div>
               </div>
 
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: "bold", color: "#334155" }}>
-                  🤝 Торгове мито P2P ринку: <b>{tradeTax}%</b>
-                </label>
-                <input
-                  type="range" min="0" max="8" step="0.5"
-                  value={tradeTax} onChange={(e) => setTradeTax(Number(e.target.value))}
-                  style={{ width: "100%", marginTop: "6px" }}
-                />
+              <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🤝 Торгове мито P2P ринку</div>
+                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.p2pTradeTax || 1.5}%</div>
               </div>
 
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: "bold", color: "#334155" }}>
-                  🌍 Експортне мито FOREX ($/€): <b>{forexTax}%</b>
-                </label>
-                <input
-                  type="range" min="0" max="15" step="0.5"
-                  value={forexTax} onChange={(e) => setForexTax(Number(e.target.value))}
-                  style={{ width: "100%", marginTop: "6px" }}
-                />
+              <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🌍 Експортне мито FOREX ($/€)</div>
+                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.forexTax || 3.0}%</div>
               </div>
             </div>
-
-            <button
-              className="btn"
-              onClick={() => handlePostAction({ action: "SET_TAX_RATES", miningTax, tradeTax, forexTax }, "SET_TAX")}
-              disabled={actionLoading === "SET_TAX"}
-              style={{ marginTop: "1.2rem", fontWeight: "900" }}
-            >
-              🏷️ Зберегти та Затвердити нові Тарифи
-            </button>
           </div>
         </div>
       )}
@@ -387,11 +336,11 @@ export default function GovernmentPage() {
                   {!proj.isCompleted && (
                     <button
                       className="btn"
-                      onClick={() => handlePostAction({ action: "FUND_PROJECT", projectId: proj.id, amount: 10000 }, `FUND_${proj.id}`)}
+                      onClick={() => handlePostAction({ action: "FUND_PROJECT", projectId: proj.id, amount: 1000 }, `FUND_${proj.id}`)}
                       disabled={actionLoading === `FUND_${proj.id}`}
-                      style={{ width: "100%", fontSize: "0.85rem" }}
+                      style={{ width: "100%", fontSize: "0.85rem", fontWeight: "900" }}
                     >
-                      💰 Виділити 10,000 Dirt з Бюджету
+                      💰 Внести 1,000 Dirt (Громадянський Внесок)
                     </button>
                   )}
                 </div>
@@ -491,31 +440,26 @@ export default function GovernmentPage() {
       {activeTab === "EMERGENCY" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
           
-          {/* Оголошення Надзвичайного стану */}
+          {/* Стан безпеки країни */}
           <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "16px" }}>
-            <h3 style={{ margin: "0 0 0.8rem", color: "#000", fontWeight: "900" }}>🚨 Оголошення Надзвичайного чи Воєнного Стану</h3>
+            <h3 style={{ margin: "0 0 0.8rem", color: "#000", fontWeight: "900" }}>🚨 Поточний Стан Безпеки & Особливі Режими</h3>
             <p style={{ color: "#475569", fontSize: "0.88rem", margin: "0 0 1rem" }}>
-              Запроваджується Президентом у момент економічних криз або воєнних загроз для захисту фортець і банків на 60 хвилин.
+              Запроваджується Автономним ШІ-Президентом у момент економічних криз або воєнних загроз для захисту фортець і банків на 60 хвилин.
             </p>
 
-            <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-              <button
-                className="btn"
-                onClick={() => handlePostAction({ action: "DECLARE_EMERGENCY", emergencyType: "ECONOMIC" }, "EMERG_ECO")}
-                disabled={actionLoading === "EMERG_ECO"}
-                style={{ background: "#fef3c7", color: "#b45309", border: "1px solid #b45309", fontWeight: "900" }}
-              >
-                ⚠️ Запровадити Надзвичайний Економічний Стан
-              </button>
-
-              <button
-                className="btn"
-                onClick={() => handlePostAction({ action: "DECLARE_EMERGENCY", emergencyType: "MARTIAL" }, "EMERG_WAR")}
-                disabled={actionLoading === "EMERG_WAR"}
-                style={{ background: "#ffe4e6", color: "#be123c", border: "1px solid #be123c", fontWeight: "900" }}
-              >
-                🚨 Запровадити Воєнний Стан у Секторах
-              </button>
+            <div style={{ padding: "1rem", borderRadius: "12px", background: budget?.emergencyState ? "#ffe4e6" : "#dcfce7", border: budget?.emergencyState ? "1px solid #be123c" : "1px solid #15803d" }}>
+              <div style={{ fontWeight: "900", fontSize: "1.1rem", color: budget?.emergencyState ? "#be123c" : "#15803d" }}>
+                {budget?.emergencyState === "MARTIAL"
+                  ? "🚨 ВОЄННИЙ СТАН (Запроваджено ШІ-Президентом)"
+                  : budget?.emergencyState === "ECONOMIC"
+                  ? "⚠️ НАДЗВИЧАЙНИЙ ЕКОНОМІЧНИЙ СТАН (Запроваджено ШІ-Президентом)"
+                  : "🟢 МИРНИЙ СТАН (Особливих режимів не введено)"}
+              </div>
+              <div style={{ fontSize: "0.82rem", color: "#475569", marginTop: "4px" }}>
+                {budget?.emergencyEndsAt
+                  ? `Діє до: ${new Date(budget.emergencyEndsAt).toLocaleString()}`
+                  : "Усі економічні та воєнні інститути працюють у штатному режимі."}
+              </div>
             </div>
           </div>
 
