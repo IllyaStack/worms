@@ -10,8 +10,15 @@ export async function GET() {
   try {
     await executeTickIfNeeded();
 
-    const session = await getServerSession(authOptions);
-    const userId = (session?.user as any)?.id;
+    let session = null;
+    let userId: string | null = null;
+    try {
+      session = await getServerSession(authOptions);
+      userId = (session?.user as any)?.id || null;
+    } catch (e) {
+      session = null;
+      userId = null;
+    }
 
     const [cb, state] = await Promise.all([
       prisma.centralBank.findUnique({ where: { id: "singleton" } }),
@@ -39,8 +46,9 @@ export async function GET() {
     });
 
     return NextResponse.json({ centralBank: cb, systemState: state, banks, myLoans, myBonds, cbReserveWorms });
-  } catch (error) {
-    return NextResponse.json({ message: "Error" }, { status: 500 });
+  } catch (error: any) {
+    console.error("BANK GET ERROR:", error);
+    return NextResponse.json({ message: error?.message || "Error" }, { status: 500 });
   }
 }
 
