@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { executeTickIfNeeded } from "@/lib/tickEngine";
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    await executeTickIfNeeded();
+
     const session = await getServerSession(authOptions);
     const userId = (session?.user as any)?.id;
 
@@ -49,6 +52,24 @@ export async function POST(req: Request) {
 
     const { action, amount, bankId, loanId } = await req.json();
 
+    if (action === "CLOSE_BANK") {
+      const bank = await prisma.bank.findUnique({ where: { id: bankId } });
+      if (!bank) {
+        return NextResponse.json({ message: "Банк не знайдено" }, { status: 404 });
+      }
+
+      if (bank.ownerId !== userId) {
+        return NextResponse.json({ message: "❌ Закрити банк може лише власник цього банку або Центральний Банк регулятором!" }, { status: 403 });
+      }
+
+      await prisma.bank.update({
+        where: { id: bankId },
+        data: { isClosedByCB: true }
+      });
+
+      return NextResponse.json({ message: `🛑 Банк "${bank.name}" успішно закрито власником.` });
+    }
+
     if (action === "BUY_BOND") {
       const bondAmount = Number(amount);
       if (!bondAmount || bondAmount < 500) {
@@ -60,7 +81,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ message: "Недостатньо коштів на балансі!" }, { status: 400 });
       }
 
-      const dueDate = new Date(Date.now() + 15 * 60 * 1000); // 15 хвилин термін
+      const dueDate = new Date(Date.now() + 15 * 60 * 1000);
 
       const bond = await prisma.$transaction(async (tx) => {
         await tx.user.update({
@@ -142,7 +163,7 @@ export async function POST(req: Request) {
 
       const repayAmount = Math.round(loan.amount * (1 + loan.interestRate / 100));
 
-      const result = await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx) => {
         const user = await tx.user.findUnique({ where: { id: userId } });
         if (!user || user.balance < repayAmount) {
           throw new Error(`Недостатньо коштів! Потрібно ${repayAmount} Dirt.`);

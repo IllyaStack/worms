@@ -429,17 +429,19 @@ export default function BankPage() {
                           </div>
                         </div>
 
-                        {/* Кнопка Регуляторного закриття Центральним Банком */}
-                        <div style={{ marginTop: "1rem" }}>
-                          <button
-                            className="btn btn-secondary"
-                            onClick={() => post({ action: "CLOSE_BANK", bankId: b.id })}
-                            disabled={submitting}
-                            style={{ width: "100%", padding: "6px", fontSize: "0.78rem", color: "#ff3355", border: "1px solid rgba(255,51,85,0.3)" }}
-                          >
-                            🛑 Закрити Банк (Примусове рішення ЦБ)
-                          </button>
-                        </div>
+                        {/* Кнопка закриття (Лише для власника цього банку) */}
+                        {b.ownerId === (session?.user as any)?.id && (
+                          <div style={{ marginTop: "1rem" }}>
+                            <button
+                              className="btn btn-secondary"
+                              onClick={() => post({ action: "CLOSE_BANK", bankId: b.id })}
+                              disabled={submitting}
+                              style={{ width: "100%", padding: "6px", fontSize: "0.78rem", color: "#ff3355", border: "1px solid rgba(255,51,85,0.3)" }}
+                            >
+                              🛑 Закрити Власний Банк
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

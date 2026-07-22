@@ -130,10 +130,10 @@ export default function MapPage() {
     <div className="container" style={{ width: "100%", maxWidth: "1100px", margin: "0 auto", padding: "1rem" }}>
       {/* Хедер */}
       <div style={{ marginBottom: "1.5rem" }}>
-        <h1 style={{ color: "#00ffaa", margin: 0, fontSize: "1.8rem", textShadow: "0 0 15px rgba(0,255,170,0.3)" }}>
+        <h1 style={{ color: "#000000", margin: 0, fontSize: "1.85rem", fontWeight: "900" }}>
           🗺️ Карта Секторів, Закріплення Гарнізону & Битви
         </h1>
-        <p style={{ color: "#cbd5e1", marginTop: "4px", fontSize: "0.92rem", fontWeight: "500" }}>
+        <p style={{ color: "#334155", marginTop: "4px", fontSize: "0.95rem", fontWeight: "600" }}>
           Закріплюйте черв'яків у сектори для посилення Оборони. При захопленні сектору всі черв'яки гарнізону переходять переможцю з 10 HP (+5 HP/хв відновлення).
         </p>
       </div>
@@ -146,39 +146,39 @@ export default function MapPage() {
           {/* 🪖 ІНФОРМАЦІЙНА ПАНЕЛЬ АРМІЇ ГРАВЦЯ */}
           <div className="glass-panel" style={{
             padding: "1.2rem 1.5rem",
-            background: "linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95))",
-            border: "2px solid #00ffaa",
+            background: "#ffffff",
+            border: "2px solid #00cc88",
             borderRadius: "18px",
-            boxShadow: "0 8px 25px rgba(0,255,170,0.15)"
+            boxShadow: "0 6px 20px rgba(0,0,0,0.08)"
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
               <div>
-                <b style={{ color: "#00ffaa", fontSize: "1.1rem" }}>🪖 Ваш Військовий Штаб & Стан Армії</b>
-                <div style={{ fontSize: "0.85rem", color: "#e2e8f0", marginTop: "2px", fontWeight: "500" }}>
-                  Коаліція: <b style={{ color: user?.coalition ? "#00ffaa" : "#aaa" }}>{user?.coalition?.name || "Не перебуває у коаліції"}</b>
+                <b style={{ color: "#000000", fontSize: "1.15rem", fontWeight: "900" }}>🪖 Ваш Військовий Штаб & Стан Армії</b>
+                <div style={{ fontSize: "0.88rem", color: "#334155", marginTop: "2px", fontWeight: "700" }}>
+                  Коаліція: <b style={{ color: user?.coalition ? "#047857" : "#64748b" }}>{user?.coalition?.name || "Не перебуває у коаліції"}</b>
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: "15px", flexWrap: "wrap", fontSize: "0.88rem", fontWeight: "bold" }}>
-                <div style={{ background: "rgba(255,0,85,0.18)", border: "1px solid #ff0055", padding: "6px 12px", borderRadius: "10px", color: "#ff3366" }}>
+              <div style={{ display: "flex", gap: "15px", flexWrap: "wrap", fontSize: "0.88rem", fontWeight: "900" }}>
+                <div style={{ background: "#fff1f2", border: "1px solid #ff0055", padding: "6px 12px", borderRadius: "10px", color: "#be123c" }}>
                   🗡️ Атака Армії: {armyTotalAtk} pts
                 </div>
-                <div style={{ background: "rgba(0,112,255,0.18)", border: "1px solid #0070ff", padding: "6px 12px", borderRadius: "10px", color: "#00d4ff" }}>
+                <div style={{ background: "#f0f9ff", border: "1px solid #0070ff", padding: "6px 12px", borderRadius: "10px", color: "#0369a1" }}>
                   🛡️ Захист Армії: {armyTotalDef} pts
                 </div>
-                <div style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.2)", padding: "6px 12px", borderRadius: "10px", color: "#fff" }}>
+                <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", padding: "6px 12px", borderRadius: "10px", color: "#0f172a" }}>
                   🪖 Всього черв'яків: {myWorms.length}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 🗺️ 4 ЗОНИ СЕКТОРІВ */}
+          {/* 🗺️ 4 ЗОНИ СЕКТОРІВ В ЧОРНОМУ КОЛЬОРІ */}
           {zones.map(zone => {
             const zoneSectors = sectors.filter(s => s.code.startsWith(zone.prefix));
             return (
               <div key={zone.prefix}>
-                <h3 style={{ margin: "0 0 12px", fontSize: "1.1rem", color: "#fff" }}>{zone.title}</h3>
+                <h3 style={{ margin: "0 0 12px", fontSize: "1.2rem", color: "#000000", fontWeight: "900" }}>{zone.title}</h3>
                 <div style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
@@ -193,19 +193,19 @@ export default function MapPage() {
                     const totalGarrisonAtk = garrisonWorms.reduce((s: number, w: any) => s + (w.hp >= 30 ? w.atk : 0), 0);
 
                     let statusBadge = (
-                      <span style={{ fontSize: "0.75rem", background: "rgba(0,112,255,0.25)", color: "#00d4ff", padding: "3px 10px", borderRadius: "8px", fontWeight: "bold" }}>
+                      <span style={{ fontSize: "0.75rem", background: "#e0f2fe", color: "#0369a1", padding: "3px 10px", borderRadius: "8px", fontWeight: "900" }}>
                         🛡️ Вільна Земля
                       </span>
                     );
                     if (isMine) {
                       statusBadge = (
-                        <span style={{ fontSize: "0.75rem", background: "rgba(0,255,170,0.25)", color: "#00ffaa", padding: "3px 10px", borderRadius: "8px", fontWeight: "bold" }}>
+                        <span style={{ fontSize: "0.75rem", background: "#d1fae5", color: "#047857", padding: "3px 10px", borderRadius: "8px", fontWeight: "900" }}>
                           🟢 ВАША ТЕРИТОРІЯ
                         </span>
                       );
                     } else if (isEnemy) {
                       statusBadge = (
-                        <span style={{ fontSize: "0.75rem", background: "rgba(255,0,85,0.25)", color: "#ff3366", padding: "3px 10px", borderRadius: "8px", fontWeight: "bold" }}>
+                        <span style={{ fontSize: "0.75rem", background: "#ffe4e6", color: "#be123c", padding: "3px 10px", borderRadius: "8px", fontWeight: "900" }}>
                           ⚔️ ВОРОЖИЙ СЕКТОР
                         </span>
                       );
@@ -217,42 +217,43 @@ export default function MapPage() {
                         className="glass-panel"
                         style={{
                           padding: "1.3rem",
-                          border: `2px solid ${isMine ? "#00ffaa" : isEnemy ? "#ff0055" : "rgba(255,255,255,0.15)"}`,
-                          background: isMine ? "rgba(0, 255, 170, 0.08)" : isEnemy ? "rgba(255, 0, 85, 0.08)" : "rgba(15, 23, 42, 0.85)",
+                          border: `2px solid ${isMine ? "#00cc88" : isEnemy ? "#ff0055" : "rgba(0,0,0,0.15)"}`,
+                          background: isMine ? "#e6fff5" : isEnemy ? "#fff1f2" : "#ffffff",
                           borderRadius: "18px",
                           display: "flex",
                           flexDirection: "column",
-                          justifyContent: "space-between"
+                          justifyContent: "space-between",
+                          boxShadow: "0 4px 15px rgba(0,0,0,0.06)"
                         }}
                       >
                         <div>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-                            <span style={{ fontSize: "0.8rem", color: "#e2e8f0", fontWeight: "bold" }}>{sec.code}</span>
+                            <span style={{ fontSize: "0.85rem", color: "#000000", fontWeight: "900" }}>{sec.code}</span>
                             {getTypeBadge(sec.type)}
                           </div>
 
-                          <h4 style={{ margin: "0 0 0.4rem", fontSize: "1.15rem", color: "#fff", fontWeight: "800" }}>{sec.name}</h4>
+                          <h4 style={{ margin: "0 0 0.4rem", fontSize: "1.2rem", color: "#000000", fontWeight: "900" }}>{sec.name}</h4>
                           <div style={{ marginBottom: "0.6rem" }}>{statusBadge}</div>
 
-                          <div style={{ fontSize: "0.85rem", color: "#ffd700", fontWeight: "bold", marginBottom: "0.6rem" }}>
+                          <div style={{ fontSize: "0.88rem", color: "#b45309", fontWeight: "900", marginBottom: "0.6rem" }}>
                             🎁 {sec.bonusText}
                           </div>
 
-                          <div style={{ fontSize: "0.85rem", color: "#ffffff", display: "flex", flexDirection: "column", gap: "4px" }}>
-                            <div>Володар: <b style={{ color: sec.coalition ? "#00ffaa" : "#e2e8f0" }}>{sec.coalition?.name || "🛡️ Без господаря"}</b></div>
-                            <div>Базовий Захист: <b style={{ color: "#00d4ff" }}>🛡️ {sec.fortification} DEF</b></div>
-                            <div>Гарнізон (Черв'яки): <b style={{ color: "#ff0055" }}>🪱 {garrisonWorms.length} бійців (+{totalGarrisonDef} DEF / +{totalGarrisonAtk} ATK)</b></div>
+                          <div style={{ fontSize: "0.88rem", color: "#000000", fontWeight: "800", display: "flex", flexDirection: "column", gap: "4px" }}>
+                            <div>Володар: <b style={{ color: sec.coalition ? "#047857" : "#475569", fontWeight: "900" }}>{sec.coalition?.name || "🛡️ Без господаря"}</b></div>
+                            <div>Базовий Захист: <b style={{ color: "#0369a1", fontWeight: "900" }}>🛡️ {sec.fortification} DEF</b></div>
+                            <div>Гарнізон (Черв'яки): <b style={{ color: "#be123c", fontWeight: "900" }}>🪱 {garrisonWorms.length} бійців (+{totalGarrisonDef} DEF / +{totalGarrisonAtk} ATK)</b></div>
                           </div>
 
                           {/* Список загіну у секторі з ХП барчиком */}
                           {garrisonWorms.length > 0 && (
-                            <div style={{ marginTop: "8px", background: "rgba(0,0,0,0.4)", padding: "8px", borderRadius: "10px", fontSize: "0.78rem" }}>
-                              <b style={{ color: "#e2e8f0" }}>Бійці гарнізону:</b>
+                            <div style={{ marginTop: "8px", background: "rgba(0,0,0,0.06)", padding: "8px", borderRadius: "10px", fontSize: "0.8rem", color: "#000000" }}>
+                              <b style={{ color: "#000000", fontWeight: "900" }}>Бійці гарнізону:</b>
                               <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "4px" }}>
                                 {garrisonWorms.map((gw: any) => (
-                                  <div key={gw.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#fff" }}>
+                                  <div key={gw.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#000000", fontWeight: "800" }}>
                                     <span>{gw.name} ({gw.owner?.username || 'Боєць'})</span>
-                                    <span style={{ color: gw.hp < 30 ? "#ff0055" : "#00ffaa", fontWeight: "bold" }}>
+                                    <span style={{ color: gw.hp < 30 ? "#be123c" : "#047857", fontWeight: "900" }}>
                                       ❤️ {gw.hp || 100}/{gw.maxHp || 100} HP {gw.hp < 30 ? "[ПОРАНЕНИЙ]" : ""}
                                     </span>
                                   </div>
@@ -267,7 +268,7 @@ export default function MapPage() {
                             <button
                               className="btn"
                               onClick={() => setStationModalSector(sec)}
-                              style={{ padding: "8px", fontSize: "0.82rem", background: "#00ffaa", color: "#000", fontWeight: "bold" }}
+                              style={{ padding: "8px", fontSize: "0.85rem", background: "#00cc88", color: "#ffffff", fontWeight: "900" }}
                             >
                               🛡️ Закріпити / Управління Гарнізоном
                             </button>
@@ -281,10 +282,10 @@ export default function MapPage() {
                               style={{
                                 width: "100%",
                                 padding: "8px",
-                                fontSize: "0.85rem",
+                                fontSize: "0.88rem",
                                 background: isEnemy ? "#ff0055" : "var(--primary)",
-                                color: "#fff",
-                                fontWeight: "bold",
+                                color: "#ffffff",
+                                fontWeight: "900",
                                 border: "none"
                               }}
                             >
@@ -309,19 +310,19 @@ export default function MapPage() {
             }}>
               <div className="glass-panel" style={{
                 width: "100%", maxWidth: "540px", padding: "1.8rem", borderRadius: "24px",
-                border: "2px solid #00ffaa", background: "rgba(15, 23, 42, 0.98)", color: "#fff"
+                border: "2px solid #00cc88", background: "#ffffff", color: "#000000"
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
                   <div>
-                    <h3 style={{ margin: 0, color: "#00ffaa", fontSize: "1.2rem" }}>🛡️ Гарнізон Сектора: {stationModalSector.name}</h3>
-                    <span style={{ fontSize: "0.8rem", color: "#cbd5e1" }}>Закріпіть своїх черв'яків для захисту та посилення території</span>
+                    <h3 style={{ margin: 0, color: "#000000", fontSize: "1.25rem", fontWeight: "900" }}>🛡️ Гарнізон Сектора: {stationModalSector.name}</h3>
+                    <span style={{ fontSize: "0.82rem", color: "#334155", fontWeight: "700" }}>Закріпіть своїх черв'яків для захисту та посилення території</span>
                   </div>
-                  <button onClick={() => setStationModalSector(null)} style={{ background: "none", border: "none", color: "#aaa", fontSize: "1.4rem", cursor: "pointer" }}>✕</button>
+                  <button onClick={() => setStationModalSector(null)} style={{ background: "none", border: "none", color: "#000", fontSize: "1.4rem", cursor: "pointer", fontWeight: "bold" }}>✕</button>
                 </div>
 
                 <div style={{ maxHeight: "300px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px", marginBottom: "1.2rem" }}>
                   {myWorms.length === 0 ? (
-                    <div style={{ textAlign: "center", color: "#aaa", fontSize: "0.85rem" }}>У вас немає черв'яків у власності!</div>
+                    <div style={{ textAlign: "center", color: "#64748b", fontSize: "0.85rem", fontWeight: "bold" }}>У вас немає черв'яків у власності!</div>
                   ) : (
                     myWorms.map((w: any) => {
                       const isStationedHere = w.stationedSectorId === stationModalSector.id;
@@ -333,16 +334,16 @@ export default function MapPage() {
                           style={{
                             padding: "10px 14px",
                             borderRadius: "12px",
-                            border: `1px solid ${isStationedHere ? "#00ffaa" : "rgba(255,255,255,0.15)"}`,
-                            background: isStationedHere ? "rgba(0, 255, 170, 0.15)" : "rgba(255,255,255,0.03)",
+                            border: `1px solid ${isStationedHere ? "#00cc88" : "rgba(0,0,0,0.12)"}`,
+                            background: isStationedHere ? "#e6fff5" : "#f8fafc",
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "center"
                           }}
                         >
                           <div>
-                            <b style={{ color: "#fff" }}>{w.name}</b> (Lvl {w.level})
-                            <div style={{ fontSize: "0.78rem", color: "#cbd5e1" }}>
+                            <b style={{ color: "#000000", fontWeight: "900" }}>{w.name}</b> (Lvl {w.level})
+                            <div style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "700" }}>
                               🗡️ ATK: {w.atk} | 🛡️ DEF: {w.def} | ❤️ HP: {w.hp || 100}/{w.maxHp || 100}
                             </div>
                           </div>
@@ -351,17 +352,17 @@ export default function MapPage() {
                             <button
                               onClick={() => handleUnstationWorm(w.id)}
                               disabled={stationing}
-                              style={{ background: "#ff0055", color: "#fff", border: "none", padding: "6px 12px", borderRadius: "8px", fontWeight: "bold", fontSize: "0.78rem", cursor: "pointer" }}
+                              style={{ background: "#ff0055", color: "#fff", border: "none", padding: "6px 12px", borderRadius: "8px", fontWeight: "900", fontSize: "0.8rem", cursor: "pointer" }}
                             >
                               🔓 Забрати
                             </button>
                           ) : isStationedElsewhere ? (
-                            <span style={{ fontSize: "0.75rem", color: "#aaa" }}>В іншому секторі</span>
+                            <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: "bold" }}>В іншому секторі</span>
                           ) : (
                             <button
                               onClick={() => handleStationWorm(w.id, stationModalSector.id)}
                               disabled={stationing}
-                              style={{ background: "#00ffaa", color: "#000", border: "none", padding: "6px 12px", borderRadius: "8px", fontWeight: "bold", fontSize: "0.78rem", cursor: "pointer" }}
+                              style={{ background: "#00cc88", color: "#fff", border: "none", padding: "6px 12px", borderRadius: "8px", fontWeight: "900", fontSize: "0.8rem", cursor: "pointer" }}
                             >
                               🛡️ Закріпити
                             </button>
@@ -372,7 +373,7 @@ export default function MapPage() {
                   )}
                 </div>
 
-                <button className="btn btn-secondary" onClick={() => setStationModalSector(null)} style={{ width: "100%" }}>Закрити</button>
+                <button className="btn btn-secondary" onClick={() => setStationModalSector(null)} style={{ width: "100%", fontWeight: "900" }}>Закрити</button>
               </div>
             </div>
           )}
@@ -386,27 +387,27 @@ export default function MapPage() {
             }}>
               <div className="glass-panel" style={{
                 width: "100%", maxWidth: "520px", padding: "1.8rem", borderRadius: "24px",
-                border: "2px solid var(--primary)", background: "rgba(15, 23, 42, 0.98)", color: "#fff"
+                border: "2px solid var(--primary)", background: "#ffffff", color: "#000000"
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
                   <div>
-                    <h3 style={{ margin: 0, color: "var(--primary)", fontSize: "1.2rem" }}>⚔️ Штурмовий Загін: {selectedSector.name}</h3>
-                    <span style={{ fontSize: "0.8rem", color: "#cbd5e1" }}>Загальна Оборона Ворога: 🛡️ {targetDefenseForce} DEF</span>
+                    <h3 style={{ margin: 0, color: "#000000", fontSize: "1.25rem", fontWeight: "900" }}>⚔️ Штурмовий Загін: {selectedSector.name}</h3>
+                    <span style={{ fontSize: "0.82rem", color: "#334155", fontWeight: "700" }}>Загальна Оборона Ворога: 🛡️ {targetDefenseForce} DEF</span>
                   </div>
-                  <button onClick={() => setSelectedSector(null)} style={{ background: "none", border: "none", color: "#aaa", fontSize: "1.4rem", cursor: "pointer" }}>✕</button>
+                  <button onClick={() => setSelectedSector(null)} style={{ background: "none", border: "none", color: "#000", fontSize: "1.4rem", cursor: "pointer", fontWeight: "bold" }}>✕</button>
                 </div>
 
                 {/* Рахунковий метр шансів битви */}
                 <div style={{
-                  background: isWinningOdds ? "rgba(0, 255, 170, 0.15)" : "rgba(255, 0, 85, 0.15)",
-                  border: `1px solid ${isWinningOdds ? "#00ffaa" : "#ff0055"}`,
+                  background: isWinningOdds ? "#e6fff5" : "#ffe4e6",
+                  border: `2px solid ${isWinningOdds ? "#00cc88" : "#ff0055"}`,
                   padding: "10px 14px", borderRadius: "14px", marginBottom: "1rem", textAlign: "center"
                 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", fontWeight: "bold" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.88rem", fontWeight: "900", color: "#000000" }}>
                     <span>🗡️ Атака Загону: {squadAttackForce.toFixed(0)}</span>
                     <span>🛡️ Захист Сектора + Гарнізон: {targetDefenseForce}</span>
                   </div>
-                  <div style={{ fontSize: "0.82rem", marginTop: "4px", color: isWinningOdds ? "#00ffaa" : "#ff3366", fontWeight: "bold" }}>
+                  <div style={{ fontSize: "0.85rem", marginTop: "4px", color: isWinningOdds ? "#047857" : "#be123c", fontWeight: "900" }}>
                     {selectedWormIds.length === 0
                       ? "⚠️ Виберіть бійців для оцінки шансів"
                       : isWinningOdds
@@ -416,13 +417,13 @@ export default function MapPage() {
                 </div>
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                  <span style={{ fontSize: "0.82rem", color: "#cbd5e1" }}>Обрано бійців: <b>{selectedWormIds.length}</b></span>
+                  <span style={{ fontSize: "0.85rem", color: "#000000", fontWeight: "800" }}>Обрано бійців: <b>{selectedWormIds.length}</b></span>
                   <button
                     onClick={() => {
                       if (selectedWormIds.length === myWorms.length) setSelectedWormIds([]);
                       else setSelectedWormIds(myWorms.map((w: any) => w.id));
                     }}
-                    style={{ background: "rgba(0,112,255,0.2)", border: "1px solid var(--primary)", color: "var(--primary)", borderRadius: "8px", padding: "4px 10px", fontSize: "0.78rem", fontWeight: "bold", cursor: "pointer" }}
+                    style={{ background: "rgba(0,112,255,0.12)", border: "1px solid var(--primary)", color: "var(--primary)", borderRadius: "8px", padding: "4px 10px", fontSize: "0.8rem", fontWeight: "900", cursor: "pointer" }}
                   >
                     {selectedWormIds.length === myWorms.length ? "Очистити вибір" : "⚡ Вибрати Усіх Бійців"}
                   </button>
@@ -431,7 +432,7 @@ export default function MapPage() {
                 {/* Список бійців */}
                 <div style={{ maxHeight: "200px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "8px", marginBottom: "1.2rem" }}>
                   {myWorms.length === 0 ? (
-                    <div style={{ textAlign: "center", color: "#aaa", fontSize: "0.85rem" }}>У вас немає черв'яків для атаки!</div>
+                    <div style={{ textAlign: "center", color: "#64748b", fontSize: "0.85rem", fontWeight: "bold" }}>У вас немає черв'яків для атаки!</div>
                   ) : (
                     myWorms.map((w: any) => {
                       const selected = selectedWormIds.includes(w.id);
@@ -442,8 +443,8 @@ export default function MapPage() {
                           style={{
                             padding: "8px 12px",
                             borderRadius: "12px",
-                            border: `1px solid ${selected ? "#00ffaa" : "rgba(255,255,255,0.15)"}`,
-                            background: selected ? "rgba(0, 255, 170, 0.15)" : "rgba(255,255,255,0.03)",
+                            border: `1px solid ${selected ? "#00cc88" : "rgba(0,0,0,0.12)"}`,
+                            background: selected ? "#e6fff5" : "#f8fafc",
                             cursor: "pointer",
                             display: "flex",
                             justifyContent: "space-between",
@@ -451,8 +452,8 @@ export default function MapPage() {
                           }}
                         >
                           <div>
-                            <b style={{ color: "#fff" }}>{w.name}</b> (Lvl {w.level})
-                            <div style={{ fontSize: "0.78rem", color: "#cbd5e1" }}>
+                            <b style={{ color: "#000000", fontWeight: "900" }}>{w.name}</b> (Lvl {w.level})
+                            <div style={{ fontSize: "0.8rem", color: "#334155", fontWeight: "700" }}>
                               🗡️ ATK: {w.atk} | 🛡️ DEF: {w.def} | ❤️ HP: {w.hp || 100}/{w.maxHp || 100}
                             </div>
                           </div>
@@ -464,8 +465,8 @@ export default function MapPage() {
                 </div>
 
                 <div style={{ display: "flex", gap: "10px" }}>
-                  <button className="btn btn-secondary" onClick={() => setSelectedSector(null)} style={{ flex: 1 }}>Скасувати</button>
-                  <button className="btn" onClick={handleAttack} disabled={attacking || selectedWormIds.length === 0} style={{ flex: 1, background: "#ff0055", color: "#fff", border: "none", fontWeight: "bold" }}>
+                  <button className="btn btn-secondary" onClick={() => setSelectedSector(null)} style={{ flex: 1, fontWeight: "900" }}>Скасувати</button>
+                  <button className="btn" onClick={handleAttack} disabled={attacking || selectedWormIds.length === 0} style={{ flex: 1, background: "#ff0055", color: "#fff", border: "none", fontWeight: "900" }}>
                     🚀 Розпочати Штурм!
                   </button>
                 </div>

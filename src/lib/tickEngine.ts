@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { Rarity } from "@/generated/prisma/client";
 
 let isTicking = false;
 let lastMarketSpawnTime = 0;
@@ -52,7 +53,7 @@ export async function spawnMarketWormsIfNeeded() {
 }
 
 export async function executeTickIfNeeded() {
-  // Спавн ринку черв'яків перевіряється при кожному виклику (кожні 15 секунд)
+  // Постійний спавн черв'яків на ринку (кожні 15 секунд)
   await spawnMarketWormsIfNeeded();
 
   if (isTicking) return;
@@ -75,6 +76,8 @@ export async function executeTickIfNeeded() {
 
     // 1. Оновлення курсів USD / EUR
     const state = await prisma.systemState.findUnique({ where: { id: "singleton" } });
+    const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
+
     const activeWorms = await prisma.worm.findMany({ where: { ownerId: { not: null } } });
     const totalSupplyRate = activeWorms.reduce((acc, w) => acc + w.hashRate, 0);
 
@@ -140,7 +143,72 @@ export async function executeTickIfNeeded() {
       }
     });
 
-    // 3. РЕГЕНЕРАЦІЯ ХП ЧЕРВ'ЯКІВ (+5 HP щохвилини) & НАРАХУВАННЯ DIRT
+    // 3. 🏦 АКТИВНА МОНЕТАРНА ПОЛІТИКА ЦЕНТРАЛЬНОГО БАНКУ (Оновлення ЦБ)
+    if (cb) {
+      let newKeyRate = cb.keyRate;
+      let qeActive = cb.qeActive;
+      let bailoutDelta = 0;
+
+      const TARGET_KEY_RATE = 5.0;
+
+      if (smoothedInflation > 3.0) {
+        const hike = Math.min(1.0, (smoothedInflation - 3.0) * 0.25);
+        newKeyRate = Math.min(20.0, newKeyRate + hike);
+        qeActive = false;
+      } else if (smoothedInflation < 1.5) {
+        const cut = Math.min(0.8, Math.max(0.2, (newKeyRate - TARGET_KEY_RATE) * 0.1));
+        newKeyRate = Math.max(TARGET_KEY_RATE, newKeyRate - cut);
+        qeActive = smoothedInflation < -0.5;
+      } else {
+        if (newKeyRate > TARGET_KEY_RATE) newKeyRate = Math.max(TARGET_KEY_RATE, newKeyRate - 0.2);
+        else if (newKeyRate < TARGET_KEY_RATE) newKeyRate = Math.min(TARGET_KEY_RATE, newKeyRate + 0.2);
+        qeActive = false;
+      }
+
+      // Податок на розкіш (> 50,000 Dirt)
+      const richUsers = await prisma.user.findMany({ where: { balance: { gt: 50000 } } });
+      for (const ru of richUsers) {
+        const tax = Math.round(ru.balance * 0.015 * 100) / 100;
+        if (tax > 0) {
+          await prisma.user.update({ where: { id: ru.id }, data: { balance: { decrement: tax } } });
+          bailoutDelta += tax;
+        }
+      }
+
+      // Прострочені кредити
+      const expiredLoans = await prisma.loan.findMany({
+        where: { dueDate: { lt: new Date() } },
+        include: { user: { include: { worms: { orderBy: { level: 'asc' }, take: 1 } } } }
+      });
+
+      for (const loan of expiredLoans) {
+        if (loan.user.worms.length > 0) {
+          const wormToSeize = loan.user.worms[0];
+          await prisma.worm.update({
+            where: { id: wormToSeize.id },
+            data: { ownerId: null, isForSale: true, price: Math.round(loan.amount * 1.2) }
+          });
+        }
+        await prisma.loan.delete({ where: { id: loan.id } });
+      }
+
+      const allUsersForM2 = await prisma.user.findMany({ select: { balance: true } });
+      const totalUserMoney = allUsersForM2.reduce((s, u) => s + u.balance, 0);
+      const newBailoutFund = Math.max(0, cb.bailoutFund + bailoutDelta);
+      const newGdp = Math.round(totalSupplyRate * 120 + totalUserMoney * 0.4 + newBailoutFund);
+
+      await prisma.centralBank.update({
+        where: { id: "singleton" },
+        data: {
+          keyRate: Math.round(newKeyRate * 100) / 100,
+          bailoutFund: newBailoutFund,
+          gdp: newGdp,
+          qeActive
+        }
+      });
+    }
+
+    // 4. РЕГЕНЕРАЦІЯ ХП ЧЕРВ'ЯКІВ (+5 HP щохвилини) & НАРАХУВАННЯ DIRT
     const activeUsers = await prisma.user.findMany({
       include: { worms: { include: { equipment: true } }, coalition: true }
     });
@@ -195,7 +263,7 @@ export async function executeTickIfNeeded() {
       }
     }
 
-    // 4. ГЕНЕРАЦІЯ НОВИН ДЛЯ ГАЗЕТ
+    // 5. ГЕНЕРАЦІЯ НОВИН ДЛЯ ГАЗЕТ
     const allPapers = await prisma.newspaper.findMany({ where: { isClosed: false } });
     if (allPapers.length > 0 && Math.random() < 0.4) {
       const paper = allPapers[Math.floor(Math.random() * allPapers.length)];
