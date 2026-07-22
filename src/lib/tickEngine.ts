@@ -367,14 +367,27 @@ export async function executeTickIfNeeded() {
       else if (activeDecree.effectType === "ECO_TAX") decreeMultiplier = activeDecree.effectValue;
     }
 
+    const stateBudget = await prisma.stateBudget.findUnique({ where: { id: "singleton" } });
+    const miningTaxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
     const coalitionBonus = u.coalition ? 1.05 : 1.0;
-    const tickProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * decreeMultiplier * 100) / 100;
 
-      if (tickProfit > 0) {
-        await prisma.user.update({
-          where: { id: u.id },
-          data: { balance: { increment: tickProfit } }
-        });
+    const grossProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * decreeMultiplier * 100) / 100;
+    const taxAmount = Math.round(grossProfit * miningTaxRate * 100) / 100;
+    const netProfit = Math.round((grossProfit - taxAmount) * 100) / 100;
+
+      if (netProfit > 0) {
+        await prisma.$transaction([
+          prisma.user.update({
+            where: { id: u.id },
+            data: { balance: { increment: netProfit } }
+          }),
+          ...(taxAmount > 0 ? [
+            prisma.stateBudget.update({
+              where: { id: "singleton" },
+              data: { treasury: { increment: taxAmount } }
+            })
+          ] : [])
+        ]);
       }
     }
 

@@ -20,9 +20,10 @@ export async function GET() {
       userId = null;
     }
 
-    const [cb, state] = await Promise.all([
+    const [cb, state, cbState] = await Promise.all([
       prisma.centralBank.findUnique({ where: { id: "singleton" } }),
-      prisma.systemState.findUnique({ where: { id: "singleton" } })
+      prisma.systemState.findUnique({ where: { id: "singleton" } }),
+      (prisma as any).cbState.findUnique({ where: { id: "singleton" } })
     ]);
 
     const banks = await prisma.bank.findMany({
@@ -45,7 +46,9 @@ export async function GET() {
       orderBy: { hashRate: 'desc' }
     });
 
-    return NextResponse.json({ centralBank: cb, systemState: state, banks, myLoans, myBonds, cbReserveWorms });
+    const synchronizedCb = cb ? { ...cb, keyRate: cbState?.keyRate ?? cb.keyRate } : cb;
+
+    return NextResponse.json({ centralBank: synchronizedCb, systemState: state, banks, myLoans, myBonds, cbReserveWorms });
   } catch (error: any) {
     console.error("BANK GET ERROR:", error);
     return NextResponse.json({ message: error?.message || "Error" }, { status: 500 });

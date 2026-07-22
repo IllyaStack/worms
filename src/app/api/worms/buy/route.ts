@@ -15,17 +15,38 @@ export async function POST(req: Request) {
 
     const result = await prisma.$transaction(async (tx) => {
       const worm = await tx.worm.findUnique({ where: { id: wormId } });
-      if (!worm || !worm.isForSale || worm.ownerId) throw new Error("Черв'як недоступний для покупки");
+      if (!worm || !worm.isForSale) throw new Error("Черв'як недоступний для покупки");
       if (!worm.price) throw new Error("Черв'як не має ціни");
 
       const user = await tx.user.findUnique({ where: { id: userId } });
       if (!user || user.balance < worm.price) throw new Error("Недостатньо коштів на балансі");
 
-      // Віднімаємо баланс
+      const stateBudget = await (tx as any).stateBudget.findUnique({ where: { id: "singleton" } });
+      const p2pTaxRate = (stateBudget?.p2pTradeTax || 1.5) / 100;
+
+      const isP2P = Boolean(worm.ownerId);
+      const taxAmount = isP2P ? Math.round(worm.price * p2pTaxRate * 100) / 100 : 0;
+      const sellerAmount = worm.price - taxAmount;
+
+      // Віднімаємо баланс у покупця
       await tx.user.update({
         where: { id: userId },
         data: { balance: { decrement: worm.price } }
       });
+
+      // Якщо це P2P угода між гравцями — зараховуємо кошти продавцю за вирахуванням мита, а мито надсилаємо в Казну!
+      if (isP2P && worm.ownerId) {
+        await tx.user.update({
+          where: { id: worm.ownerId },
+          data: { balance: { increment: sellerAmount } }
+        });
+        if (taxAmount > 0) {
+          await (tx as any).stateBudget.update({
+            where: { id: "singleton" },
+            data: { treasury: { increment: taxAmount } }
+          });
+        }
+      }
 
       // Передаємо черв'яка користувачу
       const updatedWorm = await tx.worm.update({

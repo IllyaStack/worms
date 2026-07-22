@@ -38,7 +38,9 @@ export default function CentralBankDashboardPage() {
   return (
     <div className="container" style={{ width: "100%", maxWidth: "1100px", margin: "0 auto", padding: "1rem" }}>
       
-      {/* 🏛️ ВЕЛИКА ШАПКА ЦЕНТРАЛЬНОГО БАНКУ */}
+      <a href="/bank" className="btn btn-secondary" style={{ marginBottom: "1.2rem", display: "inline-block", fontSize: "0.85rem", fontWeight: "bold" }}>
+        ← Повернутися до Головної Сторінки Банку
+      </a>
       <div className="glass-panel" style={{ padding: "2rem", background: "#ffffff", border: "2px solid #0070ff", borderRadius: "20px", marginBottom: "1.8rem" }}>
         <div style={{ display: "flex", gap: "1.5rem", alignItems: "center", flexWrap: "wrap" }}>
           <div style={{

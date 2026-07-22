@@ -8,9 +8,9 @@ export async function ensureCbState() {
     update: {},
     create: {
       id: "singleton",
-      usdReserves: 500000,
-      eurReserves: 400000,
-      goldReserves: 1000000,
+      usdReserves: 0,
+      eurReserves: 0,
+      goldReserves: 0,
       keyRate: 7.5,
       targetInflation: 2.0,
       rrrPercentage: 10.0,
@@ -30,7 +30,6 @@ export async function processCentralBankTick() {
     const targetInflation = cb.targetInflation || 2.0;
 
     // 1. 📈 РОЗРАХУНОК ОБЛІКОВОЇ СТАВКИ ЗА ПРАВИЛОМ ТЕЙЛОРА (Taylor Rule)
-    // KeyRate = Base (5.0%) + 1.5 * (Inflation - Target)
     const baseRate = 5.0;
     const inflationGap = inflation - targetInflation;
     const calculatedKeyRate = Math.min(25.0, Math.max(1.0, Math.round((baseRate + 1.5 * inflationGap) * 10) / 10));
@@ -40,20 +39,6 @@ export async function processCentralBankTick() {
         where: { id: "singleton" },
         data: { keyRate: calculatedKeyRate }
       });
-
-      // Логування в газети або новини
-      await db.newspaper.updateMany({
-        where: { isOfficial: true },
-        data: {
-          articles: {
-            create: {
-              title: `🏛️ ЦБ оновив Облікову Ставку до ${calculatedKeyRate}%`,
-              content: `Центральний Банк застосував монетарне правило Тейлора: у зв'язку з інфляцією ${inflation.toFixed(1)}%, облікову ставку встановлено на рівні ${calculatedKeyRate}%.`,
-              fakeRatio: 0.0
-            }
-          }
-        }
-      }).catch(() => {});
     }
 
     // 2. 📊 ОБЛІК ГРОШОВИХ АГРЕГАТІВ M0, M1, M2
@@ -70,14 +55,14 @@ export async function processCentralBankTick() {
       data: { m0, m1, m2, inflation }
     });
 
-    // 3. 💱 ВАЛЮТНІ ІНТЕРВЕНЦІЇ ЦБ НА FOREX
+    // 3. 💱 ДВОФАКТОРНІ ВАЛЮТНІ ІНТЕРВЕНЦІЇ ЦБ (USD & EUR)
     const currentUsd = system.usdRate;
-    const TARGET_USD = 40.0;
+    const currentEur = system.eurRate || 42.0;
 
-    if (currentUsd > 42.0 && cb.usdReserves >= 10000) {
-      // Девальвація Dirt -> ЦБ продає USD для збиття курсу
-      const sellAmount = 10000;
-      const newUsdRate = Math.max(38.0, currentUsd - 0.8);
+    // 💵 USD Інтервенції
+    if (currentUsd > 42.0 && cb.usdReserves >= 500) {
+      const sellAmount = Math.min(5000, cb.usdReserves);
+      const newUsdRate = Math.max(38.0, currentUsd - 0.5);
 
       await db.$transaction([
         db.cbState.update({
@@ -97,34 +82,36 @@ export async function processCentralBankTick() {
             currency: "USD",
             amount: sellAmount,
             rateAtIntervention: currentUsd,
-            reason: `Курс USD досяг ${currentUsd} Dirt/$. ЦБ провів валютну інтервенцію для стабілізації національної валюти.`
+            reason: `Курс USD досяг ${currentUsd} Dirt/$. ЦБ провів продажу $${sellAmount.toLocaleString()} зі ЗВР.`
           }
         })
       ]);
-    } else if (currentUsd < 38.0) {
-      // Стрімке зміцнення Dirt -> ЦБ скуповує USD в ЗВР
-      const buyAmount = 10000;
-      const newUsdRate = Math.min(42.0, currentUsd + 0.8);
+    }
+
+    // 💶 EUR Інтервенції
+    if (currentEur > 44.0 && cb.eurReserves >= 500) {
+      const sellAmount = Math.min(5000, cb.eurReserves);
+      const newEurRate = Math.max(40.0, currentEur - 0.5);
 
       await db.$transaction([
         db.cbState.update({
           where: { id: "singleton" },
           data: {
-            usdReserves: { increment: buyAmount },
-            totalInterventionsVolume: { increment: buyAmount * currentUsd }
+            eurReserves: { decrement: sellAmount },
+            totalInterventionsVolume: { increment: sellAmount * currentEur }
           }
         }),
         db.systemState.update({
           where: { id: "singleton" },
-          data: { usdRate: newUsdRate }
+          data: { eurRate: newEurRate }
         }),
         db.cbInterventionLog.create({
           data: {
-            type: "BUY_USD",
-            currency: "USD",
-            amount: buyAmount,
-            rateAtIntervention: currentUsd,
-            reason: `Стрімке зміцнення Dirt до ${currentUsd} Dirt/$. ЦБ здійснив викуп валюти для поповнення ЗВР.`
+            type: "SELL_EUR",
+            currency: "EUR",
+            amount: sellAmount,
+            rateAtIntervention: currentEur,
+            reason: `Курс EUR досяг ${currentEur} Dirt/€. ЦБ провів продажу €${sellAmount.toLocaleString()} зі ЗВР.`
           }
         })
       ]);
