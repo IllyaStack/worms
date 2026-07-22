@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 export default function Inventory() {
   const [worms, setWorms] = useState<any[]>([]);
   const [equipments, setEquipments] = useState<any[]>([]);
+  const [stateBudget, setStateBudget] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedEquip, setSelectedEquip] = useState<any | null>(null);
   const [sellingWorm, setSellingWorm] = useState<any | null>(null);
@@ -22,12 +23,17 @@ export default function Inventory() {
 
   const fetchData = async () => {
     try {
-      const [wRes, eRes] = await Promise.all([
+      const [wRes, eRes, bRes] = await Promise.all([
         fetch("/api/worms/my"),
-        fetch("/api/equipment/my")
+        fetch("/api/equipment/my"),
+        fetch("/api/government")
       ]);
       if (wRes.ok) setWorms(await wRes.json());
       if (eRes.ok) setEquipments(await eRes.json());
+      if (bRes.ok) {
+        const govData = await bRes.json();
+        setStateBudget(govData.stateBudget);
+      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -105,15 +111,58 @@ export default function Inventory() {
     return acc + w.hashRate + equipBonus;
   }, 0);
 
+  const miningTaxRate = stateBudget?.dirtMiningTax ?? 2.0;
+  const p2pTaxRate = stateBudget?.p2pTradeTax ?? 1.5;
+  const forexTaxRate = stateBudget?.forexTax ?? 3.0;
+
+  const estimatedMiningTaxPerMin = ((totalHashRate * miningTaxRate) / 100).toFixed(2);
+
   const totalPages = Math.ceil(worms.length / wormsPerPage) || 1;
   const paginatedWorms = worms.slice((currentPage - 1) * wormsPerPage, currentPage * wormsPerPage);
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <h1 style={{ color: 'var(--primary)' }}>Мій Інвентар</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: "wrap", gap: "1rem" }}>
+        <h1 style={{ color: 'var(--primary)', margin: 0 }}>Мій Інвентар</h1>
         <div className="glass-panel" style={{ padding: '10px 20px', borderRadius: '10px' }}>
           Загальний виробіток: <strong className="text-gradient">{totalHashRate.toFixed(1)} Dirt/хв</strong>
+        </div>
+      </div>
+
+      {/* 💸 ІНФОРМАЦІЙНИЙ БЛОК ПОДАТКІВ ТА ЗБОРІВ */}
+      <div className="glass-panel" style={{ padding: "1.2rem 1.5rem", borderRadius: "14px", marginBottom: "2rem", borderLeft: "4px solid #047857", background: "#f0fdf4" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "0.6rem" }}>
+          <span style={{ fontSize: "1.3rem" }}>💸</span>
+          <h3 style={{ margin: 0, color: "#047857", fontSize: "1.1rem", fontWeight: "900" }}>
+            ДЕРЖАВНІ ПОДАТКИ ТА ТАРИФИ МАРКЕТУ
+          </h3>
+        </div>
+
+        <p style={{ margin: "0 0 0.8rem", fontSize: "0.85rem", color: "#334155", lineHeight: "1.5" }}>
+          Усі виплати автоматично зараховуються у <b>Головну Казну Країни ({Math.round(stateBudget?.treasury || 100000).toLocaleString()} Dirt)</b> для фінансування субсидій майнерам та оборони секторів.
+        </p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "0.8rem" }}>
+          <div style={{ background: "#ffffff", padding: "10px 14px", borderRadius: "10px", border: "1px solid #bbf7d0" }}>
+            <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: "bold" }}>⛏️ Податок видобутку Dirt</div>
+            <div style={{ fontSize: "1.1rem", fontWeight: "900", color: "#047857" }}>
+              {miningTaxRate}% ({estimatedMiningTaxPerMin} Dirt/хв)
+            </div>
+          </div>
+
+          <div style={{ background: "#ffffff", padding: "10px 14px", borderRadius: "10px", border: "1px solid #bbf7d0" }}>
+            <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: "bold" }}>🤝 P2P Торгове Мито</div>
+            <div style={{ fontSize: "1.1rem", fontWeight: "900", color: "#0369a1" }}>
+              {p2pTaxRate}% з продажу черв'яка
+            </div>
+          </div>
+
+          <div style={{ background: "#ffffff", padding: "10px 14px", borderRadius: "10px", border: "1px solid #bbf7d0" }}>
+            <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: "bold" }}>🌍 FOREX Валютне Мито</div>
+            <div style={{ fontSize: "1.1rem", fontWeight: "900", color: "#6b21a8" }}>
+              {forexTaxRate}% з обміну USD/EUR
+            </div>
+          </div>
         </div>
       </div>
 
@@ -160,98 +209,100 @@ export default function Inventory() {
                 <button
                   key={w.id}
                   className="btn btn-secondary"
-                  style={{ justifyContent: 'space-between', display: 'flex', width: '100%', textAlign: 'left' }}
+                  style={{ justifyContent: 'space-between' }}
                   onClick={() => handleEquip(selectedEquip.id, w.id)}
                 >
-                  <span>{w.name} ({w.hashRate} Dirt/хв)</span>
-                  <span style={{ color: 'var(--primary)' }}>Одягти</span>
+                  <span>{w.name}</span>
+                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Поточний виробіток: {w.hashRate}</span>
                 </button>
               ))}
             </div>
 
-            <button className="btn btn-secondary" onClick={() => setSelectedEquip(null)}>Скасувати</button>
+            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => setSelectedEquip(null)}>Скасувати</button>
+              {selectedEquip.wormId && (
+                <button className="btn" style={{ background: '#ff4444', color: '#fff' }} onClick={() => handleEquip(selectedEquip.id, null)}>Зняти з черв'яка</button>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Екіпірування */}
-      <h2 style={{ marginBottom: '1rem', fontSize: '1.4rem' }}>🛠️ Моє Екіпірування ({equipments.length})</h2>
-      {equipments.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>У вас немає екіпірування. Купіть його у вкладці "Ринок -&gt; Екіпірування".</p>
-      ) : (
-        <div className="grid" style={{ marginBottom: '3rem' }}>
-          {equipments.map(equip => (
-            <div key={equip.id} className="glass-panel" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <h4 style={{ margin: 0, color: 'var(--primary)' }}>🛠️ {equip.name}</h4>
-              <p style={{ fontSize: '0.9rem' }}>Бонус: <b>+{equip.bonusRate} Dirt/хв</b></p>
-              {equip.worm ? (
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  Одягнуто на: <b>{equip.worm.name}</b>
-                  <button 
-                    className="btn btn-secondary" 
-                    onClick={() => handleEquip(equip.id, null)}
-                    style={{ marginTop: '0.5rem', width: '100%', padding: '4px', fontSize: '0.8rem' }}
-                  >
-                    Зняти
-                  </button>
-                </div>
-              ) : (
-                <button 
-                  className="btn" 
-                  onClick={() => setSelectedEquip(equip)}
-                  style={{ marginTop: 'auto', padding: '6px' }}
-                >
-                  Одягти на черв'яка
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      {/* Секція Черв'яків */}
+      <h2 style={{ color: 'var(--text-main)', marginBottom: '1rem' }}>Мої Черв'яки ({worms.length})</h2>
 
-      {/* Черв'яки з Пагінацією */}
-      <h2 style={{ marginBottom: '1rem', fontSize: '1.4rem' }}>🐛 Мої Черв'яки ({worms.length})</h2>
       {worms.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          У вас ще немає черв'яків. Перейдіть на ринок, щоб купити свого першого!
+        <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)', marginBottom: '3rem' }}>
+          У вас ще немає черв'яків. Перейдіть на <a href="/marketplace" style={{ color: 'var(--primary)' }}>Маркетплейс</a> щоб придбати першого!
         </div>
       ) : (
         <>
-          <div className="grid">
-            {paginatedWorms.map(worm => (
+          <div className="grid" style={{ marginBottom: '1.5rem' }}>
+            {paginatedWorms.map((worm) => (
               <WormCard
                 key={worm.id}
                 worm={worm}
                 onAction={() => handleToggleSell(worm)}
-                actionText={worm.isForSale ? "Зняти з продажу P2P" : "Продати на ринку P2P"}
+                actionText={worm.isForSale ? "Зняти з продажу" : "Продати на P2P"}
               />
             ))}
           </div>
 
+          {/* Елементи пагінації */}
           {totalPages > 1 && (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', marginTop: '2.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '3rem' }}>
               <button
                 className="btn btn-secondary"
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                 disabled={currentPage === 1}
+                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
               >
-                ◀ Попередня
+                ← Назад
               </button>
-              
-              <span style={{ fontWeight: 'bold', fontSize: '0.9rem', color: 'var(--primary)' }}>
+              <span style={{ display: 'flex', alignItems: 'center', padding: '0 1rem', fontWeight: 'bold' }}>
                 Сторінка {currentPage} з {totalPages}
               </span>
-
               <button
                 className="btn btn-secondary"
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                 disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
               >
-                Наступна ▶
+                Вперед →
               </button>
             </div>
           )}
         </>
+      )}
+
+      {/* Секція Екіпірування */}
+      <h2 style={{ color: 'var(--text-main)', marginBottom: '1rem' }}>Моє Екіпірування ({equipments.length})</h2>
+
+      {equipments.length === 0 ? (
+        <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+          У вас немає запасного екіпірування. Купуйте його на Маркетплейсі!
+        </div>
+      ) : (
+        <div className="grid">
+          {equipments.map((eq) => (
+            <div key={eq.id} className="glass-panel" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ color: 'var(--primary)' }}>{eq.name}</strong>
+                <span style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.1)', padding: '2px 8px', borderRadius: '4px' }}>
+                  +{eq.bonusRate} Dirt/хв
+                </span>
+              </div>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
+                {eq.worm ? `Одягнуто на: ${eq.worm.name}` : "Не одягнуто (у базі)"}
+              </p>
+              <button
+                className="btn btn-secondary"
+                style={{ marginTop: '0.5rem', width: '100%', fontSize: '0.85rem' }}
+                onClick={() => setSelectedEquip(eq)}
+              >
+                {eq.worm ? "Змінити/Зняти" : "Одягти на черв'яка"}
+              </button>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

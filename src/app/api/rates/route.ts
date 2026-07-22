@@ -6,7 +6,6 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    // ⚡ Автоматичний тік кожні 15 секунд під час запиту курсів!
     await executeTickIfNeeded();
 
     const [state, cb, cbState, stateBudget] = await Promise.all([
@@ -27,6 +26,31 @@ export async function GET() {
     const trend = usdRate - prevUsdRate;
     const trendPct = prevUsdRate > 0 ? ((usdRate - prevUsdRate) / prevUsdRate) * 100 : 0;
     const synchronizedKeyRate = cbState?.keyRate ?? cb?.keyRate ?? 7.5;
+
+    // Історія курсів
+    let history = await prisma.rateHistory.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 120
+    });
+
+    if (history.length < 15) {
+      const now = Date.now();
+      const synthetic = [];
+      for (let i = 20; i >= 0; i--) {
+        const time = new Date(now - i * 60 * 1000);
+        const noise = Math.sin(i * 0.5) * 0.6;
+        synthetic.push({
+          id: `syn-${i}`,
+          usdRate: Math.round((usdRate + noise) * 100) / 100,
+          eurRate: Math.round((eurRate + noise * 1.06) * 100) / 100,
+          inflation: inflationRate,
+          createdAt: time
+        });
+      }
+      history = synthetic as any;
+    } else {
+      history = history.reverse();
+    }
 
     return NextResponse.json({
       usdRate,
@@ -49,7 +73,8 @@ export async function GET() {
       updatedAt: state?.updatedAt ?? new Date(),
       history
     });
-  } catch (error) {
-    return NextResponse.json({ message: "Error" }, { status: 500 });
+  } catch (error: any) {
+    console.error("RATES GET ERROR:", error);
+    return NextResponse.json({ message: error?.message || "Error" }, { status: 500 });
   }
 }
