@@ -57,6 +57,9 @@ export async function GET() {
       gdp: moneySupply.m2 || cb.gdp || 250000
     } : cb;
 
+    const cbWormsCount = cbReserveWorms.length;
+    const cbWormsHashRate = cbReserveWorms.reduce((s, w) => s + (w.hashRate || 0), 0);
+
     return NextResponse.json({
       centralBank: synchronizedCb,
       cbState,
@@ -64,6 +67,8 @@ export async function GET() {
       systemState: state,
       moneySupply,
       lastIntervention,
+      cbWormsCount,
+      cbWormsHashRate,
       banks,
       myLoans,
       myBonds,

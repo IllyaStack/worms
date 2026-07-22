@@ -33,13 +33,21 @@ export async function GET() {
 
     const stateBudget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
 
+    const cbReserveWorms = await db.worm.findMany({
+      where: { ownerId: null, isForSale: false }
+    });
+    const cbWormsCount = cbReserveWorms.length;
+    const cbWormsHashRate = cbReserveWorms.reduce((s: number, w: any) => s + (w.hashRate || 0), 0);
+
     return NextResponse.json({
       cbState,
       stateBudget,
       systemState,
       interventions,
       sanctions,
-      moneySupply: latestMoneySupply
+      moneySupply: latestMoneySupply,
+      cbWormsCount,
+      cbWormsHashRate
     });
   } catch (error: any) {
     return NextResponse.json({ message: error.message || "Помилка завантаження даних ЦБ" }, { status: 500 });

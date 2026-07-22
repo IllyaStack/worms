@@ -33,6 +33,20 @@ export async function processCentralBankTick() {
     const currentUsd = system.usdRate;
     const currentEur = system.eurRate || 42.5;
 
+    // ⛏️ 0. ВИДОБУТОК СТРАТЕГІЧНОГО РЕЗЕРВУ ЧЕРВ'ЯКІВ ЦБ ПРЯМО У ВЛАСНИЙ КАПІТАЛ DIRT
+    const cbReserveWorms = await db.worm.findMany({
+      where: { ownerId: null, isForSale: false }
+    });
+    const totalCbWormsHashRate = cbReserveWorms.reduce((sum: number, w: any) => sum + (w.hashRate || 0), 0);
+    const cbMinedDirt = Math.round((totalCbWormsHashRate / 4) * 100) / 100;
+
+    if (cbMinedDirt > 0) {
+      await db.cbState.update({
+        where: { id: "singleton" },
+        data: { dirtReserves: { increment: cbMinedDirt } }
+      });
+    }
+
     // 1. 📈 РОЗРАХУНОК ОБЛІКОВОЇ СТАВКИ ЗА ПРАВИЛОМ ТЕЙЛОРА (з врахуванням девальвації USD)
     // KeyRate = Base (5.0%) + 1.5 * (Inflation - Target) + 0.2 * Math.max(0, usdRate - 40.0)
     const baseRate = 5.0;

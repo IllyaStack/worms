@@ -277,7 +277,7 @@ export default function BankPage() {
                   { label: "Власний Капітал Dirt ЦБ", value: `${dirtReserves} Dirt`, color: "#0284c7", icon: "💰", desc: "Витрачається ЦБ для скупівлі USD/EUR" },
                   { label: "Головна Казна Країни", value: `${treasury} Dirt`, color: "#047857", icon: "🏛️", desc: "Органічні податки видобутку та мита" },
                   { label: "Золотовалютні ЗВР ЦБ", value: `$${usdReserves} / €${eurReserves}`, color: "#6b21a8", icon: "💵", desc: "Скупка та запаси валюти ЦБ" },
-                  { label: "Резерв Черв'яків ЦБ", value: `${cbReserveWorms.length} шт (${Math.round(reserveHash)} Dirt/хв)`, color: "#00ff88", icon: "🐛", desc: "Резервний фонд викуплених черв'яків" },
+                  { label: "Резерв Черв'яків ЦБ", value: `${cbReserveWorms.length} шт (+${Math.round(reserveHash)} Dirt/хв)`, color: "#00ff88", icon: "🐛", desc: "Автономно майнить у Власний Капітал ЦБ" },
                   { label: "Фонд Майнінгу", value: `${miningFund} Dirt`, color: "#059669", icon: "⚡", desc: "Виплати субсидій для майнерів" },
                   { label: "Фонд Оборони", value: `${defenseFund} Dirt`, color: "#be123c", icon: "🦅", desc: "Фортифікація та ремонт гарнізонів" },
                 ].map(m => (

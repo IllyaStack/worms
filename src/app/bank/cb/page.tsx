@@ -112,6 +112,16 @@ export default function CentralBankDashboardPage() {
               {cb?.rrrPercentage}%
             </div>
           </div>
+
+          <div style={{ background: "#f0fdf4", padding: "14px", borderRadius: "14px", border: "1px solid #bbf7d0" }}>
+            <div style={{ fontSize: "0.8rem", color: "#047857", fontWeight: "bold" }}>⛏️ Видобуток Резервних Черв'яків ЦБ</div>
+            <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#047857" }}>
+              +{data?.cbWormsHashRate || 0} Dirt/хв
+            </div>
+            <div style={{ fontSize: "0.75rem", color: "#15803d", marginTop: "2px" }}>
+              {data?.cbWormsCount || 0} черв'яків у ЗВР майнять у Власний Капітал ЦБ
+            </div>
+          </div>
         </div>
       </div>
 
