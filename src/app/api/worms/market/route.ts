@@ -26,7 +26,7 @@ async function ensureMarketReplenished() {
         if (rand > 0.98) {
           rarity = Rarity.ANICHKIN;
           hashRate = 500;
-          price = 50000;
+          price = 1000000000;
         } else if (rand > 0.94) {
           rarity = Rarity.CHARLIE_KIRKA;
           hashRate = 0;

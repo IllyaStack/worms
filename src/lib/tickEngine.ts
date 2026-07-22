@@ -74,6 +74,18 @@ export async function spawnMarketWormsIfNeeded() {
   lastMarketSpawnTime = now;
 
   try {
+    // Оновлюємо ціну унікального черв'яка Володимира / Анічкіна до 1,000,000,000 Dirt!
+    await prisma.worm.updateMany({
+      where: {
+        OR: [
+          { rarity: "ANICHKIN" },
+          { name: { contains: "Володимир" } },
+          { name: { contains: "Анічкін" } }
+        ]
+      },
+      data: { price: 1000000000 }
+    }).catch(() => {});
+
     const marketWormsCount = await prisma.worm.count({ where: { isForSale: true, ownerId: null } });
     if (marketWormsCount < 60) {
       const rarities = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
