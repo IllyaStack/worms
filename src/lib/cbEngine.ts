@@ -34,7 +34,7 @@ export async function processCentralBankTick() {
     const inflationGap = inflation - targetInflation;
     const calculatedKeyRate = Math.min(25.0, Math.max(1.0, Math.round((baseRate + 1.5 * inflationGap) * 10) / 10));
 
-    if (Math.abs(cb.keyRate - calculatedKeyRate) >= 0.5) {
+    if (cb.keyRate !== calculatedKeyRate) {
       await db.cbState.update({
         where: { id: "singleton" },
         data: { keyRate: calculatedKeyRate }
