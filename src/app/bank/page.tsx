@@ -178,9 +178,13 @@ export default function BankPage() {
           <p style={{ margin: "0 0 4px", fontSize: "0.95rem", fontWeight: "bold", color: "var(--text-main)" }}>
             🎯 {cbPriority.objective}
           </p>
-          <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
+          <p style={{ margin: "0 0 10px", fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: "1.5" }}>
             ⚙️ <b>Поточна діяльність:</b> {cbPriority.actions}
           </p>
+
+          <a href="/bank/cb" className="btn" style={{ background: "#0070ff", color: "#ffffff", fontWeight: "900", textDecoration: "none", fontSize: "0.85rem", padding: "8px 16px", display: "inline-block" }}>
+            🏛️ Відкрити Дашборд Монетарної Політики ЦБ & ЗВР →
+          </a>
         </div>
       )}
 

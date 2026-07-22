@@ -467,3 +467,44 @@ model ImpeachmentVote {
   user      User     @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
 }
+
+model CbState {
+  id                      String   @id @default("singleton")
+  usdReserves             Float    @default(500000)
+  eurReserves             Float    @default(400000)
+  goldReserves            Float    @default(1000000)
+  keyRate                 Float    @default(7.5)
+  targetInflation         Float    @default(2.0)
+  rrrPercentage           Float    @default(10.0)
+  totalInterventionsVolume Float   @default(0)
+  updatedAt               DateTime @updatedAt
+}
+
+model CbInterventionLog {
+  id                 String   @id @default(uuid())
+  type               String   // "SELL_USD", "BUY_USD", "SELL_EUR", "BUY_EUR"
+  currency           String   // "USD", "EUR"
+  amount             Float
+  rateAtIntervention Float
+  reason             String
+  createdAt          DateTime @default(now())
+}
+
+model CbSanctionLog {
+  id           String   @id @default(uuid())
+  bankId       String
+  bankName     String
+  sanctionType String   // "WARNING", "FINE", "TEMPORARY_ADMINISTRATION"
+  fineAmount   Float    @default(0)
+  reason       String
+  createdAt    DateTime @default(now())
+}
+
+model MoneySupplyStats {
+  id        String   @id @default(uuid())
+  m0        Float
+  m1        Float
+  m2        Float
+  inflation Float
+  createdAt DateTime @default(now())
+}

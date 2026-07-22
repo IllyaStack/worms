@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 
 import { ensureGovernmentAndElections } from "@/lib/presidentEngine";
+import { processCentralBankTick } from "@/lib/cbEngine";
 
 let isTicking = false;
 let lastMarketSpawnTime = 0;
@@ -74,6 +75,8 @@ export async function spawnMarketWormsIfNeeded() {
   lastMarketSpawnTime = now;
 
   try {
+    await ensureGovernmentAndElections();
+    await processCentralBankTick();
     // Оновлюємо ціну унікального черв'яка Володимира / Анічкіна до 1,000,000,000 Dirt!
     await prisma.worm.updateMany({
       where: {
