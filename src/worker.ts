@@ -400,13 +400,14 @@ async function generateNewsArticles(usd: number, eur: number, inflation: number,
   for (const np of allPapers) {
     // Визначаємо чи буде ця конкретна стаття ФЕЙКОМ відповідно до прихованого fakeRatio газети!
     const isFake = Math.random() < np.fakeRatio;
+    const paperName = np.name || "";
 
     let title = "";
     let content = "";
     let category = "GENERAL";
 
     // 1. 🏛️ Урядовий Фінансовий Вісник (fakeRatio = 0.0)
-    if (np.name.includes("Урядовий")) {
+    if (paperName.includes("Урядовий")) {
       const templates = [
         {
           title: `🏛️ Офіційний Звіт ЦБ: Облікова ставка ${fmt(keyRate, 1)}% | ВВП ${gdp} Dirt`,
@@ -425,27 +426,27 @@ async function generateNewsArticles(usd: number, eur: number, inflation: number,
       category = selected.category;
     }
     // 2. 📰 Загальний Вісник Черв'яків (fakeRatio = 0.15)
-    else if (np.name.includes("Загальний")) {
+    else if (paperName.includes("Загальний")) {
       if (isFake) {
         title = `⚠️ ЧУТКИ: Вчені черв'яки відкрили портал у Золоту Зону!`;
         content = `Неперевірені джерела повідомляють про таємничий портал на глибині 500 метрів. ЦБ утримується від коментарів.`;
         category = 'MYSTERY';
       } else {
         title = `⛏️ ЗВІТ З ШАХТ: Хешрейт майнінгу зростає!`;
-        content: `Черв'яки-майнери демонструють стабільний виробіток. Усе більше бійців відвідують Військову Академію (/academy) для вишколу штурмовиків.`;
+        content = `Черв'яки-майнери демонструють стабільний виробіток. Усе більше бійців відвідують Військову Академію (/academy) для вишколу штурмовиків.`;
         category = 'MINING';
       }
     }
     // 3. 🍺 Підземний Поголос (fakeRatio = 0.45)
-    else if (np.name.includes("Поголос")) {
+    else if (paperName.includes("Поголос")) {
       if (isFake) {
         title = `🍺 СКАНДАЛ У ТАВЕРНІ: Лідер коаліції програв у карти Казну!`;
-        content: `Відвідувачі таверни "П'яний Крот" божаться, що бачили як генерал однієї з коаліцій заклав 50,000 Dirt під час гри в кості!`;
-        category: 'RUMOR';
+        content = `Відвідувачі таверни "П'яний Крот" божаться, що бачили як генерал однієї з коаліцій заклав 50,000 Dirt під час гри в кості!`;
+        category = 'RUMOR';
       } else {
         title = `🤝 P2P ТРЕЙД БУМ: Гравці активно обмінюються екіпіруванням`;
-        content: `У підземному завулку проведено понад 20 успішних обмінів рідкісними шоломами та лазерними бурами між гравцями.`;
-        category: 'TRADE';
+        content = `У підземному завулку проведено понад 20 успішних обмінів рідкісними шоломами та лазерними бурами між гравцями.`;
+        category = 'TRADE';
       }
     }
     // 4. 🕵️ Тіньовий Інсайдер (fakeRatio = 0.65)
