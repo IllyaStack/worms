@@ -59,9 +59,11 @@ export async function processCentralBankTick() {
     const currentUsd = system.usdRate;
     const currentEur = system.eurRate || 42.0;
 
-    // 💵 USD Інтервенції
+    // 💵 USD Інтервенції & Купівля в ЗВР
     if (currentUsd > 42.0 && cb.usdReserves >= 500) {
+      // Продаж USD -> спалення надлишку долара, поповнення Dirt балансу ЦБ
       const sellAmount = Math.min(5000, cb.usdReserves);
+      const getDirt = sellAmount * currentUsd;
       const newUsdRate = Math.max(38.0, currentUsd - 0.5);
 
       await db.$transaction([
@@ -69,7 +71,8 @@ export async function processCentralBankTick() {
           where: { id: "singleton" },
           data: {
             usdReserves: { decrement: sellAmount },
-            totalInterventionsVolume: { increment: sellAmount * currentUsd }
+            dirtReserves: { increment: getDirt },
+            totalInterventionsVolume: { increment: getDirt }
           }
         }),
         db.systemState.update({
@@ -86,11 +89,41 @@ export async function processCentralBankTick() {
           }
         })
       ]);
+    } else if (currentUsd <= 39.5 && cb.dirtReserves >= 20000) {
+      // ЦБ сам купує USD за власні кошти Dirt для поповнення ЗВР!
+      const buyDirt = 20000;
+      const boughtUsd = Math.round((buyDirt / currentUsd) * 100) / 100;
+      const newUsdRate = Math.min(42.0, currentUsd + 0.3);
+
+      await db.$transaction([
+        db.cbState.update({
+          where: { id: "singleton" },
+          data: {
+            dirtReserves: { decrement: buyDirt },
+            usdReserves: { increment: boughtUsd },
+            totalInterventionsVolume: { increment: buyDirt }
+          }
+        }),
+        db.systemState.update({
+          where: { id: "singleton" },
+          data: { usdRate: newUsdRate }
+        }),
+        db.cbInterventionLog.create({
+          data: {
+            type: "BUY_USD",
+            currency: "USD",
+            amount: boughtUsd,
+            rateAtIntervention: currentUsd,
+            reason: `ЦБ автономно здійснив викуп $${boughtUsd.toLocaleString()} USD за власні кошти Dirt (${buyDirt} Dirt) для поповнення ЗВР.`
+          }
+        })
+      ]);
     }
 
-    // 💶 EUR Інтервенції
+    // 💶 EUR Інтервенції & Купівля в ЗВР
     if (currentEur > 44.0 && cb.eurReserves >= 500) {
       const sellAmount = Math.min(5000, cb.eurReserves);
+      const getDirt = sellAmount * currentEur;
       const newEurRate = Math.max(40.0, currentEur - 0.5);
 
       await db.$transaction([
@@ -98,7 +131,8 @@ export async function processCentralBankTick() {
           where: { id: "singleton" },
           data: {
             eurReserves: { decrement: sellAmount },
-            totalInterventionsVolume: { increment: sellAmount * currentEur }
+            dirtReserves: { increment: getDirt },
+            totalInterventionsVolume: { increment: getDirt }
           }
         }),
         db.systemState.update({
@@ -112,6 +146,35 @@ export async function processCentralBankTick() {
             amount: sellAmount,
             rateAtIntervention: currentEur,
             reason: `Курс EUR досяг ${currentEur} Dirt/€. ЦБ провів продажу €${sellAmount.toLocaleString()} зі ЗВР.`
+          }
+        })
+      ]);
+    } else if (currentEur <= 41.5 && cb.dirtReserves >= 20000) {
+      // ЦБ сам купує EUR за власні кошти Dirt для поповнення ЗВР!
+      const buyDirt = 20000;
+      const boughtEur = Math.round((buyDirt / currentEur) * 100) / 100;
+      const newEurRate = Math.min(44.0, currentEur + 0.3);
+
+      await db.$transaction([
+        db.cbState.update({
+          where: { id: "singleton" },
+          data: {
+            dirtReserves: { decrement: buyDirt },
+            eurReserves: { increment: boughtEur },
+            totalInterventionsVolume: { increment: buyDirt }
+          }
+        }),
+        db.systemState.update({
+          where: { id: "singleton" },
+          data: { eurRate: newEurRate }
+        }),
+        db.cbInterventionLog.create({
+          data: {
+            type: "BUY_EUR",
+            currency: "EUR",
+            amount: boughtEur,
+            rateAtIntervention: currentEur,
+            reason: `ЦБ автономно здійснив викуп €${boughtEur.toLocaleString()} EUR за власні кошти Dirt (${buyDirt} Dirt) для поповнення ЗВР.`
           }
         })
       ]);

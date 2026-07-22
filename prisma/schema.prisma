@@ -470,6 +470,7 @@ model ImpeachmentVote {
 
 model CbState {
   id                      String   @id @default("singleton")
+  dirtReserves            Float    @default(100000)
   usdReserves             Float    @default(0)
   eurReserves             Float    @default(0)
   goldReserves            Float    @default(0)
