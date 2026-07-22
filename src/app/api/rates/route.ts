@@ -37,7 +37,7 @@ export async function GET() {
       const now = Date.now();
       const synthetic = [];
       for (let i = 20; i >= 0; i--) {
-        const time = new Date(now - i * 15 * 1000);
+        const time = new Date(now - i * 60 * 1000);
         const noise = Math.sin(i * 0.5) * 0.6;
         synthetic.push({
           id: `syn-${i}`,

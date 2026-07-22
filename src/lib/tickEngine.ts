@@ -16,8 +16,8 @@ export async function executeTickIfNeeded() {
     const now = new Date();
     const elapsedSeconds = lastHistory ? (now.getTime() - new Date(lastHistory.createdAt).getTime()) / 1000 : 999;
 
-    // Тік відбувається кожні 15 секунд!
-    if (elapsedSeconds < 15) {
+    // Тік відбувається кожні 60 секунд (1 хвилина)!
+    if (elapsedSeconds < 60) {
       return;
     }
 
@@ -118,8 +118,8 @@ export async function executeTickIfNeeded() {
       }
 
       const coalitionBonus = u.coalition ? 1.05 : 1.0;
-      // Прибуток за 1 тік (15 сек = 1/4 хвилини від загального hashrate)
-      const tickProfit = Math.round((userHashrate / 4) * amortizationFactor * coalitionBonus * 100) / 100;
+      // Прибуток за 1 тік (60 секунд = 1 повна хвилина від загального hashrate)
+      const tickProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * 100) / 100;
 
       if (tickProfit > 0) {
         await prisma.user.update({
