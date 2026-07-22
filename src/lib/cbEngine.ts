@@ -98,6 +98,7 @@ export async function processCentralBankTick() {
         // Екстрена відкрита інтервенція ЦБ (корекція курсу долара відкритими операціями)
         const dropAmount = Math.min(2.5, currentUsd - 40.0);
         const newUsdRate = Math.max(40.0, Math.round((currentUsd - dropAmount) * 100) / 100);
+        const acquiredUsd = Math.round((25000 / currentUsd) * 100) / 100;
 
         await db.$transaction([
           db.systemState.update({
@@ -106,15 +107,18 @@ export async function processCentralBankTick() {
           }),
           db.cbState.update({
             where: { id: "singleton" },
-            data: { totalInterventionsVolume: { increment: 25000 } }
+            data: {
+              usdReserves: { increment: acquiredUsd },
+              totalInterventionsVolume: { increment: 25000 }
+            }
           }),
           db.cbInterventionLog.create({
             data: {
               type: "STABILIZE_USD",
               currency: "USD",
-              amount: 5000,
+              amount: acquiredUsd,
               rateAtIntervention: currentUsd,
-              reason: `Екстрена монетарна інтервенція ЦБ: курс USD збито з ${currentUsd} до ${newUsdRate} Dirt/$ за рахунок відкритого вилучення Dirt ліквідності.`
+              reason: `Екстрена монетарна інтервенція ЦБ: курс USD збито з ${currentUsd} до ${newUsdRate} Dirt/$, викуплено $${acquiredUsd} у ЗВР.`
             }
           })
         ]);
@@ -183,6 +187,7 @@ export async function processCentralBankTick() {
       } else {
         const dropAmount = Math.min(2.5, currentEur - 42.5);
         const newEurRate = Math.max(42.5, Math.round((currentEur - dropAmount) * 100) / 100);
+        const acquiredEur = Math.round((25000 / currentEur) * 100) / 100;
 
         await db.$transaction([
           db.systemState.update({
@@ -191,15 +196,18 @@ export async function processCentralBankTick() {
           }),
           db.cbState.update({
             where: { id: "singleton" },
-            data: { totalInterventionsVolume: { increment: 25000 } }
+            data: {
+              eurReserves: { increment: acquiredEur },
+              totalInterventionsVolume: { increment: 25000 }
+            }
           }),
           db.cbInterventionLog.create({
             data: {
               type: "STABILIZE_EUR",
               currency: "EUR",
-              amount: 5000,
+              amount: acquiredEur,
               rateAtIntervention: currentEur,
-              reason: `Екстрена монетарна інтервенція ЦБ: курс EUR збито з ${currentEur} до ${newEurRate} Dirt/€.`
+              reason: `Екстрена монетарна інтервенція ЦБ: курс EUR збито з ${currentEur} до ${newEurRate} Dirt/€, викуплено €${acquiredEur} у ЗВР.`
             }
           })
         ]);

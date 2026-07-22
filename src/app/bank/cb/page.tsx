@@ -193,14 +193,19 @@ export default function CentralBankDashboardPage() {
             <div key={item.id} className="glass-panel" style={{ padding: "1rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
               <div>
                 <b style={{ color: "#0070ff", fontSize: "0.95rem" }}>
-                  {item.type === "SELL_USD" ? "📉 Продаж USD зі ЗВР" : "📈 Викуп USD у ЗВР"} (${item.amount.toLocaleString()})
+                  {item.type === "SELL_USD" && `📉 Продаж USD зі ЗВР ($${item.amount.toLocaleString()})`}
+                  {item.type === "BUY_USD" && `📈 Викуп USD у ЗВР ($${item.amount.toLocaleString()})`}
+                  {item.type === "STABILIZE_USD" && `⚡ Екстрена Монетарна Інтервенція USD ($${item.amount.toLocaleString()})`}
+                  {item.type === "SELL_EUR" && `📉 Продаж EUR зі ЗВР (€${item.amount.toLocaleString()})`}
+                  {item.type === "BUY_EUR" && `📈 Викуп EUR у ЗВР (€${item.amount.toLocaleString()})`}
+                  {item.type === "STABILIZE_EUR" && `⚡ Екстрена Монетарна Інтервенція EUR (€${item.amount.toLocaleString()})`}
                 </b>
                 <p style={{ margin: "2px 0", fontSize: "0.85rem", color: "#334155" }}>{item.reason}</p>
                 <span style={{ fontSize: "0.75rem", color: "#94a3b8" }}>📅 {new Date(item.createdAt).toLocaleString()}</span>
               </div>
 
               <div style={{ fontSize: "0.9rem", fontWeight: "900", color: "#000" }}>
-                Курс під час дії: {item.rateAtIntervention} Dirt/$
+                Курс під час дії: {item.rateAtIntervention} Dirt/{item.currency === "EUR" ? "€" : "$"}
               </div>
             </div>
           ))}
