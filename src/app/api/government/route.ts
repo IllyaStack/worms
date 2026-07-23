@@ -136,9 +136,29 @@ export async function GET() {
       take: 20
     });
 
+    const employedWorms = await db.worm.findMany({
+      where: { facilityId: { not: null }, ownerId: { not: null } },
+      include: { equipment: true }
+    });
+
+    const taxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
+    let estimatedTaxRevenue = 0;
+    for (const w of employedWorms) {
+      const gross = (w.hashRate + (w.equipment?.bonusRate || 0)) * 0.9;
+      const wage = gross * (((w as any).wagePercent ?? 20.0) / 100);
+      const tax = (gross - wage) * taxRate;
+      estimatedTaxRevenue += tax;
+    }
+    estimatedTaxRevenue = Math.round(estimatedTaxRevenue * 10) / 10;
+    const facilityRentOutflow = stateFacilities.length * 50;
+
     return NextResponse.json({
       government,
-      stateBudget,
+      stateBudget: {
+        ...stateBudget,
+        estimatedTaxRevenue,
+        facilityRentOutflow
+      },
       candidates,
       activeDecrees: decreesWithVeto,
       allDecreesHistory,

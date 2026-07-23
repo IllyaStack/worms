@@ -489,11 +489,62 @@ export async function tickPresidentAutonomousActions(gov: any) {
       }
     }
 
-    // 📉 Пониження рейтингу Президента при бюджетній кризі (Казна < 10,000 Dirt через оренду)
+    // 📉 🎛️ АВТОНОМНЕ РЕГУЛЮВАННЯ ПОДАТКІВ ШІ-ПРЕЗИДЕНТОМ ПРИ ДЕФІЦИТІ/ПРОФІЦИТІ
     const currentBudgetCheck = await db.stateBudget.findUnique({ where: { id: "singleton" } });
     const currentGov = await db.government.findUnique({ where: { id: "singleton" } });
 
     if (currentBudgetCheck && currentGov) {
+      const activeFacCount = await db.stateFacility.count();
+      const rentOutflow = activeFacCount * 50;
+
+      // Підрахунок видобувного податку
+      const empWorms = await db.worm.findMany({
+        where: { facilityId: { not: null }, ownerId: { not: null } },
+        include: { equipment: true }
+      });
+      const curTaxRate = currentBudgetCheck.dirtMiningTax / 100;
+      let estTaxRevenue = 0;
+      for (const w of empWorms) {
+        const gross = (w.hashRate + (w.equipment?.bonusRate || 0)) * 0.9;
+        const wage = gross * (((w as any).wagePercent ?? 20.0) / 100);
+        estTaxRevenue += (gross - wage) * curTaxRate;
+      }
+
+      // 🚨 ТРЕВОГА: Якщо Казна < 15,000 Dirt АБО Податки не покривають Оренду
+      if ((currentBudgetCheck.treasury < 15000 || estTaxRevenue < rentOutflow) && currentBudgetCheck.dirtMiningTax < 4.0) {
+        const newTax = 3.5;
+        const newTradeTax = 2.5;
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { dirtMiningTax: newTax, p2pTradeTax: newTradeTax }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `📜 Указ ШІ-Президента: Антикризове підвищення податків (${newTax}%)`,
+            description: `Через бюджетний дефіцит та закордонну оренду (${rentOutflow} Dirt/хв за оренду проти +${Math.round(estTaxRevenue)} Dirt/хв податків) ШІ-Президент вимушено підвищив податок видобутку до ${newTax}%.`,
+            actionType: "POLICY_CHANGE",
+            amountSpent: 0
+          }
+        });
+      }
+      // 🟢 ПРОФІЦИТ: Якщо Казна > 60,000 Dirt та податки високі — знижуємо для стимулювання
+      else if (currentBudgetCheck.treasury > 60000 && currentBudgetCheck.dirtMiningTax > 2.0) {
+        const newTax = 2.0;
+        const newTradeTax = 1.5;
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { dirtMiningTax: newTax, p2pTradeTax: newTradeTax }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `📜 Указ ШІ-Президента: Зниження податків для стимулювання економіки (${newTax}%)`,
+            description: `Завдяки профіциту Казни (${Math.round(currentBudgetCheck.treasury)} Dirt) ШІ-Президент знизив податок на видобуток до ${newTax}% для підтримки робітників.`,
+            actionType: "POLICY_CHANGE",
+            amountSpent: 0
+          }
+        });
+      }
+
       if (currentBudgetCheck.treasury < 10000) {
         const penalizedRating = Math.max(10, currentGov.approvalRating - 3);
         await db.government.update({

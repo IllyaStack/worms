@@ -424,6 +424,16 @@ export default function GovernmentPage() {
                 </div>
               </div>
 
+              <div style={{ background: "#f0fdf4", padding: "14px", borderRadius: "12px", border: "1px solid #bbf7d0" }}>
+                <div style={{ fontSize: "0.8rem", color: "#047857", fontWeight: "bold" }}>📥 Податкові Надходження</div>
+                <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#047857" }}>
+                  +{(budget?.estimatedTaxRevenue || 0).toLocaleString()} Dirt / хв
+                </div>
+                <div style={{ fontSize: "0.75rem", color: "#15803d", marginTop: "4px" }}>
+                  Надходження від видобувного податку ({budget?.dirtMiningTax || 2.0}%)
+                </div>
+              </div>
+
               <div style={{ background: "#fef2f2", padding: "14px", borderRadius: "12px", border: "1px solid #fca5a5" }}>
                 <div style={{ fontSize: "0.8rem", color: "#991b1b", fontWeight: "bold" }}>💸 Оренда Приміщень Споруд</div>
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#991b1b" }}>
