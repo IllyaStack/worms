@@ -316,33 +316,99 @@ export async function executeTickIfNeeded() {
       });
     }
 
-    // ── РЕГЕНЕРАЦІЯ ХП ТА НАРАХУВАННЯ DIRT ГРАВЦЯМ ─────────────────────
+    // ── 🌾 100% ОРГАНІЧНЕ ВИРОБНИЦТВО 4 РЕСУРСІВ ТА ЦІНОВА ЕЛАСТИЧНІСТЬ ──
+    const facilities = await (prisma as any).stateFacility.findMany({
+      include: { assignedWorms: true }
+    });
+
+    let addFood = 0;
+    let addGems = 0;
+    let addTools = 0;
+    let addMeds = 0;
+
+    for (const fac of facilities) {
+      const activeWormsCount = fac.assignedWorms.length;
+      if (activeWormsCount === 0) continue; // 0 робітників = 0 продуктивності!
+
+      const facHashSum = fac.assignedWorms.reduce((acc: number, w: any) => acc + w.hashRate, 0);
+      if (fac.type === "FARM") addFood += facHashSum;
+      else if (fac.type === "MINE") addGems += facHashSum;
+      else if (fac.type === "WORKSHOP") addTools += facHashSum;
+      else if (fac.type === "MEDICAL_CENTER") addMeds += facHashSum;
+    }
+
+    const stateRes = await (prisma as any).stateResource.findUnique({ where: { id: "singleton" } });
+    if (stateRes) {
+      const newFoodStock = stateRes.foodStock + addFood;
+      const newGemStock = stateRes.gemStock + addGems;
+      const newToolStock = stateRes.toolStock + addTools;
+      const newMedStock = stateRes.medStock + addMeds;
+
+      // Динамічний перерахунок цін при дефіциті/пропозиції
+      const newFoodPrice = Math.min(60, Math.max(5, Math.round((2000 / Math.max(20, newFoodStock)) * 10 * 10) / 10));
+      const newGemPrice = Math.min(100, Math.max(10, Math.round((1000 / Math.max(20, newGemStock)) * 25 * 10) / 10));
+      const newToolPrice = Math.min(120, Math.max(15, Math.round((500 / Math.max(15, newToolStock)) * 30 * 10) / 10));
+      const newMedPrice = Math.min(80, Math.max(8, Math.round((400 / Math.max(10, newMedStock)) * 15 * 10) / 10));
+
+      await (prisma as any).stateResource.update({
+        where: { id: "singleton" },
+        data: {
+          foodStock: newFoodStock,
+          gemStock: newGemStock,
+          toolStock: newToolStock,
+          medStock: newMedStock,
+          foodPrice: newFoodPrice,
+          gemPrice: newGemPrice,
+          toolPrice: newToolPrice,
+          medPrice: newMedPrice
+        }
+      });
+    }
+
+    // ── РЕГЕНЕРАЦІЯ ХП ТА НАРАХУВАННЯ DIRT ГРАВЦЯМ ЗА ПРАЦЕВЛАШТОВАНИХ ЧЕРВ'ЯКІВ ──
     const activeUsers = await prisma.user.findMany({
       include: { worms: { include: { equipment: true } }, coalition: true }
     });
 
     const avgRate = (currentUsd + currentEur) / 2;
     const amortizationFactor = 0.8 + (avgRate / 40.0) * 0.4;
+    const stateBudget = await prisma.stateBudget.findUnique({ where: { id: "singleton" } });
 
     for (const u of activeUsers) {
       if (u.bannedUntil && new Date(u.bannedUntil) > new Date()) continue;
       let userHashrate = 0;
+
       for (const worm of u.worms) {
         const updatedHp = Math.min(worm.maxHp || 100, (worm.hp || 100) + 5);
         const isOperational = updatedHp >= 30;
         const equipBonus = (worm.equipment && isOperational) ? worm.equipment.bonusRate : 0;
+        const isEmployed = worm.facilityId !== null;
 
-        // 🌾 АВТОНОМНИЙ РОЗРАХУНОК ЗАРПЛАТИ ТА СПОЖИВАННЯ ЧЕРВ'ЯКА
-        const wormWagePercent = (worm as any).wagePercent ?? 20.0;
-        const grossWormProfit = (worm.hashRate + equipBonus) * amortizationFactor;
-        const wormWage = Math.round((grossWormProfit * (wormWagePercent / 100)) * 100) / 100;
-        const playerProfitFromWorm = Math.max(0, Math.round((grossWormProfit - wormWage) * 100) / 100);
+        let playerProfitFromWorm = 0;
+        let wormWage = 0;
 
-        if (isOperational) {
+        if (isOperational && isEmployed) {
+          const wormWagePercent = (worm as any).wagePercent ?? 20.0;
+          const grossWormProfit = (worm.hashRate + equipBonus) * amortizationFactor;
+          wormWage = Math.round((grossWormProfit * (wormWagePercent / 100)) * 100) / 100;
+
+          const taxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
+          const taxOnWorm = Math.round(((grossWormProfit - wormWage) * taxRate) * 100) / 100;
+          playerProfitFromWorm = Math.max(0, Math.round((grossWormProfit - wormWage - taxOnWorm) * 100) / 100);
+
+          if (taxOnWorm > 0) {
+            await (prisma as any).stateBudget.update({
+              where: { id: "singleton" },
+              data: { treasury: { increment: taxOnWorm } }
+            }).catch(() => {});
+          }
+        }
+
+        if (isOperational && isEmployed) {
           userHashrate += playerProfitFromWorm;
         }
 
-        const newXp = worm.xp + 5;
+        const newXp = worm.xp + (isEmployed ? 5 : 1);
         let newLevel = worm.level;
         let newHashRate = worm.hashRate;
         if (newXp >= newLevel * 100) {
@@ -364,18 +430,22 @@ export async function executeTickIfNeeded() {
         let wormDirtWallet = ((worm as any).dirtWallet ?? 50.0) + wormWage;
 
         // Автономна купівля харчування черв'яком
-        if (newHunger < 70 && wormDirtWallet >= 10) {
-          wormDirtWallet -= 10;
+        const curFoodPrice = stateRes?.foodPrice || 10;
+        if (newHunger < 70 && wormDirtWallet >= curFoodPrice && (stateRes?.foodStock || 0) >= 1) {
+          wormDirtWallet -= curFoodPrice;
           newHunger = Math.min(100, newHunger + 35);
-          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: 10 } } }).catch(() => {});
+          await (prisma as any).stateResource.update({ where: { id: "singleton" }, data: { foodStock: { decrement: 1 } } }).catch(() => {});
+          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: curFoodPrice } } }).catch(() => {});
         }
 
         // Автономне лікування
+        const curMedPrice = stateRes?.medPrice || 15;
         let finalHp = updatedHp;
-        if (updatedHp < 60 && wormDirtWallet >= 15) {
-          wormDirtWallet -= 15;
+        if (updatedHp < 60 && wormDirtWallet >= curMedPrice && (stateRes?.medStock || 0) >= 1) {
+          wormDirtWallet -= curMedPrice;
           finalHp = Math.min(worm.maxHp || 100, updatedHp + 35);
-          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: 15 } } }).catch(() => {});
+          await (prisma as any).stateResource.update({ where: { id: "singleton" }, data: { medStock: { decrement: 1 } } }).catch(() => {});
+          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: curMedPrice } } }).catch(() => {});
         }
 
         // Автономний мікрокредит черв'яка у банку
@@ -408,55 +478,14 @@ export async function executeTickIfNeeded() {
         });
       }
 
-      // Перевірка активного Президента та Указів
-    const activeDecree = await prisma.presidentialDecree.findFirst({
-      where: { expiresAt: { gt: new Date() }, isVetoed: false },
-      orderBy: { createdAt: 'desc' }
-    });
-
-    let decreeMultiplier = 1.0;
-    if (activeDecree) {
-      if (activeDecree.effectType === "MINING_BOOST") decreeMultiplier = activeDecree.effectValue;
-      else if (activeDecree.effectType === "ECO_TAX") decreeMultiplier = activeDecree.effectValue;
-    }
-
-    const stateBudget = await prisma.stateBudget.findUnique({ where: { id: "singleton" } });
-    const miningTaxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
-    const coalitionBonus = u.coalition ? 1.05 : 1.0;
-
-    let miningFundBonus = 1.0;
-    let subsidyFromFund = 0;
-    if (stateBudget && stateBudget.miningFund >= 50) {
-      miningFundBonus = 1.05; // +5% субсидія з Фонду Майнінгу
-    }
-
-    const grossProfit = Math.round(userHashrate * amortizationFactor * coalitionBonus * decreeMultiplier * miningFundBonus * 100) / 100;
-    const taxAmount = Math.round(grossProfit * miningTaxRate * 100) / 100;
-    const netProfit = Math.round((grossProfit - taxAmount) * 100) / 100;
-
-    if (miningFundBonus > 1.0 && grossProfit > 0) {
-      subsidyFromFund = Math.round(grossProfit * 0.05 * 100) / 100;
-    }
+      const coalitionBonus = u.coalition ? 1.05 : 1.0;
+      const netProfit = Math.round(userHashrate * coalitionBonus * 100) / 100;
 
       if (netProfit > 0) {
-        await prisma.$transaction([
-          prisma.user.update({
-            where: { id: u.id },
-            data: { balance: { increment: netProfit } }
-          }),
-          ...(taxAmount > 0 ? [
-            prisma.stateBudget.update({
-              where: { id: "singleton" },
-              data: { treasury: { increment: taxAmount } }
-            })
-          ] : []),
-          ...(subsidyFromFund > 0 ? [
-            prisma.stateBudget.update({
-              where: { id: "singleton" },
-              data: { miningFund: { decrement: subsidyFromFund } }
-            })
-          ] : [])
-        ]);
+        await prisma.user.update({
+          where: { id: u.id },
+          data: { balance: { increment: netProfit } }
+        });
       }
     }
 

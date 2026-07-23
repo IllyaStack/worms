@@ -23,11 +23,14 @@ interface WormCardProps {
     dirtWallet?: number;
     hunger?: number;
     satisfaction?: number;
+    facility?: { id: string; name: string } | null;
     equipment?: { name: string; bonusRate: number } | null;
     owner?: { id: string; username: string } | null;
   };
+  facilities?: { id: string; name: string; type: string }[];
   onAction?: (wormId: string) => void;
   onWageChange?: (wormId: string, newWagePercent: number) => void;
+  onAssignFacility?: (wormId: string, facilityId: string | null) => void;
   actionText?: string;
   isActionLoading?: boolean;
 }
@@ -52,7 +55,7 @@ const RarityLabels: Record<Rarity, string> = {
   CHARLIE_KIRKA: "Чарлі Кирка ⛏️",
 };
 
-export default function WormCard({ worm, onAction, onWageChange, actionText, isActionLoading }: WormCardProps) {
+export default function WormCard({ worm, facilities, onAction, onWageChange, onAssignFacility, actionText, isActionLoading }: WormCardProps) {
   const avatarColor = '#' + worm.id.slice(0, 6);
   const level = worm.level || 1;
   const xp = worm.xp || 0;
@@ -147,7 +150,7 @@ export default function WormCard({ worm, onAction, onWageChange, actionText, isA
           </div>
         )}
 
-        {/* 🌾 Показники Громадянина: Задоволеність, Ситість, Зарплата */}
+        {/* 🌾 Показники Громадянина: Задоволеність, Ситість, Зарплата & Працевлаштування */}
         {worm.wagePercent !== undefined && (
           <div style={{ background: '#f8fafc', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 'bold', color: '#334155' }}>
@@ -170,6 +173,27 @@ export default function WormCard({ worm, onAction, onWageChange, actionText, isA
                   onChange={(e) => onWageChange(worm.id, Number(e.target.value))}
                   style={{ width: '100%', cursor: 'pointer' }}
                 />
+              </div>
+            )}
+
+            {/* Працевлаштування у Державну Споруду */}
+            {facilities && onAssignFacility && (
+              <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #cbd5e1' }}>
+                <div style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 'bold', marginBottom: '2px' }}>
+                  🏢 Місце праці: <span style={{ color: worm.facility ? '#0070ff' : '#dc2626' }}>{worm.facility ? worm.facility.name : '💤 Безробітний (0 Dirt)'}</span>
+                </div>
+                <select
+                  value={worm.facility?.id || ''}
+                  onChange={(e) => onAssignFacility(worm.id, e.target.value || null)}
+                  style={{ width: '100%', padding: '4px 6px', fontSize: '0.75rem', borderRadius: '6px', border: '1px solid #94a3b8', background: '#ffffff', color: '#000', cursor: 'pointer', fontWeight: 'bold' }}
+                >
+                  <option value="">💤 Безробітний (Не працювати)</option>
+                  {facilities.map((fac) => (
+                    <option key={fac.id} value={fac.id}>
+                      🏢 {fac.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
           </div>

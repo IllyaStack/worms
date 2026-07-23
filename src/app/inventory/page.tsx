@@ -18,6 +18,7 @@ export default function Inventory() {
   const [currentPage, setCurrentPage] = useState(1);
   const wormsPerPage = 6;
 
+  const [facilities, setFacilities] = useState<any[]>([]);
   const { data: session, status } = useSession();
   const router = useRouter();
 
@@ -33,6 +34,7 @@ export default function Inventory() {
       if (bRes.ok) {
         const govData = await bRes.json();
         setStateBudget(govData.stateBudget);
+        if (govData.stateFacilities) setFacilities(govData.stateFacilities);
       }
     } catch (e) {
       console.error(e);
@@ -44,6 +46,24 @@ export default function Inventory() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handleAssignFacility = async (wormId: string, facilityId: string | null) => {
+    try {
+      const res = await fetch('/api/worms/my', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: "ASSIGN_FACILITY", wormId, facilityId })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        fetchData();
+      } else {
+        alert("⚠️ " + data.message);
+      }
+    } catch (e) {
+      alert("Помилка при призначенні роботи");
+    }
+  };
 
   const handleEquip = async (equipmentId: string, wormId: string | null) => {
     try {
@@ -253,8 +273,10 @@ export default function Inventory() {
               <WormCard
                 key={worm.id}
                 worm={worm}
+                facilities={facilities}
                 onAction={() => handleToggleSell(worm)}
                 onWageChange={handleWageChange}
+                onAssignFacility={handleAssignFacility}
                 actionText={worm.isForSale ? "Зняти з продажу" : "Продати на P2P"}
               />
             ))}

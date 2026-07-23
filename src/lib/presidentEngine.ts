@@ -414,6 +414,57 @@ export async function tickPresidentAutonomousActions(gov: any) {
       }
     }
 
+    // 🏗️ ШІ-ПРЕЗИДЕНТ АНАЛІЗУЄ ДЕФІЦИТИ ТА АВТОНОМНО БУДУЄ СПОРУДИ З КАЗНИ (25,000 Dirt)
+    const currStateBudget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
+    const resources = await db.stateResource.findUnique({ where: { id: "singleton" } });
+    const COST = 25000;
+
+    if (currStateBudget && resources && currStateBudget.treasury >= COST) {
+      let neededType: "FARM" | "MINE" | "WORKSHOP" | "MEDICAL_CENTER" | null = null;
+      let reasonName = "";
+
+      if (resources.foodStock < 500) {
+        neededType = "FARM";
+        reasonName = "🌾 Біо-Ферма";
+      } else if (resources.medStock < 100) {
+        neededType = "MEDICAL_CENTER";
+        reasonName = "🏥 Медцентр";
+      } else if (resources.toolStock < 150) {
+        neededType = "WORKSHOP";
+        reasonName = "🛠️ Майстерня";
+      } else if (resources.gemStock < 300) {
+        neededType = "MINE";
+        reasonName = "💎 Копальня";
+      }
+
+      if (neededType) {
+        const currentCount = await db.stateFacility.count({ where: { type: neededType } });
+        await db.$transaction([
+          db.stateBudget.update({
+            where: { id: "singleton" },
+            data: { treasury: { decrement: COST } }
+          }),
+          db.stateFacility.create({
+            data: {
+              name: `${reasonName} №${currentCount + 1}`,
+              type: neededType,
+              capacity: 25,
+              level: 1,
+              outputRate: 150.0
+            }
+          }),
+          db.presidentActionLog.create({
+            data: {
+              title: `🏗️ Автономне Будівництво ШІ-Президентом: ${reasonName}`,
+              description: `ШІ-Президент зауважив дефіцит ресурсу та виділив 25,000 Dirt з Казни на побудову нового об'єкта.`,
+              actionType: "INFRASTRUCTURE_BUILD",
+              amountSpent: COST
+            }
+          })
+        ]);
+      }
+    }
+
     // Динамічний перерахунок рейтингу схвалення на основі оцінок гравців 👍 vs 👎
     const totalRatings = await db.presidentActionLog.aggregate({
       _sum: {

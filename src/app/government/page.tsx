@@ -264,46 +264,12 @@ export default function GovernmentPage() {
             </div>
           </div>
 
-          {/* Кнопки Будівництва з Казни */}
-          <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", borderRadius: "14px" }}>
-            <h4 style={{ margin: "0 0 1rem", color: "#000", fontWeight: "900" }}>🏛️ Затвердити нове Державне Будівництво (25,000 Dirt з Казни)</h4>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px" }}>
-              <button
-                className="btn"
-                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "FARM", facilityName: "🌾 Нова Біо-Ферма" }, "BUILD_FARM")}
-                disabled={actionLoading === "BUILD_FARM"}
-                style={{ background: "#16a34a", color: "#fff", fontWeight: "900" }}
-              >
-                + Побудувати Біо-Ферму 🌾
-              </button>
-
-              <button
-                className="btn"
-                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "MINE", facilityName: "💎 Нова Копальня Руди" }, "BUILD_MINE")}
-                disabled={actionLoading === "BUILD_MINE"}
-                style={{ background: "#0284c7", color: "#fff", fontWeight: "900" }}
-              >
-                + Побудувати Копальню 💎
-              </button>
-
-              <button
-                className="btn"
-                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "WORKSHOP", facilityName: "🛠️ Нова Майстерня Інструментів" }, "BUILD_WORKSHOP")}
-                disabled={actionLoading === "BUILD_WORKSHOP"}
-                style={{ background: "#d97706", color: "#fff", fontWeight: "900" }}
-              >
-                + Побудувати Майстерню 🛠️
-              </button>
-
-              <button
-                className="btn"
-                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "MEDICAL_CENTER", facilityName: "🏥 Новий Центральний Медцентр" }, "BUILD_MED")}
-                disabled={actionLoading === "BUILD_MED"}
-                style={{ background: "#dc2626", color: "#fff", fontWeight: "900" }}
-              >
-                + Побудувати Медцентр 🏥
-              </button>
-            </div>
+          {/* Інформаційна панель Автономного Будівництва ШІ-Президентом */}
+          <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", borderRadius: "14px", border: "1px solid #cbd5e1" }}>
+            <h4 style={{ margin: "0 0 0.5rem", color: "#000", fontWeight: "900" }}>🤖 Автономне Планування Інфраструктури ШІ-Президентом</h4>
+            <p style={{ margin: 0, color: "#475569", fontSize: "0.88rem" }}>
+              Гравці більше не будують споруди вручну. ШІ-Президент накопичує кошти в <b>Головній Казні Країни ({Math.round(data?.stateBudget?.treasury || 0).toLocaleString()} Dirt)</b> та самостійно будує нові об'єкти (25,000 Dirt за об'єкт), як тільки виникає дефіцит ресурсу або приплив нових черв'яків-громадян!
+            </p>
           </div>
 
           {/* Список Збудованих Споруд */}
