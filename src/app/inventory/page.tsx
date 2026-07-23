@@ -13,6 +13,7 @@ export default function Inventory() {
   const [selectedEquip, setSelectedEquip] = useState<any | null>(null);
   const [sellingWorm, setSellingWorm] = useState<any | null>(null);
   const [sellPrice, setSellPrice] = useState<number>(300);
+  const [equipSearch, setEquipSearch] = useState<string>("");
   
   // Пагінація черв'яків
   const [currentPage, setCurrentPage] = useState(1);
@@ -276,32 +277,113 @@ export default function Inventory() {
       {selectedEquip && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(5px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
+          background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+          padding: '1rem'
         }}>
-          <div className="glass-panel" style={{ padding: '2rem', maxWidth: '450px', width: '90%', background: '#fff' }}>
-            <h3>Одягти {selectedEquip.name} (+{selectedEquip.bonusRate})</h3>
-            <p style={{ margin: '1rem 0', color: 'var(--text-muted)' }}>Оберіть черв'яка, якому ви хочете надати це екіпірування:</p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
-              {worms.map(w => (
-                <button
-                  key={w.id}
-                  className="btn btn-secondary"
-                  style={{ justifyContent: 'space-between' }}
-                  onClick={() => handleEquip(selectedEquip.id, w.id)}
-                >
-                  <span>{w.name}</span>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Поточний виробіток: {w.hashRate}</span>
-                </button>
-              ))}
+          <div className="glass-panel" style={{
+            padding: '1.8rem', maxWidth: '500px', width: '100%', maxHeight: '85vh',
+            display: 'flex', flexDirection: 'column', background: '#ffffff', borderRadius: '16px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1)',
+            overflow: 'hidden'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+              <h3 style={{ margin: 0, color: '#000', fontWeight: '900' }}>🗡️ Екіпірування: {selectedEquip.name}</h3>
+              <span style={{ fontSize: '0.82rem', background: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '6px', fontWeight: 'bold' }}>
+                +{selectedEquip.bonusRate} Dirt/хв
+              </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
-              <button className="btn btn-secondary" onClick={() => setSelectedEquip(null)}>Скасувати</button>
-              {selectedEquip.wormId && (
-                <button className="btn" style={{ background: '#ff4444', color: '#fff' }} onClick={() => handleEquip(selectedEquip.id, null)}>Зняти з черв'яка</button>
-              )}
+            <p style={{ margin: '0 0 0.8rem', color: '#64748b', fontSize: '0.85rem' }}>
+              Оберіть черв'яка для встановлення даного предмета:
+            </p>
+
+            {/* Пошуковий рядок для черв'яків */}
+            {worms.length > 4 && (
+              <input
+                type="text"
+                placeholder="🔍 Пошук черв'яка за ім'ям..."
+                value={equipSearch}
+                onChange={(e) => setEquipSearch(e.target.value)}
+                style={{
+                  padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1',
+                  marginBottom: '0.8rem', fontSize: '0.85rem'
+                }}
+              />
+            )}
+
+            {/* Список черв'яків зі скролом */}
+            <div style={{
+              display: 'flex', flexDirection: 'column', gap: '0.6rem',
+              overflowY: 'auto', maxHeight: '350px', paddingRight: '4px', margin: '0.4rem 0 1.2rem',
+              flex: 1
+            }}>
+              {worms
+                .filter(w => !equipSearch || w.name.toLowerCase().includes(equipSearch.toLowerCase()))
+                .map(w => {
+                  const isCurrent = selectedEquip.wormId === w.id || selectedEquip.worm?.id === w.id;
+                  return (
+                    <div
+                      key={w.id}
+                      style={{
+                        padding: '10px 14px', borderRadius: '10px',
+                        background: isCurrent ? '#dbeafe' : '#f8fafc',
+                        border: isCurrent ? '1.5px solid #3b82f6' : '1px solid #e2e8f0',
+                        display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 'bold', color: '#000', fontSize: '0.9rem' }}>
+                          {w.name} {isCurrent && <span style={{ fontSize: '0.75rem', color: '#1d4ed8' }}>(Поточно)</span>}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                          Початковий виробіток: <b>{w.hashRate} Dirt/хв</b>
+                        </div>
+                      </div>
+                      <button
+                        className="btn btn-secondary"
+                        style={{
+                          fontSize: '0.8rem', padding: '6px 12px',
+                          background: isCurrent ? '#2563eb' : '#000',
+                          color: '#fff'
+                        }}
+                        onClick={() => {
+                          handleEquip(selectedEquip.id, w.id);
+                          setEquipSearch("");
+                        }}
+                      >
+                        {isCurrent ? "Вже одягнуто" : "Одягти"}
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Кнопки Дій */}
+            <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
+              {(selectedEquip.wormId || selectedEquip.worm) ? (
+                <button
+                  className="btn"
+                  style={{ background: '#ef4444', color: '#fff', fontSize: '0.85rem' }}
+                  onClick={() => {
+                    handleEquip(selectedEquip.id, null);
+                    setEquipSearch("");
+                  }}
+                >
+                  ❌ Зняти з черв'яка
+                </button>
+              ) : <div />}
+
+              <button
+                className="btn btn-secondary"
+                style={{ fontSize: '0.85rem' }}
+                onClick={() => {
+                  setSelectedEquip(null);
+                  setEquipSearch("");
+                }}
+              >
+                Закрити
+              </button>
             </div>
           </div>
         </div>
