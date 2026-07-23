@@ -96,8 +96,8 @@ export async function spawnMarketWormsIfNeeded() {
       const namePrefixes = ["🪱 Гірський", "⚡ Кварцовий", "🛡️ Броньований", "🔥 Лавовий", "💎 Алмазний", "🌪️ Швидкісний", "⚔️ Бойовий", "🔮 Ефірний", "🦾 Кібер-"];
       const nameTypes = ["Бурильник", "Магнат", "Жнець", "Титан", "Кріт", "Страж", "Штурмовик", "Стратег", "Сапер"];
 
-      // Створюємо РІВНО 3 НОВИХ ЧЕРВ'ЯКИ за раз!
-      for (let i = 0; i < 3; i++) {
+      // Створюємо РІВНО 10 НОВИХ ЧЕРВ'ЯКІВ за раз!
+      for (let i = 0; i < 10; i++) {
         const randRarity = rarities[Math.floor(Math.random() * rarities.length)];
         const randRole = roles[Math.floor(Math.random() * roles.length)];
 

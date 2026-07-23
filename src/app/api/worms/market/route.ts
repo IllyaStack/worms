@@ -10,8 +10,8 @@ async function ensureMarketReplenished() {
       where: { ownerId: null, isForSale: true }
     });
 
-    if (systemWormsCount < 12) {
-      const needed = 12 - systemWormsCount;
+    if (systemWormsCount < 20) {
+      const needed = 20 - systemWormsCount;
       const prefixes = ["Швидкий", "Ґрунтовий", "Підземний", "Супер-Ґрунтовий", "Механізований", "Титановий", "Квантовий", "Бойовий", "Магматичний"];
       const names = ["Черв'як", "Хробак", "Шахтар", "Рихлитель", "Землерий", "Штурмовик", "Гвардієць"];
       const roles = ["MINER", "ATTACKER", "DEFENDER", "SCOUT"];
