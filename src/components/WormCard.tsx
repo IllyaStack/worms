@@ -138,8 +138,8 @@ export default function WormCard({ worm, facilities, onAction, onWageChange, onA
 
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
           <span style={{ color: 'var(--text-muted)' }}>Продуктивність:</span>
-          <span style={{ fontWeight: 'bold', color: isInjured ? '#ff0055' : isCharlie ? 'var(--rarity-boss)' : '#00ffaa' }}>
-            {isInjured ? '0 Dirt/хв (У медбаті ⚠️)' : isCharlie ? '0 Dirt/хв (Не працює 💤)' : `${worm.hashRate} Dirt/хв`}
+          <span style={{ fontWeight: 'bold', color: isInjured ? '#ff0055' : isCharlie ? 'var(--rarity-boss)' : !worm.facility ? '#f59e0b' : '#00ffaa' }}>
+            {isInjured ? '0 Dirt/хв (У медбаті ⚠️)' : isCharlie ? '0 Dirt/хв (Не працює 💤)' : !worm.facility ? '0 Dirt/хв (Безробітний 💤)' : `${worm.hashRate} Dirt/хв`}
           </span>
         </div>
 

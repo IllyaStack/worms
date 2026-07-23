@@ -137,7 +137,13 @@ export default function Inventory() {
     return <div style={{ textAlign: 'center', marginTop: '3rem' }}>Завантаження інвентаря...</div>;
   }
 
-  const totalHashRate = worms.reduce((acc, w) => {
+  const activeHashRate = worms.reduce((acc, w) => {
+    if (!w.facilityId) return acc;
+    const equipBonus = w.equipment ? w.equipment.bonusRate : 0;
+    return acc + w.hashRate + equipBonus;
+  }, 0);
+
+  const potentialHashRate = worms.reduce((acc, w) => {
     const equipBonus = w.equipment ? w.equipment.bonusRate : 0;
     return acc + w.hashRate + equipBonus;
   }, 0);
@@ -146,7 +152,7 @@ export default function Inventory() {
   const p2pTaxRate = stateBudget?.p2pTradeTax ?? 1.5;
   const forexTaxRate = stateBudget?.forexTax ?? 3.0;
 
-  const estimatedMiningTaxPerMin = ((totalHashRate * miningTaxRate) / 100).toFixed(2);
+  const estimatedMiningTaxPerMin = ((activeHashRate * miningTaxRate) / 100).toFixed(2);
 
   const totalPages = Math.ceil(worms.length / wormsPerPage) || 1;
   const paginatedWorms = worms.slice((currentPage - 1) * wormsPerPage, currentPage * wormsPerPage);
@@ -156,7 +162,7 @@ export default function Inventory() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: "wrap", gap: "1rem" }}>
         <h1 style={{ color: 'var(--primary)', margin: 0 }}>Мій Інвентар</h1>
         <div className="glass-panel" style={{ padding: '10px 20px', borderRadius: '10px' }}>
-          Загальний виробіток: <strong className="text-gradient">{totalHashRate.toFixed(1)} Dirt/хв</strong>
+          Фактичний виробіток: <strong className="text-gradient">{activeHashRate.toFixed(1)} Dirt/хв</strong> <span style={{ fontSize: "0.8rem", color: "#64748b" }}>(Потенціал: {potentialHashRate.toFixed(1)})</span>
         </div>
       </div>
 

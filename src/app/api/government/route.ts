@@ -106,6 +106,19 @@ export async function GET() {
     });
     const stateResources = await db.stateResource.findUnique({ where: { id: "singleton" } });
 
+    let foodProduction = 0;
+    let gemProduction = 0;
+    let toolProduction = 0;
+    let medProduction = 0;
+
+    for (const fac of stateFacilities) {
+      const facSum = fac.assignedWorms.reduce((sum: number, w: any) => sum + (w.hashRate || 0), 0);
+      if (fac.type === "FARM") foodProduction += facSum;
+      else if (fac.type === "MINE") gemProduction += facSum;
+      else if (fac.type === "WORKSHOP") toolProduction += facSum;
+      else if (fac.type === "MEDICAL_CENTER") medProduction += facSum;
+    }
+
     return NextResponse.json({
       government,
       stateBudget,
@@ -115,7 +128,13 @@ export async function GET() {
       actionLogs,
       stateProjects,
       stateFacilities,
-      stateResources,
+      stateResources: {
+        ...stateResources,
+        foodProduction,
+        gemProduction,
+        toolProduction,
+        medProduction
+      },
       impeachment: {
         votesCount: impeachmentVotesCount,
         percentage: impeachmentPercentage,
