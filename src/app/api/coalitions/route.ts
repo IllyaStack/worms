@@ -10,6 +10,11 @@ export async function GET() {
     const session = await getServerSession(authOptions);
     const userId = (session?.user as any)?.id;
 
+    const allUsers = await prisma.user.findMany({ select: { id: true, username: true } });
+    const userMap = new Map(allUsers.map(u => [u.id, u.username]));
+
+    const allRequests = await prisma.coalitionRequest.findMany({ where: { status: "PENDING" } });
+
     const coalitions = await (prisma as any).coalition.findMany({
       include: {
         sectors: true,
@@ -22,22 +27,17 @@ export async function GET() {
             createdBanks: true,
             newspapers: true
           }
-        },
-        requests: true
+        }
       }
     });
 
-    const myRequests = userId
-      ? await prisma.coalitionRequest.findMany({
-          where: { userId, status: "PENDING" },
-          select: { coalitionId: true }
-        })
-      : [];
+    const myRequests = userId ? allRequests.filter(r => r.userId === userId) : [];
     const requestedCoalitionIds = new Set(myRequests.map(r => r.coalitionId));
 
     const result = coalitions.map((c: any) => {
       const members = c.members || [];
       const sectors = c.sectors || [];
+      const pendingReqsForC = allRequests.filter(r => r.coalitionId === c.id);
 
       let totalPower = 0;
       let totalArmyAtk = 0;
@@ -72,7 +72,7 @@ export async function GET() {
         treasury: Math.round(c.treasury),
         lobbyingPower: Math.round(c.lobbyingPower || 0),
         leaderId: c.leaderId,
-        leaderName: c.leader?.username || "Невідомий",
+        leaderName: userMap.get(c.leaderId) || "Невідомий",
         memberCount: members.length,
         totalPower: Math.round(totalPower * 10) / 10,
         totalArmyAtk: Math.round(totalArmyAtk),
@@ -87,7 +87,7 @@ export async function GET() {
         newspapersList,
         strongestWorm,
         members: members.map((m: any) => ({ id: m.id, username: m.username })),
-        pendingRequests: (c.requests || []).map((r: any) => ({ id: r.id, userId: r.userId, username: r.user?.username })),
+        pendingRequests: pendingReqsForC.map((r: any) => ({ id: r.id, userId: r.userId, username: userMap.get(r.userId) || "Громадянин" })),
         hasRequested: requestedCoalitionIds.has(c.id)
       };
     });
@@ -95,8 +95,9 @@ export async function GET() {
     result.sort((a: any, b: any) => b.totalPower - a.totalPower);
 
     return NextResponse.json(result);
-  } catch (error) {
-    return NextResponse.json({ message: "Error" }, { status: 500 });
+  } catch (error: any) {
+    console.error("[Coalitions GET Error]", error);
+    return NextResponse.json({ message: "Error loading coalitions" }, { status: 500 });
   }
 }
 
@@ -149,48 +150,39 @@ export async function POST(req: Request) {
 
     // 2. Подання запиту на вступ
     if (action === "REQUEST_JOIN") {
-      const coalition = await prisma.coalition.findUnique({ where: { id: coalitionId } });
-      if (!coalition) return NextResponse.json({ message: "Коаліцію не знайдено" }, { status: 400 });
-
       const user = await prisma.user.findUnique({ where: { id: userId } });
       if (user?.coalitionId) {
         return NextResponse.json({ message: "Ви вже у коаліції!" }, { status: 400 });
       }
 
-      // Перевіряємо чи є вже PENDING запит
       const existingReq = await prisma.coalitionRequest.findFirst({
-        where: { coalitionId, userId }
+        where: { coalitionId, userId, status: "PENDING" }
       });
 
-      if (existingReq && existingReq.status === "PENDING") {
-        return NextResponse.json({ message: "Ви вже надіслали запит до цієї коаліції!" }, { status: 400 });
+      if (existingReq) {
+        return NextResponse.json({ message: "Ви вже подали запит у цю коаліцію!" }, { status: 400 });
       }
 
-      if (existingReq) {
-        await prisma.coalitionRequest.update({
-          where: { id: existingReq.id },
-          data: { status: "PENDING" }
-        });
-      } else {
-        await prisma.coalitionRequest.create({
-          data: { coalitionId, userId, status: "PENDING" }
-        });
-      }
+      await prisma.coalitionRequest.create({
+        data: { coalitionId, userId, status: "PENDING" }
+      });
 
       return NextResponse.json({ message: "Запит на вступ успішно надіслано лідеру коаліції!" });
     }
 
     // 3. Прийняти/відхилити запит (тільки лідер коаліції!)
     if (action === "ACCEPT_REQUEST" || action === "REJECT_REQUEST") {
-      const request = await (prisma as any).coalitionRequest.findUnique({
-        where: { id: requestId },
-        include: { coalition: true }
+      const request = await prisma.coalitionRequest.findUnique({
+        where: { id: requestId }
       });
 
       if (!request) return NextResponse.json({ message: "Запит не знайдено" }, { status: 400 });
 
-      // Перевірка лідера
-      if (request.coalition.leaderId !== userId) {
+      const coalition = await prisma.coalition.findUnique({
+        where: { id: request.coalitionId }
+      });
+
+      if (!coalition || coalition.leaderId !== userId) {
         return NextResponse.json({ message: "Лише лідер коаліції може приймати або відхиляти запити!" }, { status: 403 });
       }
 
