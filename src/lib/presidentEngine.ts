@@ -489,7 +489,7 @@ export async function tickPresidentAutonomousActions(gov: any) {
       }
     }
 
-    // 📉 🎛️ АВТОНОМНЕ РЕГУЛЮВАННЯ ПОДАТКІВ ШІ-ПРЕЗИДЕНТОМ ПРИ ДЕФІЦИТІ/ПРОФІЦИТІ
+    // 📉 🎛️ ДИНАМІЧНЕ АВТОНОМНЕ РЕГУЛЮВАННЯ ПОДАТКІВ ШІ-ПРЕЗИДЕНТОМ (ПОКРИТТЯ ДЕФІЦИТУ ДО БАЛАНСУ)
     const currentBudgetCheck = await db.stateBudget.findUnique({ where: { id: "singleton" } });
     const currentGov = await db.government.findUnique({ where: { id: "singleton" } });
 
@@ -497,52 +497,66 @@ export async function tickPresidentAutonomousActions(gov: any) {
       const activeFacCount = await db.stateFacility.count();
       const rentOutflow = activeFacCount * 50;
 
-      // Підрахунок видобувного податку
+      // Підрахунок оподатковуваної бази
       const empWorms = await db.worm.findMany({
         where: { facilityId: { not: null }, ownerId: { not: null } },
         include: { equipment: true }
       });
-      const curTaxRate = currentBudgetCheck.dirtMiningTax / 100;
-      let estTaxRevenue = 0;
+
+      let taxableBaseGross = 0;
       for (const w of empWorms) {
         const gross = (w.hashRate + (w.equipment?.bonusRate || 0)) * 0.9;
         const wage = gross * (((w as any).wagePercent ?? 20.0) / 100);
-        estTaxRevenue += (gross - wage) * curTaxRate;
+        taxableBaseGross += (gross - wage);
       }
 
-      // 🚨 ТРЕВОГА: Якщо Казна < 15,000 Dirt АБО Податки не покривають Оренду (і податок ще НЕ піднято)
-      if ((currentBudgetCheck.treasury < 15000 || estTaxRevenue < rentOutflow) && currentBudgetCheck.dirtMiningTax < 3.5) {
-        const newTax = 3.5;
-        const newTradeTax = 2.5;
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: { dirtMiningTax: newTax, p2pTradeTax: newTradeTax }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `📜 Указ ШІ-Президента: Антикризове підвищення податків (${newTax}%)`,
-            description: `Через бюджетний дефіцит та закордонну оренду (${rentOutflow} Dirt/хв за оренду проти +${Math.round(estTaxRevenue)} Dirt/хв податків) ШІ-Президент вимушено підвищив податок видобутку до ${newTax}%.`,
-            actionType: "POLICY_CHANGE",
-            amountSpent: 0
-          }
-        });
+      const curTaxRate = currentBudgetCheck.dirtMiningTax; // e.g. 3.5
+      const estTaxRevenue = (taxableBaseGross * curTaxRate) / 100;
+
+      // 🚨 ДЕФІЦИТ: Якщо Казна < 15,000 Dirt або Податки не покривають Оренду (підвищуємо до повного покриття, макс 15%)
+      if ((currentBudgetCheck.treasury < 15000 || estTaxRevenue < rentOutflow) && curTaxRate < 15.0) {
+        // Обчислюємо точну необхідну ставку для перекриття оренди + 10% запасу
+        let requiredTaxRate = taxableBaseGross > 0
+          ? Math.ceil(((rentOutflow * 1.1) / taxableBaseGross) * 100 * 10) / 10
+          : curTaxRate + 1.0;
+        
+        let targetTax = Math.min(15.0, Math.max(curTaxRate + 0.5, requiredTaxRate));
+        targetTax = Math.round(targetTax * 10) / 10;
+
+        if (targetTax > curTaxRate) {
+          const newTradeTax = Math.min(10.0, Math.round((targetTax * 0.7) * 10) / 10);
+          await db.stateBudget.update({
+            where: { id: "singleton" },
+            data: { dirtMiningTax: targetTax, p2pTradeTax: newTradeTax }
+          });
+          await db.presidentActionLog.create({
+            data: {
+              title: `📜 Указ ШІ-Президента: Антикризове підвищення податку до ${targetTax}%`,
+              description: `Оскільки оренда споруд (${rentOutflow} Dirt/хв) перевищує податки (+${Math.round(estTaxRevenue)} Dirt/хв), ШІ-Президент вимушено підвищив податок видобутку з ${curTaxRate}% до ${targetTax}% для перекриття дефіциту.`,
+              actionType: "POLICY_CHANGE",
+              amountSpent: 0
+            }
+          });
+        }
       }
-      // 🟢 ПРОФІЦИТ: Якщо Казна > 60,000 Dirt та податки високі — знижуємо для стимулювання
-      else if (currentBudgetCheck.treasury > 60000 && currentBudgetCheck.dirtMiningTax > 2.0) {
-        const newTax = 2.0;
-        const newTradeTax = 1.5;
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: { dirtMiningTax: newTax, p2pTradeTax: newTradeTax }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `📜 Указ ШІ-Президента: Зниження податків для стимулювання економіки (${newTax}%)`,
-            description: `Завдяки профіциту Казни (${Math.round(currentBudgetCheck.treasury)} Dirt) ШІ-Президент знизив податок на видобуток до ${newTax}% для підтримки робітників.`,
-            actionType: "POLICY_CHANGE",
-            amountSpent: 0
-          }
-        });
+      // 🟢 ПРОФІЦИТ: Якщо Казна > 60,000 Dirt ТА податки перевищують оренду — знижуємо для стимулювання
+      else if (currentBudgetCheck.treasury > 60000 && estTaxRevenue > (rentOutflow * 1.3) && curTaxRate > 2.0) {
+        const targetTax = Math.max(2.0, Math.round((curTaxRate - 0.5) * 10) / 10);
+        if (targetTax < curTaxRate) {
+          const newTradeTax = Math.max(1.5, Math.round((targetTax * 0.7) * 10) / 10);
+          await db.stateBudget.update({
+            where: { id: "singleton" },
+            data: { dirtMiningTax: targetTax, p2pTradeTax: newTradeTax }
+          });
+          await db.presidentActionLog.create({
+            data: {
+              title: `📜 Указ ШІ-Президента: Зниження податкового навантаження до ${targetTax}%`,
+              description: `Завдяки профіциту Казни (${Math.round(currentBudgetCheck.treasury)} Dirt) ШІ-Президент знизив податок з ${curTaxRate}% до ${targetTax}% для підтримки робітників.`,
+              actionType: "POLICY_CHANGE",
+              amountSpent: 0
+            }
+          });
+        }
       }
 
       if (currentBudgetCheck.treasury < 10000) {
@@ -551,6 +565,22 @@ export async function tickPresidentAutonomousActions(gov: any) {
           where: { id: "singleton" },
           data: { approvalRating: penalizedRating }
         });
+      }
+
+      // 😡 НАРОДНЕ НЕВДОВОЛЕННЯ ВИСОКИМИ ПОДАТКАМИ (> 3.0%)
+      if (curTaxRate > 3.0) {
+        const excessTax = curTaxRate - 3.0;
+        const taxPenalty = Math.round(excessTax * 2); // -2% рейтингу довіри за кожен +1% високого податку
+        if (taxPenalty > 0) {
+          const updatedGov = await db.government.findUnique({ where: { id: "singleton" } });
+          if (updatedGov) {
+            const penalizedRating = Math.max(10, updatedGov.approvalRating - taxPenalty);
+            await db.government.update({
+              where: { id: "singleton" },
+              data: { approvalRating: penalizedRating }
+            });
+          }
+        }
       }
     }
 
