@@ -119,6 +119,16 @@ export async function GET() {
       else if (fac.type === "MEDICAL_CENTER") medProduction += facSum;
     }
 
+    const hungryWormsCount = await db.worm.count({ where: { hunger: { lt: 70 } } });
+    const woundedWormsCount = await db.worm.count({ where: { hp: { lt: 60 } } });
+    const toolUserWormsCount = await db.worm.count({ where: { facilityId: { not: null }, equipmentId: { not: null } } });
+    const activeWorkshopCount = stateFacilities.filter((f: any) => f.type === "WORKSHOP" && f.assignedWorms.length > 0).length;
+
+    const foodConsumption = hungryWormsCount;
+    const medConsumption = woundedWormsCount;
+    const toolConsumption = toolUserWormsCount;
+    const gemConsumption = activeWorkshopCount * 10;
+
     return NextResponse.json({
       government,
       stateBudget,
@@ -133,7 +143,11 @@ export async function GET() {
         foodProduction,
         gemProduction,
         toolProduction,
-        medProduction
+        medProduction,
+        foodConsumption,
+        gemConsumption,
+        toolConsumption,
+        medConsumption
       },
       impeachment: {
         votesCount: impeachmentVotesCount,

@@ -137,11 +137,26 @@ export default function Inventory() {
     return <div style={{ textAlign: 'center', marginTop: '3rem' }}>Завантаження інвентаря...</div>;
   }
 
-  const activeHashRate = worms.reduce((acc, w) => {
-    if (!w.facilityId) return acc;
-    const equipBonus = w.equipment ? w.equipment.bonusRate : 0;
-    return acc + w.hashRate + equipBonus;
-  }, 0);
+  let grossEmployedRate = 0;
+  let totalWormWagesPerMin = 0;
+  let totalStateTaxPerMin = 0;
+  let netPlayerEarningsPerMin = 0;
+
+  worms.forEach((w) => {
+    if (w.facilityId) {
+      const equipBonus = w.equipment ? w.equipment.bonusRate : 0;
+      const gross = w.hashRate + equipBonus;
+      const wagePct = w.wagePercent ?? 20.0;
+      const wage = gross * (wagePct / 100);
+      const tax = (gross - wage) * ((stateBudget?.dirtMiningTax ?? 2.0) / 100);
+      const net = Math.max(0, gross - wage - tax);
+
+      grossEmployedRate += gross;
+      totalWormWagesPerMin += wage;
+      totalStateTaxPerMin += tax;
+      netPlayerEarningsPerMin += net;
+    }
+  });
 
   const potentialHashRate = worms.reduce((acc, w) => {
     const equipBonus = w.equipment ? w.equipment.bonusRate : 0;
@@ -151,8 +166,7 @@ export default function Inventory() {
   const miningTaxRate = stateBudget?.dirtMiningTax ?? 2.0;
   const p2pTaxRate = stateBudget?.p2pTradeTax ?? 1.5;
   const forexTaxRate = stateBudget?.forexTax ?? 3.0;
-
-  const estimatedMiningTaxPerMin = ((activeHashRate * miningTaxRate) / 100).toFixed(2);
+  const estimatedMiningTaxPerMin = totalStateTaxPerMin.toFixed(2);
 
   const totalPages = Math.ceil(worms.length / wormsPerPage) || 1;
   const paginatedWorms = worms.slice((currentPage - 1) * wormsPerPage, currentPage * wormsPerPage);
@@ -162,7 +176,35 @@ export default function Inventory() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: "wrap", gap: "1rem" }}>
         <h1 style={{ color: 'var(--primary)', margin: 0 }}>Мій Інвентар</h1>
         <div className="glass-panel" style={{ padding: '10px 20px', borderRadius: '10px' }}>
-          Фактичний виробіток: <strong className="text-gradient">{activeHashRate.toFixed(1)} Dirt/хв</strong> <span style={{ fontSize: "0.8rem", color: "#64748b" }}>(Потенціал: {potentialHashRate.toFixed(1)})</span>
+          Чистий виробіток: <strong className="text-gradient">{netPlayerEarningsPerMin.toFixed(1)} Dirt/хв</strong> <span style={{ fontSize: "0.8rem", color: "#64748b" }}>(Потенціал: {potentialHashRate.toFixed(1)})</span>
+        </div>
+      </div>
+
+      {/* 📊 ФІНАНСОВИЙ РОЗПОДІЛ ПРИБУТКІВ ІЗ ЗАРПЛАТАМИ ТА ПОДАТКАМИ */}
+      <div className="glass-panel" style={{ padding: "1.2rem 1.5rem", borderRadius: "14px", marginBottom: "2rem", borderLeft: "4px solid #0070ff", background: "#ffffff", border: "1px solid #cbd5e1" }}>
+        <h3 style={{ margin: "0 0 0.8rem", color: "#0070ff", fontSize: "1.1rem", fontWeight: "900" }}>
+          📊 Фінансовий Баланс Працевлаштованих Черв'яків
+        </h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
+          <div style={{ background: "#f8fafc", padding: "10px 14px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+            <div style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: "bold" }}>⛏️ Валовий Виробіток</div>
+            <div style={{ fontSize: "1.2rem", fontWeight: "900", color: "#000" }}>{grossEmployedRate.toFixed(1)} Dirt/хв</div>
+          </div>
+
+          <div style={{ background: "#fff7ed", padding: "10px 14px", borderRadius: "10px", border: "1px solid #ffedd5" }}>
+            <div style={{ fontSize: "0.78rem", color: "#c2410c", fontWeight: "bold" }}>💰 Зарплати Черв'яків</div>
+            <div style={{ fontSize: "1.2rem", fontWeight: "900", color: "#ea580c" }}>-{totalWormWagesPerMin.toFixed(1)} Dirt/хв</div>
+          </div>
+
+          <div style={{ background: "#f0fdf4", padding: "10px 14px", borderRadius: "10px", border: "1px solid #dcfce7" }}>
+            <div style={{ fontSize: "0.78rem", color: "#15803d", fontWeight: "bold" }}>🏛️ Податок у Казну ({(stateBudget?.dirtMiningTax ?? 2.0)}%)</div>
+            <div style={{ fontSize: "1.2rem", fontWeight: "900", color: "#16a34a" }}>-{totalStateTaxPerMin.toFixed(1)} Dirt/хв</div>
+          </div>
+
+          <div style={{ background: "#eff6ff", padding: "10px 14px", borderRadius: "10px", border: "2px solid #0070ff" }}>
+            <div style={{ fontSize: "0.78rem", color: "#1e40af", fontWeight: "bold" }}>💚 Чистий Прибуток Гравця</div>
+            <div style={{ fontSize: "1.2rem", fontWeight: "900", color: "#0070ff" }}>={netPlayerEarningsPerMin.toFixed(1)} Dirt/хв</div>
+          </div>
         </div>
       </div>
 

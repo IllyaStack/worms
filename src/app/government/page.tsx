@@ -237,15 +237,18 @@ export default function GovernmentPage() {
             </p>
           </div>
 
-          {/* Панель 4 Державних РесуРСІВ: Обсяг в наявності + Швидкість Виробництва */}
+          {/* Панель 4 Державних РесуРСІВ: Обсяг в наявності + Виробництво + Споживання */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem" }}>
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #16a34a" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🌾 Біо-Харчування</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#16a34a", marginTop: "2px" }}>
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#16a34a", marginTop: "2px" }}>
                 📦 {Math.round(data?.stateResources?.foodStock || 2000).toLocaleString()} шт
               </div>
-              <div style={{ fontSize: "0.8rem", fontWeight: "bold", color: "#047857", marginTop: "2px" }}>
-                ⚡Виробництво: +{Math.round(data?.stateResources?.foodProduction || 0)} шт/хв
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#047857", marginTop: "2px" }}>
+                ⚡ Виробництво: +{Math.round(data?.stateResources?.foodProduction || 0)} шт/хв
+              </div>
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#dc2626", marginTop: "2px" }}>
+                🛒 Споживання: -{Math.round(data?.stateResources?.foodConsumption || 0)} шт/хв
               </div>
               <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
                 🏷️ Ціна: <b>{data?.stateResources?.foodPrice || 10} Dirt/шт</b>
@@ -254,11 +257,14 @@ export default function GovernmentPage() {
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #0284c7" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>💎 Драгоцінності / Руда</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#0284c7", marginTop: "2px" }}>
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#0284c7", marginTop: "2px" }}>
                 📦 {Math.round(data?.stateResources?.gemStock || 1000).toLocaleString()} шт
               </div>
-              <div style={{ fontSize: "0.8rem", fontWeight: "bold", color: "#0369a1", marginTop: "2px" }}>
-                ⚡Виробництво: +{Math.round(data?.stateResources?.gemProduction || 0)} шт/хв
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#0369a1", marginTop: "2px" }}>
+                ⚡ Виробництво: +{Math.round(data?.stateResources?.gemProduction || 0)} шт/хв
+              </div>
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#dc2626", marginTop: "2px" }}>
+                🛒 Споживання: -{Math.round(data?.stateResources?.gemConsumption || 0)} шт/хв
               </div>
               <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
                 🏷️ Ціна: <b>{data?.stateResources?.gemPrice || 25} Dirt/шт</b>
@@ -267,11 +273,14 @@ export default function GovernmentPage() {
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #d97706" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🛠️ Інструменти</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#d97706", marginTop: "2px" }}>
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#d97706", marginTop: "2px" }}>
                 📦 {Math.round(data?.stateResources?.toolStock || 500).toLocaleString()} шт
               </div>
-              <div style={{ fontSize: "0.8rem", fontWeight: "bold", color: "#b45309", marginTop: "2px" }}>
-                ⚡Виробництво: +{Math.round(data?.stateResources?.toolProduction || 0)} шт/хв
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#b45309", marginTop: "2px" }}>
+                ⚡ Виробництво: +{Math.round(data?.stateResources?.toolProduction || 0)} шт/хв
+              </div>
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#dc2626", marginTop: "2px" }}>
+                🛒 Споживання: -{Math.round(data?.stateResources?.toolConsumption || 0)} шт/хв
               </div>
               <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
                 🏷️ Ціна: <b>{data?.stateResources?.toolPrice || 30} Dirt/шт</b>
@@ -280,8 +289,18 @@ export default function GovernmentPage() {
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #dc2626" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🏥 Медпрепарати</div>
-              <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#dc2626" }}>{Math.round(data?.stateResources?.medStock || 400)} шт</div>
-              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Ціна: {data?.stateResources?.medPrice || 15} Dirt/шт</div>
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#dc2626", marginTop: "2px" }}>
+                📦 {Math.round(data?.stateResources?.medStock || 400).toLocaleString()} шт
+              </div>
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#b91c1c", marginTop: "2px" }}>
+                ⚡ Виробництво: +{Math.round(data?.stateResources?.medProduction || 0)} шт/хв
+              </div>
+              <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#dc2626", marginTop: "2px" }}>
+                🛒 Споживання: -{Math.round(data?.stateResources?.medConsumption || 0)} шт/хв
+              </div>
+              <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
+                🏷️ Ціна: <b>{data?.stateResources?.medPrice || 15} Dirt/шт</b>
+              </div>
             </div>
           </div>
 
