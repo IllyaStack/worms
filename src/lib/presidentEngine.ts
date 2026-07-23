@@ -250,10 +250,27 @@ export async function checkDecreeVetoStatus(decreeId: string) {
   const vetoPercentage = totalUsers > 0 ? (vetoVotes / totalUsers) * 100 : 0;
 
   if (vetoPercentage >= 50.0) {
-    await db.presidentialDecree.update({
-      where: { id: decreeId },
-      data: { isVetoed: true }
-    });
+    const decree = await db.presidentialDecree.findUnique({ where: { id: decreeId } });
+    if (decree && !decree.isVetoed) {
+      if (decree.effectType === "MINING_TAX") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { dirtMiningTax: 2.0, p2pTradeTax: 1.5 }
+        });
+        await db.presidentActionLog.create({
+          data: {
+            title: `🛑 Демократичне ВЕТО Громадян: Податок скасовано!`,
+            description: `Громадяни ветували Указ про підвищення податку до ${decree.effectValue}%. Податок видобутку повернено до базових 2.0%!`,
+            actionType: "POLICY_CHANGE",
+            amountSpent: 0
+          }
+        });
+      }
+      await db.presidentialDecree.update({
+        where: { id: decreeId },
+        data: { isVetoed: true }
+      });
+    }
     return { vetoed: true, percentage: vetoPercentage };
   }
 
@@ -529,11 +546,45 @@ export async function tickPresidentAutonomousActions(gov: any) {
             where: { id: "singleton" },
             data: { dirtMiningTax: targetTax, p2pTradeTax: newTradeTax }
           });
+          
+          const decreeDesc = `Оскільки оренда споруд (${rentOutflow} Dirt/хв) перевищує податки (+${Math.round(estTaxRevenue)} Dirt/хв), ШІ-Президент вимушено підвищив податок видобутку з ${curTaxRate}% до ${targetTax}% для перекриття дефіциту.`;
+
+          // Створюємо офіційний ДЕКРЕТ, який громадяни можуть ВЕТУВАТИ!
+          await db.presidentialDecree.create({
+            data: {
+              title: `📜 Указ ШІ-Президента: Антикризове підвищення податку до ${targetTax}%`,
+              description: decreeDesc,
+              doctrine: currentGov.doctrine || "TECHNOCRAT",
+              effectType: "MINING_TAX",
+              effectValue: targetTax,
+              expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000)
+            }
+          });
+
           await db.presidentActionLog.create({
             data: {
               title: `📜 Указ ШІ-Президента: Антикризове підвищення податку до ${targetTax}%`,
-              description: `Оскільки оренда споруд (${rentOutflow} Dirt/хв) перевищує податки (+${Math.round(estTaxRevenue)} Dirt/хв), ШІ-Президент вимушено підвищив податок видобутку з ${curTaxRate}% до ${targetTax}% для перекриття дефіциту.`,
+              description: decreeDesc,
               actionType: "POLICY_CHANGE",
+              amountSpent: 0
+            }
+          });
+        }
+
+        // 🗑️ ЛІКВІДАЦІЯ ЗБИТКОВИХ ПОРОЖНІХ СПОРУД ПРИ ДЕФІЦИТІ
+        // Якщо Казна в мінусі/дефіциті — закриваємо споруду без робітників, щоб зрізати 50 Dirt/хв оренди!
+        const emptyFacility = await db.stateFacility.findFirst({
+          where: { assignedWorms: { none: {} } },
+          orderBy: { createdAt: "desc" }
+        });
+
+        if (emptyFacility) {
+          await db.stateFacility.delete({ where: { id: emptyFacility.id } });
+          await db.presidentActionLog.create({
+            data: {
+              title: `🗑️ Ликвідація збиткового об'єкта: ${emptyFacility.name}`,
+              description: `Через бюджетний дефіцит ШІ-Президент закрив споруду '${emptyFacility.name}' без робітників, вивільнивши -50 Dirt/хв закордонної оренди!`,
+              actionType: "INFRASTRUCTURE_BUILD",
               amountSpent: 0
             }
           });
