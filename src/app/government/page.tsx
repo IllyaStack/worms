@@ -253,6 +253,24 @@ export default function GovernmentPage() {
               <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
                 🏷️ Ціна: <b>{data?.stateResources?.foodPrice || 10} Dirt/шт</b>
               </div>
+
+              {/* Графік тренду запасу та споживання */}
+              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+                <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
+                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
+                    📊 Динаміка запасу (20 тіків):
+                  </div>
+                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
+                    {data.resourceHistory.map((h: any, i: number) => {
+                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.foodStock || 1));
+                      const heightPct = Math.min(100, Math.max(10, Math.round((h.foodStock / maxVal) * 100)));
+                      return (
+                        <div key={i} title={`Запас: ${Math.round(h.foodStock)} | Виробництво: +${Math.round(h.foodProduction)} | Розхід: -${Math.round(h.foodConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#16a34a", borderRadius: "2px" }} />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #0284c7" }}>
@@ -269,6 +287,23 @@ export default function GovernmentPage() {
               <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
                 🏷️ Ціна: <b>{data?.stateResources?.gemPrice || 25} Dirt/шт</b>
               </div>
+
+              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+                <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
+                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
+                    📊 Динаміка запасу (20 тіків):
+                  </div>
+                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
+                    {data.resourceHistory.map((h: any, i: number) => {
+                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.gemStock || 1));
+                      const heightPct = Math.min(100, Math.max(10, Math.round((h.gemStock / maxVal) * 100)));
+                      return (
+                        <div key={i} title={`Запас: ${Math.round(h.gemStock)} | Виробництво: +${Math.round(h.gemProduction)} | Розхід: -${Math.round(h.gemConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#0284c7", borderRadius: "2px" }} />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #d97706" }}>
@@ -285,6 +320,23 @@ export default function GovernmentPage() {
               <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
                 🏷️ Ціна: <b>{data?.stateResources?.toolPrice || 30} Dirt/шт</b>
               </div>
+
+              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+                <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
+                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
+                    📊 Динаміка запасу (20 тіків):
+                  </div>
+                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
+                    {data.resourceHistory.map((h: any, i: number) => {
+                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.toolStock || 1));
+                      const heightPct = Math.min(100, Math.max(10, Math.round((h.toolStock / maxVal) * 100)));
+                      return (
+                        <div key={i} title={`Запас: ${Math.round(h.toolStock)} | Виробництво: +${Math.round(h.toolProduction)} | Розхід: -${Math.round(h.toolConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#d97706", borderRadius: "2px" }} />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #dc2626" }}>
@@ -301,6 +353,23 @@ export default function GovernmentPage() {
               <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
                 🏷️ Ціна: <b>{data?.stateResources?.medPrice || 15} Dirt/шт</b>
               </div>
+
+              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+                <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
+                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
+                    📊 Динаміка запасу (20 тіків):
+                  </div>
+                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
+                    {data.resourceHistory.map((h: any, i: number) => {
+                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.medStock || 1));
+                      const heightPct = Math.min(100, Math.max(10, Math.round((h.medStock / maxVal) * 100)));
+                      return (
+                        <div key={i} title={`Запас: ${Math.round(h.medStock)} | Виробництво: +${Math.round(h.medProduction)} | Розхід: -${Math.round(h.medConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#dc2626", borderRadius: "2px" }} />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

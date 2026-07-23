@@ -131,6 +131,11 @@ export async function GET() {
     const toolConsumption = toolUserWormsCount;
     const gemConsumption = activeWorkshopCount * 10;
 
+    const resourceHistory = await db.resourceHistory.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 20
+    });
+
     return NextResponse.json({
       government,
       stateBudget,
@@ -140,6 +145,7 @@ export async function GET() {
       actionLogs,
       stateProjects,
       stateFacilities,
+      resourceHistory: resourceHistory.reverse(),
       stateResources: {
         ...stateResources,
         foodProduction,

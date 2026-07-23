@@ -363,6 +363,28 @@ export async function executeTickIfNeeded() {
           medPrice: newMedPrice
         }
       });
+
+      const hungryWormsCount = await prisma.worm.count({ where: { hunger: { lt: 70 } } });
+      const woundedWormsCount = await prisma.worm.count({ where: { hp: { lt: 60 } } });
+      const toolUserWormsCount = await prisma.worm.count({ where: { facilityId: { not: null }, equipmentId: { not: null } } });
+      const activeWorkshopCount = facilities.filter((f: any) => f.type === "WORKSHOP" && f.assignedWorms.length > 0).length;
+
+      await (prisma as any).resourceHistory.create({
+        data: {
+          foodStock: newFoodStock,
+          foodProduction: addFood,
+          foodConsumption: hungryWormsCount,
+          gemStock: newGemStock,
+          gemProduction: addGems,
+          gemConsumption: activeWorkshopCount * 10,
+          toolStock: newToolStock,
+          toolProduction: addTools,
+          toolConsumption: toolUserWormsCount,
+          medStock: newMedStock,
+          medProduction: addMeds,
+          medConsumption: woundedWormsCount
+        }
+      }).catch(() => {});
     }
 
     // ── РЕГЕНЕРАЦІЯ ХП ТА НАРАХУВАННЯ DIRT ГРАВЦЯМ ЗА ПРАЦЕВЛАШТОВАНИХ ЧЕРВ'ЯКІВ ──
@@ -448,11 +470,29 @@ export async function executeTickIfNeeded() {
           await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: curMedPrice } } }).catch(() => {});
         }
 
+        // Погашення кредиту черв'яком у банк
+        const activeWormLoan = await (prisma as any).wormLoan.findFirst({ where: { wormId: worm.id } });
+        if (activeWormLoan && wormDirtWallet >= 30) {
+          const repayAmt = Math.round(activeWormLoan.amount * 1.1);
+          wormDirtWallet -= repayAmt;
+          if (activeWormLoan.bankId) {
+            await prisma.bank.update({
+              where: { id: activeWormLoan.bankId },
+              data: { reserve: { increment: repayAmt } }
+            }).catch(() => {});
+          }
+          await (prisma as any).wormLoan.delete({ where: { id: activeWormLoan.id } }).catch(() => {});
+        }
+
         // Автономний мікрокредит черв'яка у банку
-        if (wormDirtWallet < 5 && newHunger < 40) {
-          wormDirtWallet += 25;
-          const activeBank = await prisma.bank.findFirst({ where: { isBankrupt: false, isClosedByCB: false } });
+        if (wormDirtWallet < 5 && newHunger < 40 && !activeWormLoan) {
+          const activeBank = await prisma.bank.findFirst({ where: { isBankrupt: false, isClosedByCB: false, reserve: { gte: 25 } } });
           if (activeBank) {
+            wormDirtWallet += 25;
+            await prisma.bank.update({
+              where: { id: activeBank.id },
+              data: { reserve: { decrement: 25 } }
+            }).catch(() => {});
             await (prisma as any).wormLoan.create({
               data: {
                 wormId: worm.id,

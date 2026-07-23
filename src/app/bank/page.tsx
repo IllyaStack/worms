@@ -478,9 +478,14 @@ export default function BankPage() {
                             <span style={{ color: "var(--text-muted)" }}>Ставка кредиту:</span>
                             <b style={{ color: "var(--primary)" }}>{b.interestRate}%</b>
                           </div>
-                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap" }}>
                             <span style={{ color: "var(--text-muted)" }}>Кредитів видано:</span>
-                            <b>{b.loans?.length ?? 0}</b>
+                            <b style={{ color: "#000" }}>
+                              {((b.loans?.length || 0) + (b.wormLoans?.length || 0))} 
+                              <span style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: "normal", marginLeft: "4px" }}>
+                                (👨‍💼 {b.loans?.length || 0} | 🪱 {b.wormLoans?.length || 0})
+                              </span>
+                            </b>
                           </div>
                         </div>
                         {/* Панель резерву */}

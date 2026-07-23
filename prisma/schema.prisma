@@ -568,3 +568,20 @@ model WormLoan {
   dueDate      DateTime
   createdAt    DateTime @default(now())
 }
+
+model ResourceHistory {
+  id              String   @id @default(uuid())
+  foodStock       Float
+  foodProduction  Float
+  foodConsumption Float
+  gemStock        Float
+  gemProduction   Float
+  gemConsumption  Float
+  toolStock       Float
+  toolProduction  Float
+  toolConsumption Float
+  medStock        Float
+  medProduction   Float
+  medConsumption  Float
+  createdAt       DateTime @default(now())
+}

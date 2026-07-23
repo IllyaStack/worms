@@ -68,6 +68,12 @@ export default function WormCard({ worm, facilities, onAction, onWageChange, onA
   const hpPercent = Math.min(100, Math.max(0, Math.floor((hp / maxHp) * 100)));
   const isInjured = hp < 30;
 
+  const expectedWage = worm.rarity === "COMMON" ? 3.0 : worm.rarity === "RARE" ? 6.0 : worm.rarity === "EPIC" ? 12.0 : worm.rarity === "LEGENDARY" ? 25.0 : 50.0;
+  const equipBonus = worm.equipment ? worm.equipment.bonusRate : 0;
+  const actualWagePerMin = worm.facility ? Math.round((worm.hashRate + equipBonus) * ((worm.wagePercent ?? 20) / 100) * 10) / 10 : 0.0;
+  const satisfaction = Math.round(worm.satisfaction ?? 80);
+  const satisfactionArrow = satisfaction >= 100 ? "➡️" : actualWagePerMin >= expectedWage ? "⬆️" : "⬇️";
+
   return (
     <div className="glass-panel worm-card" data-rarity={worm.rarity} style={{ border: isInjured ? "2px solid #ff0055" : undefined }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -154,13 +160,19 @@ export default function WormCard({ worm, facilities, onAction, onWageChange, onA
         {worm.wagePercent !== undefined && (
           <div style={{ background: '#f8fafc', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 'bold', color: '#334155' }}>
-              <span>😊 Задоволеність: {Math.round(worm.satisfaction ?? 80)}%</span>
+              <span>😊 Задоволеність: {satisfaction}% {satisfactionArrow}</span>
               <span>🍲 Ситість: {Math.round(worm.hunger ?? 100)}%</span>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', marginTop: '4px', fontWeight: 'bold', color: '#047857' }}>
               <span>👛 Гаманець: {Math.round(worm.dirtWallet ?? 50)} Dirt</span>
               <span>💰 Зарплата: {worm.wagePercent}%</span>
+            </div>
+
+            {/* Реальний прибуток черв'яка проти його вимог за рідкістю */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginTop: '3px', background: '#f1f5f9', padding: '3px 6px', borderRadius: '4px' }}>
+              <span style={{ color: '#047857', fontWeight: 'bold' }}>💵 Зарплата: {actualWagePerMin} Dirt/хв</span>
+              <span style={{ color: actualWagePerMin >= expectedWage ? '#16a34a' : '#dc2626', fontWeight: 'bold' }}>🎯 Потрібно: {expectedWage} Dirt/хв</span>
             </div>
 
             {onWageChange && (
