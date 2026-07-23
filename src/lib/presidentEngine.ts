@@ -510,8 +510,8 @@ export async function tickPresidentAutonomousActions(gov: any) {
         estTaxRevenue += (gross - wage) * curTaxRate;
       }
 
-      // 🚨 ТРЕВОГА: Якщо Казна < 15,000 Dirt АБО Податки не покривають Оренду
-      if ((currentBudgetCheck.treasury < 15000 || estTaxRevenue < rentOutflow) && currentBudgetCheck.dirtMiningTax < 4.0) {
+      // 🚨 ТРЕВОГА: Якщо Казна < 15,000 Dirt АБО Податки не покривають Оренду (і податок ще НЕ піднято)
+      if ((currentBudgetCheck.treasury < 15000 || estTaxRevenue < rentOutflow) && currentBudgetCheck.dirtMiningTax < 3.5) {
         const newTax = 3.5;
         const newTradeTax = 2.5;
         await db.stateBudget.update({

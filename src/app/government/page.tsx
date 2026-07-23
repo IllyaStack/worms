@@ -412,9 +412,27 @@ export default function GovernmentPage() {
       {activeTab === "BUDGET" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
           
-          {/* Стан Казни */}
+          {/* Стан Казни & Фінансове Сальдо */}
           <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", border: "2px solid #0070ff", borderRadius: "16px" }}>
-            <h3 style={{ margin: "0 0 1rem", color: "#000", fontWeight: "900" }}>💰 Стан Державної Казни та Галузевих Фондів</h3>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "10px" }}>
+              <h3 style={{ margin: 0, color: "#000", fontWeight: "900" }}>📊 Стан Державної Казни & Фінансове Сальдо</h3>
+              {(() => {
+                const estTax = budget?.estimatedTaxRevenue || 0;
+                const rentCost = (data?.stateFacilities?.length || 0) * 50;
+                const net = estTax - rentCost;
+                return (
+                  <span style={{
+                    padding: "6px 14px", borderRadius: "20px", fontWeight: "900", fontSize: "0.85rem",
+                    background: net >= 0 ? "#dcfce7" : "#fee2e2",
+                    color: net >= 0 ? "#15803d" : "#991b1b",
+                    border: net >= 0 ? "1px solid #86efac" : "1px solid #fca5a5"
+                  }}>
+                    {net >= 0 ? `🟢 Профіцит Бюджету (+${Math.round(net * 10) / 10} Dirt/хв)` : `🚨 Дефіцит Бюджету (${Math.round(net * 10) / 10} Dirt/хв)`}
+                  </span>
+                );
+              })()}
+            </div>
+
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1rem" }}>
               
               <div style={{ background: "#eff6ff", padding: "14px", borderRadius: "12px", border: "1px solid #0070ff" }}>
@@ -422,25 +440,26 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.6rem", fontWeight: "900", color: "#0070ff" }}>
                   {Math.round(budget?.treasury || 0).toLocaleString()} Dirt
                 </div>
+                <div style={{ fontSize: "0.75rem", color: "#0284c7", marginTop: "4px" }}>Вільні грошові резерви</div>
               </div>
 
               <div style={{ background: "#f0fdf4", padding: "14px", borderRadius: "12px", border: "1px solid #bbf7d0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#047857", fontWeight: "bold" }}>📥 Податкові Надходження</div>
-                <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#047857" }}>
+                <div style={{ fontSize: "0.8rem", color: "#047857", fontWeight: "bold" }}>📥 Податкові Надходження (Дохід)</div>
+                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#047857" }}>
                   +{(budget?.estimatedTaxRevenue || 0).toLocaleString()} Dirt / хв
                 </div>
                 <div style={{ fontSize: "0.75rem", color: "#15803d", marginTop: "4px" }}>
-                  Надходження від видобувного податку ({budget?.dirtMiningTax || 2.0}%)
+                  Від видобутку робітників ({budget?.dirtMiningTax || 2.0}%)
                 </div>
               </div>
 
               <div style={{ background: "#fef2f2", padding: "14px", borderRadius: "12px", border: "1px solid #fca5a5" }}>
-                <div style={{ fontSize: "0.8rem", color: "#991b1b", fontWeight: "bold" }}>💸 Оренда Приміщень Споруд</div>
-                <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#991b1b" }}>
+                <div style={{ fontSize: "0.8rem", color: "#991b1b", fontWeight: "bold" }}>💸 Оренда Споруд (Витрати)</div>
+                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#991b1b" }}>
                   -{( (data?.stateFacilities?.length || 0) * 50 ).toLocaleString()} Dirt / хв
                 </div>
                 <div style={{ fontSize: "0.75rem", color: "#b91c1c", marginTop: "4px" }}>
-                  Виплата іноземним орендодавцям за {data?.stateFacilities?.length || 0} об'єктів
+                  Виплата закордонним власникам за {data?.stateFacilities?.length || 0} об'єктів
                 </div>
               </div>
 
@@ -449,7 +468,7 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#991b1b" }}>
                   {Math.round(budget?.defenseFund || 0).toLocaleString()} Dirt
                 </div>
-                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Цільовий резерв армії</div>
               </div>
 
               <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
@@ -457,7 +476,7 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#047857" }}>
                   {Math.round(budget?.miningFund || 0).toLocaleString()} Dirt
                 </div>
-                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Цільовий резерв видобутку</div>
               </div>
 
               <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
@@ -465,7 +484,7 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#6b21a8" }}>
                   {Math.round(budget?.socialFund || 0).toLocaleString()} Dirt
                 </div>
-                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Цільовий соцрезерв</div>
               </div>
 
               <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
@@ -473,7 +492,40 @@ export default function GovernmentPage() {
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#0284c7" }}>
                   {Math.round(budget?.reserveFund || 0).toLocaleString()} Dirt
                 </div>
-                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Розподіляється ШІ-Урядом</div>
+                <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>Страхування збитків</div>
+              </div>
+            </div>
+
+            {/* Виробіток Державних Споруд (Надходження Товарів у Держрезерв) */}
+            <div style={{ marginTop: "1.5rem", paddingTop: "1.2rem", borderTop: "1px solid #e2e8f0" }}>
+              <div style={{ fontSize: "0.9rem", fontWeight: "900", color: "#000", marginBottom: "0.8rem" }}>
+                🌾 Щомиттєве Виробництво Державного Сектора (Надходження в Держрезерв):
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "0.8rem" }}>
+                <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                  <span style={{ fontSize: "0.78rem", color: "#64748b" }}>🌾 Біо-Харчування:</span>
+                  <div style={{ fontSize: "1.1rem", fontWeight: "bold", color: "#16a34a" }}>
+                    +{(data?.stateResources?.foodProduction || 0)} шт/хв
+                  </div>
+                </div>
+                <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                  <span style={{ fontSize: "0.78rem", color: "#64748b" }}>💎 Драгоцінності:</span>
+                  <div style={{ fontSize: "1.1rem", fontWeight: "bold", color: "#0284c7" }}>
+                    +{(data?.stateResources?.gemProduction || 0)} шт/хв
+                  </div>
+                </div>
+                <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                  <span style={{ fontSize: "0.78rem", color: "#64748b" }}>🛠️ Інструменти:</span>
+                  <div style={{ fontSize: "1.1rem", fontWeight: "bold", color: "#d97706" }}>
+                    +{(data?.stateResources?.toolProduction || 0)} шт/хв
+                  </div>
+                </div>
+                <div style={{ background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+                  <span style={{ fontSize: "0.78rem", color: "#64748b" }}>🏥 Медзасоби:</span>
+                  <div style={{ fontSize: "1.1rem", fontWeight: "bold", color: "#dc2626" }}>
+                    +{(data?.stateResources?.medProduction || 0)} шт/хв
+                  </div>
+                </div>
               </div>
             </div>
           </div>
