@@ -100,6 +100,12 @@ export async function GET() {
       })
     );
 
+    const stateFacilities = await db.stateFacility.findMany({
+      include: { assignedWorms: { select: { id: true, name: true, hashRate: true } } },
+      orderBy: { createdAt: 'asc' }
+    });
+    const stateResources = await db.stateResource.findUnique({ where: { id: "singleton" } });
+
     return NextResponse.json({
       government,
       stateBudget,
@@ -108,6 +114,8 @@ export async function GET() {
       allDecreesHistory,
       actionLogs,
       stateProjects,
+      stateFacilities,
+      stateResources,
       impeachment: {
         votesCount: impeachmentVotesCount,
         percentage: impeachmentPercentage,
@@ -128,7 +136,7 @@ export async function POST(req: Request) {
     if (!session) return NextResponse.json({ message: "Необхідна авторизація" }, { status: 401 });
     const userId = (session.user as any).id;
 
-    const { action, candidateId, decreeId, voteType, actionId, ratingType, budgetType, amount, miningTax, tradeTax, forexTax, emergencyType, projectId, grantUserId } = await req.json();
+    const { action, candidateId, decreeId, voteType, actionId, ratingType, budgetType, amount, miningTax, tradeTax, forexTax, emergencyType, projectId, grantUserId, facilityType, facilityName } = await req.json();
 
     // 🗳️ 1. ГОЛОСУВАННЯ НА 24h ВИБОРАХ ПРЕЗИДЕНТА
     if (action === "VOTE_ELECTION") {
@@ -305,6 +313,41 @@ export async function POST(req: Request) {
       });
 
       return NextResponse.json({ message: `💼 Коаліція "${user.coalition.name}" виділила 5,000 Dirt на лобіювання уряду!` });
+    }
+
+    // 🏗️ 10. БУДІВНИЦТВО ДЕРЖАВНОЇ ІНФРАСТРУКТУРИ З КАЗНИ (Президент/Уряд)
+    if (action === "BUILD_FACILITY") {
+      const COST = 25000;
+      const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
+      if (!budget || budget.treasury < COST) {
+        return NextResponse.json({ message: `Недостатньо коштів у Державній Казні (потрібно ${COST.toLocaleString()} Dirt)` }, { status: 400 });
+      }
+
+      await db.$transaction([
+        db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { treasury: { decrement: COST } }
+        }),
+        db.stateFacility.create({
+          data: {
+            name: facilityName || (facilityType === "FARM" ? "🌾 Нова Біо-Ферма" : facilityType === "MINE" ? "💎 Нова Копальня" : facilityType === "WORKSHOP" ? "🛠️ Нова Майстерня" : "🏥 Новий Медцентр"),
+            type: facilityType,
+            capacity: 25,
+            level: 1,
+            outputRate: 150.0
+          }
+        }),
+        db.presidentActionLog.create({
+          data: {
+            title: `🏗️ Будівництво Державної Споруди: ${facilityName || facilityType}`,
+            description: `З Державної Казни виділено 25,000 Dirt на будівництво нової інфраструктури для черв'яків.`,
+            actionType: "INFRASTRUCTURE_BUILD",
+            amountSpent: COST
+          }
+        })
+      ]);
+
+      return NextResponse.json({ message: `🏗️ З Казни виділено 25,000 Dirt! Побудовано новий об'єкт державної інфраструктури!` });
     }
 
     return NextResponse.json({ message: "Невідома дія" }, { status: 400 });

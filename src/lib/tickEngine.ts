@@ -332,8 +332,14 @@ export async function executeTickIfNeeded() {
         const isOperational = updatedHp >= 30;
         const equipBonus = (worm.equipment && isOperational) ? worm.equipment.bonusRate : 0;
 
+        // 🌾 АВТОНОМНИЙ РОЗРАХУНОК ЗАРПЛАТИ ТА СПОЖИВАННЯ ЧЕРВ'ЯКА
+        const wormWagePercent = (worm as any).wagePercent ?? 20.0;
+        const grossWormProfit = (worm.hashRate + equipBonus) * amortizationFactor;
+        const wormWage = Math.round((grossWormProfit * (wormWagePercent / 100)) * 100) / 100;
+        const playerProfitFromWorm = Math.max(0, Math.round((grossWormProfit - wormWage) * 100) / 100);
+
         if (isOperational) {
-          userHashrate += worm.hashRate + equipBonus;
+          userHashrate += playerProfitFromWorm;
         }
 
         const newXp = worm.xp + 5;
@@ -344,13 +350,60 @@ export async function executeTickIfNeeded() {
           newHashRate = Math.round((worm.hashRate * 1.1) * 10) / 10;
         }
 
-        await prisma.worm.update({
+        // Вимоги за рідкістю
+        const expectedWage = worm.rarity === "COMMON" ? 3.0 : worm.rarity === "RARE" ? 6.0 : worm.rarity === "EPIC" ? 12.0 : worm.rarity === "LEGENDARY" ? 25.0 : 50.0;
+        
+        let newSatisfaction = (worm as any).satisfaction ?? 80.0;
+        if (wormWage >= expectedWage) {
+          newSatisfaction = Math.min(100.0, newSatisfaction + 2.0);
+        } else {
+          newSatisfaction = Math.max(10.0, newSatisfaction - 3.0);
+        }
+
+        let newHunger = Math.max(0, ((worm as any).hunger ?? 100.0) - 5.0);
+        let wormDirtWallet = ((worm as any).dirtWallet ?? 50.0) + wormWage;
+
+        // Автономна купівля харчування черв'яком
+        if (newHunger < 70 && wormDirtWallet >= 10) {
+          wormDirtWallet -= 10;
+          newHunger = Math.min(100, newHunger + 35);
+          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: 10 } } }).catch(() => {});
+        }
+
+        // Автономне лікування
+        let finalHp = updatedHp;
+        if (updatedHp < 60 && wormDirtWallet >= 15) {
+          wormDirtWallet -= 15;
+          finalHp = Math.min(worm.maxHp || 100, updatedHp + 35);
+          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: 15 } } }).catch(() => {});
+        }
+
+        // Автономний мікрокредит черв'яка у банку
+        if (wormDirtWallet < 5 && newHunger < 40) {
+          wormDirtWallet += 25;
+          const activeBank = await prisma.bank.findFirst({ where: { isBankrupt: false, isClosedByCB: false } });
+          if (activeBank) {
+            await (prisma as any).wormLoan.create({
+              data: {
+                wormId: worm.id,
+                bankId: activeBank.id,
+                amount: 25,
+                dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000)
+              }
+            }).catch(() => {});
+          }
+        }
+
+        await (prisma as any).worm.update({
           where: { id: worm.id },
           data: {
-            hp: updatedHp,
+            hp: finalHp,
             xp: newXp,
             level: newLevel,
-            hashRate: newHashRate
+            hashRate: newHashRate,
+            dirtWallet: wormDirtWallet,
+            hunger: newHunger,
+            satisfaction: newSatisfaction
           }
         });
       }

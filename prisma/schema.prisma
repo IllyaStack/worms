@@ -63,6 +63,14 @@ model Worm {
   sectorId          String?
   sector            Sector?     @relation(fields: [sectorId], references: [id])
   stationedSectorId String?
+  wagePercent       Float       @default(20.0)    // Відсоток зарплати черв'яка (5% - 75%)
+  dirtWallet        Float       @default(50.0)    // Особистий гаманець черв'яка в Dirt
+  hunger            Float       @default(100.0)   // Рівень ситості (0 - 100)
+  satisfaction      Float       @default(80.0)    // Задоволеність (0 - 100)
+  facilityId        String?
+  facility          StateFacility? @relation(fields: [facilityId], references: [id])
+  consumerEquip     ConsumerEquipment?
+  wormLoans         WormLoan[]
   offeredInTrade    TradeOffer[] @relation("OfferedWorm")
   requestedInTrade  TradeOffer[] @relation("RequestedWorm")
   createdAt         DateTime    @default(now())
@@ -214,21 +222,24 @@ model Bank {
   ownerId      String?
   owner        User?    @relation("CreatedBanks", fields: [ownerId], references: [id])
   loans        Loan[]
+  wormLoans    WormLoan[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
 
 model Loan {
-  id           String   @id @default(uuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id])
-  bankId       String?
-  bank         Bank?    @relation(fields: [bankId], references: [id])
-  amount       Float
-  interestRate Float
-  dueDate      DateTime
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                String   @id @default(uuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id])
+  bankId            String?
+  bank              Bank?    @relation(fields: [bankId], references: [id])
+  amount            Float
+  interestRate      Float
+  status            String   @default("APPROVED") // "PENDING", "APPROVED", "REJECTED"
+  isApprovedByOwner Boolean  @default(true)
+  dueDate           DateTime
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }
 
 model Bond {
@@ -508,4 +519,52 @@ model MoneySupplyStats {
   m2        Float
   inflation Float
   createdAt DateTime @default(now())
+}
+
+model StateFacility {
+  id            String   @id @default(uuid())
+  name          String
+  type          String   // "FARM", "MINE", "WORKSHOP", "MEDICAL_CENTER"
+  capacity      Int      @default(10)
+  level         Int      @default(1)
+  outputRate    Float    @default(100.0)
+  assignedWorms Worm[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+}
+
+model StateResource {
+  id         String   @id @default("singleton")
+  foodStock  Float    @default(1000.0)  // Харчування
+  gemStock   Float    @default(500.0)   // Драгоцінності / Руда
+  toolStock  Float    @default(300.0)   // Інструменти
+  medStock   Float    @default(200.0)   // Медпрепарати
+  foodPrice  Float    @default(10.0)
+  gemPrice   Float    @default(25.0)
+  toolPrice  Float    @default(30.0)
+  medPrice   Float    @default(15.0)
+  updatedAt  DateTime @updatedAt
+}
+
+model ConsumerEquipment {
+  id        String   @id @default(uuid())
+  name      String
+  type      String   @default("TOOL") // "TOOL", "HELMET", "BOOTS", "MEDKIT"
+  bonusHash Float    @default(2.0)
+  price     Float    @default(25.0)
+  wormId    String?  @unique
+  worm      Worm?    @relation(fields: [wormId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model WormLoan {
+  id           String   @id @default(uuid())
+  wormId       String
+  worm         Worm     @relation(fields: [wormId], references: [id])
+  bankId       String?
+  bank         Bank?    @relation(fields: [bankId], references: [id])
+  amount       Float
+  interestRate Float    @default(5.0)
+  dueDate      DateTime
+  createdAt    DateTime @default(now())
 }

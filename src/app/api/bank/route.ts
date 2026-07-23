@@ -181,19 +181,39 @@ export async function POST(req: Request) {
       }
 
       let interestRate = 5.0;
+      let requiresOwnerApproval = false;
+      let targetBank = null;
+
       if (bankId) {
-        const bank = await prisma.bank.findUnique({ where: { id: bankId } });
-        if (!bank || bank.isBankrupt || bank.isClosedByCB) {
+        targetBank = await prisma.bank.findUnique({ where: { id: bankId } });
+        if (!targetBank || targetBank.isBankrupt || targetBank.isClosedByCB) {
           return NextResponse.json({ message: "Банк не може видати цей кредит" }, { status: 400 });
         }
-        // Захист RRR 25%: Банк не може видати кредит, якщо резерв впаде нижче 25% від початкового
-        if (bank.reserve < takeAmount * 1.25) {
-          return NextResponse.json({ message: `❌ Банк не має достатньо вільних резервів! (Захист нормативу обов'язкових резервів ЦБ RRR 25%). Спробуйте меншу суму або інший банк.` }, { status: 400 });
+        if (targetBank.reserve < takeAmount * 1.25) {
+          return NextResponse.json({ message: `❌ Банк не має достатньо вільних резервів! (Захист RRR 25%).` }, { status: 400 });
         }
-        interestRate = bank.interestRate;
+        interestRate = targetBank.interestRate;
+        if (targetBank.ownerId && targetBank.ownerId !== userId) {
+          requiresOwnerApproval = true;
+        }
       } else {
         const cb = await prisma.centralBank.findUnique({ where: { id: "singleton" } });
         if (cb) interestRate = cb.keyRate;
+      }
+
+      if (requiresOwnerApproval) {
+        const loan = await (prisma as any).loan.create({
+          data: {
+            userId,
+            bankId,
+            amount: takeAmount,
+            interestRate,
+            status: "PENDING",
+            isApprovedByOwner: false,
+            dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000)
+          }
+        });
+        return NextResponse.json({ message: "📩 Заявку на кредит відправлено на затвердження власникові банку!", loan });
       }
 
       const result = await prisma.$transaction(async (tx) => {
@@ -209,14 +229,16 @@ export async function POST(req: Request) {
           });
         }
 
-        const dueDate = new Date(Date.now() + 5 * 60 * 1000);
+        const dueDate = new Date(Date.now() + 15 * 60 * 1000);
 
-        const loan = await tx.loan.create({
+        const loan = await (tx as any).loan.create({
           data: {
             userId,
             bankId: bankId || null,
             amount: takeAmount,
             interestRate,
+            status: "APPROVED",
+            isApprovedByOwner: true,
             dueDate
           }
         });
@@ -261,6 +283,50 @@ export async function POST(req: Request) {
       });
 
       return NextResponse.json({ message: "Кредит успішно погашено!" });
+    }
+
+    if (action === "APPROVE_LOAN") {
+      const loan = await (prisma as any).loan.findUnique({
+        where: { id: loanId },
+        include: { bank: true }
+      });
+      if (!loan || !loan.bank || loan.bank.ownerId !== userId) {
+        return NextResponse.json({ message: "Немає прав на затвердження цього кредиту" }, { status: 403 });
+      }
+
+      await (prisma as any).$transaction([
+        prisma.user.update({
+          where: { id: loan.userId },
+          data: { balance: { increment: loan.amount } }
+        }),
+        prisma.bank.update({
+          where: { id: loan.bankId },
+          data: { reserve: { decrement: loan.amount } }
+        }),
+        (prisma as any).loan.update({
+          where: { id: loan.id },
+          data: { status: "APPROVED", isApprovedByOwner: true }
+        })
+      ]);
+
+      return NextResponse.json({ message: `✅ Кредит ${loan.amount} Dirt затверджено та перераховано позичальнику!` });
+    }
+
+    if (action === "REJECT_LOAN") {
+      const loan = await (prisma as any).loan.findUnique({
+        where: { id: loanId },
+        include: { bank: true }
+      });
+      if (!loan || !loan.bank || loan.bank.ownerId !== userId) {
+        return NextResponse.json({ message: "Немає прав" }, { status: 403 });
+      }
+
+      await (prisma as any).loan.update({
+        where: { id: loan.id },
+        data: { status: "REJECTED" }
+      });
+
+      return NextResponse.json({ message: "❌ Заявку на кредит відхилено." });
     }
 
     return NextResponse.json({ message: "Невідома дія" }, { status: 400 });

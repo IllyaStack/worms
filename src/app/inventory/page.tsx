@@ -63,6 +63,17 @@ export default function Inventory() {
     }
   };
 
+  const handleWageChange = async (wormId: string, wagePercent: number) => {
+    try {
+      setWorms(prev => prev.map(w => w.id === wormId ? { ...w, wagePercent } : w));
+      await fetch('/api/worms/my', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wormId, wagePercent })
+      });
+    } catch (e) {}
+  };
+
   const handleToggleSell = async (worm: any) => {
     if (worm.isForSale) {
       try {
@@ -243,6 +254,7 @@ export default function Inventory() {
                 key={worm.id}
                 worm={worm}
                 onAction={() => handleToggleSell(worm)}
+                onWageChange={handleWageChange}
                 actionText={worm.isForSale ? "Зняти з продажу" : "Продати на P2P"}
               />
             ))}

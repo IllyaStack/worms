@@ -7,7 +7,7 @@ export default function GovernmentPage() {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"FEED" | "BUDGET" | "PROJECTS" | "ELECTIONS" | "LAWS" | "EMERGENCY">("FEED");
+  const [activeTab, setActiveTab] = useState<"FEED" | "INFRASTRUCTURE" | "BUDGET" | "PROJECTS" | "ELECTIONS" | "LAWS" | "EMERGENCY">("FEED");
 
   // Тарифні та бюджетні форми
   const [miningTax, setMiningTax] = useState(2.0);
@@ -134,6 +134,7 @@ export default function GovernmentPage() {
       <div style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "10px", marginBottom: "1.5rem" }}>
         {[
           { id: "FEED", label: `📰 Дії Уряду (${actionLogs.length})` },
+          { id: "INFRASTRUCTURE", label: `🏗️ Інфраструктура Уряду` },
           { id: "BUDGET", label: `💰 Бюджет & Податки` },
           { id: "PROJECTS", label: `🏗️ Мега-Проєкти (${projects.length})` },
           { id: "ELECTIONS", label: `🗳️ 24h Вибори` },
@@ -221,6 +222,110 @@ export default function GovernmentPage() {
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* ------------------- TAB 1.5: ІНФРАСТРУКТУРА ТА БУДІВНИЦТВО (INFRASTRUCTURE) ------------------- */}
+      {activeTab === "INFRASTRUCTURE" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+          <div className="glass-panel" style={{ padding: "1.5rem", background: "#f0fdf4", border: "2px solid #047857", borderRadius: "16px" }}>
+            <h3 style={{ margin: 0, color: "#047857", fontSize: "1.2rem", fontWeight: "900" }}>
+              🏗️ ДЕРЖАВНЕ БУДІВНИЦТВО РОБОЧИХ МІСЦЬ ТА СПОРУД
+            </h3>
+            <p style={{ margin: "4px 0 0", color: "#334155", fontSize: "0.88rem" }}>
+              Згідно з макроекономічним законом, гравці не будують приватні об'єкти довільно. Будівництво <b>Біо-Ферм, Копалень, Майстерень та Медцентрів</b> здійснюється Урядом з Державної Казни (25,000 Dirt за об'єкт).
+            </p>
+          </div>
+
+          {/* Панель 4 Державних Ресурсів */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem" }}>
+            <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #16a34a" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🌾 Біо-Харчування</div>
+              <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#16a34a" }}>{Math.round(data?.stateResources?.foodStock || 2000)} шт</div>
+              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Ціна: {data?.stateResources?.foodPrice || 10} Dirt/шт</div>
+            </div>
+
+            <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #0284c7" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>💎 Драгоцінності / Руда</div>
+              <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#0284c7" }}>{Math.round(data?.stateResources?.gemStock || 1000)} шт</div>
+              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Ціна: {data?.stateResources?.gemPrice || 25} Dirt/шт</div>
+            </div>
+
+            <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #d97706" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🛠️ Інструменти</div>
+              <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#d97706" }}>{Math.round(data?.stateResources?.toolStock || 500)} шт</div>
+              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Ціна: {data?.stateResources?.toolPrice || 30} Dirt/шт</div>
+            </div>
+
+            <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #dc2626" }}>
+              <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🏥 Медпрепарати</div>
+              <div style={{ fontSize: "1.5rem", fontWeight: "900", color: "#dc2626" }}>{Math.round(data?.stateResources?.medStock || 400)} шт</div>
+              <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Ціна: {data?.stateResources?.medPrice || 15} Dirt/шт</div>
+            </div>
+          </div>
+
+          {/* Кнопки Будівництва з Казни */}
+          <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", borderRadius: "14px" }}>
+            <h4 style={{ margin: "0 0 1rem", color: "#000", fontWeight: "900" }}>🏛️ Затвердити нове Державне Будівництво (25,000 Dirt з Казни)</h4>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px" }}>
+              <button
+                className="btn"
+                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "FARM", facilityName: "🌾 Нова Біо-Ферма" }, "BUILD_FARM")}
+                disabled={actionLoading === "BUILD_FARM"}
+                style={{ background: "#16a34a", color: "#fff", fontWeight: "900" }}
+              >
+                + Побудувати Біо-Ферму 🌾
+              </button>
+
+              <button
+                className="btn"
+                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "MINE", facilityName: "💎 Нова Копальня Руди" }, "BUILD_MINE")}
+                disabled={actionLoading === "BUILD_MINE"}
+                style={{ background: "#0284c7", color: "#fff", fontWeight: "900" }}
+              >
+                + Побудувати Копальню 💎
+              </button>
+
+              <button
+                className="btn"
+                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "WORKSHOP", facilityName: "🛠️ Нова Майстерня Інструментів" }, "BUILD_WORKSHOP")}
+                disabled={actionLoading === "BUILD_WORKSHOP"}
+                style={{ background: "#d97706", color: "#fff", fontWeight: "900" }}
+              >
+                + Побудувати Майстерню 🛠️
+              </button>
+
+              <button
+                className="btn"
+                onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "MEDICAL_CENTER", facilityName: "🏥 Новий Центральний Медцентр" }, "BUILD_MED")}
+                disabled={actionLoading === "BUILD_MED"}
+                style={{ background: "#dc2626", color: "#fff", fontWeight: "900" }}
+              >
+                + Побудувати Медцентр 🏥
+              </button>
+            </div>
+          </div>
+
+          {/* Список Збудованих Споруд */}
+          <h4 style={{ margin: "1rem 0 0.5rem", color: "#000", fontWeight: "900" }}>🏢 Існуючі Державні Об'єкти ({data?.stateFacilities?.length || 0})</h4>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
+            {(data?.stateFacilities || []).map((fac: any) => (
+              <div key={fac.id} className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <b style={{ fontSize: "1rem", color: "#0070ff" }}>{fac.name}</b>
+                  <span style={{ fontSize: "0.75rem", background: "#e2e8f0", padding: "2px 8px", borderRadius: "8px", fontWeight: "bold" }}>
+                    Рівень {fac.level}
+                  </span>
+                </div>
+                <div style={{ fontSize: "0.85rem", color: "#334155", marginTop: "6px" }}>
+                  Врожайність: <b>+{fac.outputRate} одиниць/хв</b>
+                </div>
+                <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "4px" }}>
+                  Працює черв'яків: <b>{fac.assignedWorms?.length || 0} / {fac.capacity}</b>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

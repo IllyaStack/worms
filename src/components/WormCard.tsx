@@ -19,10 +19,15 @@ interface WormCardProps {
     speed?: number;
     hp?: number;
     maxHp?: number;
+    wagePercent?: number;
+    dirtWallet?: number;
+    hunger?: number;
+    satisfaction?: number;
     equipment?: { name: string; bonusRate: number } | null;
     owner?: { id: string; username: string } | null;
   };
   onAction?: (wormId: string) => void;
+  onWageChange?: (wormId: string, newWagePercent: number) => void;
   actionText?: string;
   isActionLoading?: boolean;
 }
@@ -47,7 +52,7 @@ const RarityLabels: Record<Rarity, string> = {
   CHARLIE_KIRKA: "Чарлі Кирка ⛏️",
 };
 
-export default function WormCard({ worm, onAction, actionText, isActionLoading }: WormCardProps) {
+export default function WormCard({ worm, onAction, onWageChange, actionText, isActionLoading }: WormCardProps) {
   const avatarColor = '#' + worm.id.slice(0, 6);
   const level = worm.level || 1;
   const xp = worm.xp || 0;
@@ -139,6 +144,34 @@ export default function WormCard({ worm, onAction, actionText, isActionLoading }
           <div style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(255,255,255,0.05)', padding: '4px 8px', borderRadius: '4px' }}>
             <span style={{ color: 'var(--text-muted)' }}>Екіпіровка:</span>
             <span style={{ fontWeight: 'bold', color: 'var(--primary)' }}>{worm.equipment.name} (+{worm.equipment.bonusRate})</span>
+          </div>
+        )}
+
+        {/* 🌾 Показники Громадянина: Задоволеність, Ситість, Зарплата */}
+        {worm.wagePercent !== undefined && (
+          <div style={{ background: '#f8fafc', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', marginTop: '4px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 'bold', color: '#334155' }}>
+              <span>😊 Задоволеність: {Math.round(worm.satisfaction ?? 80)}%</span>
+              <span>🍲 Ситість: {Math.round(worm.hunger ?? 100)}%</span>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', marginTop: '4px', fontWeight: 'bold', color: '#047857' }}>
+              <span>👛 Гаманець: {Math.round(worm.dirtWallet ?? 50)} Dirt</span>
+              <span>💰 Зарплата: {worm.wagePercent}%</span>
+            </div>
+
+            {onWageChange && (
+              <div style={{ marginTop: '4px' }}>
+                <input
+                  type="range"
+                  min="5"
+                  max="75"
+                  value={worm.wagePercent}
+                  onChange={(e) => onWageChange(worm.id, Number(e.target.value))}
+                  style={{ width: '100%', cursor: 'pointer' }}
+                />
+              </div>
+            )}
           </div>
         )}
         

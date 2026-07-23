@@ -595,6 +595,34 @@ export default function BankPage() {
                 </div>
               </div>
 
+              {/* 📩 Заявки на Кредити для Власника Банку */}
+              {myLoans.filter(l => l.status === "PENDING").length > 0 && (
+                <div className="glass-panel" style={{ padding: "1.5rem", background: "#fff7ed", border: "2px solid #f97316", borderRadius: "14px" }}>
+                  <h4 style={{ margin: "0 0 0.5rem", color: "#c2410c", fontWeight: "900" }}>📩 Запити на Кредит Очікують Вашої Ухвали</h4>
+                  <p style={{ fontSize: "0.85rem", color: "#431407", margin: "0 0 1rem" }}>
+                    Як власник приватного банку, ви мусите особисто затвердити або відхилити запити гравців на кредит.
+                  </p>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    {myLoans.filter(l => l.status === "PENDING").map(l => (
+                      <div key={l.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#ffffff", padding: "12px", borderRadius: "10px", border: "1px solid #fed7aa" }}>
+                        <div>
+                          <b style={{ color: "#000" }}>{l.amount.toLocaleString()} Dirt</b>
+                          <span style={{ fontSize: "0.8rem", color: "#64748b", marginLeft: "8px" }}>під {l.interestRate}%</span>
+                        </div>
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          <button className="btn" onClick={() => post({ action: "APPROVE_LOAN", loanId: l.id })} style={{ background: "#16a34a", color: "#fff", padding: "6px 12px", fontSize: "0.8rem" }}>
+                            ✅ Затвердити
+                          </button>
+                          <button className="btn" onClick={() => post({ action: "REJECT_LOAN", loanId: l.id })} style={{ background: "#dc2626", color: "#fff", padding: "6px 12px", fontSize: "0.8rem" }}>
+                            ❌ Відхилити
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {myLoans.length > 0 && (
                 <div className="glass-panel" style={{ padding: "2rem" }}>
                   <h3 style={{ margin: "0 0 1rem", color: "var(--rarity-boss)" }}>⚠️ Ваші Активні Кредити ({myLoans.length})</h3>

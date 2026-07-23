@@ -108,6 +108,7 @@ export async function ensureGovernmentAndElections() {
 
     await ensureStateBudget();
     await ensureStateProjects();
+    await ensureStateInfrastructureAndResources();
     await tickPresidentAutonomousActions(gov);
 
     // Якщо термін 24-годинної каденції/виборів вичерпано — підбиваємо підсумки виборів!
@@ -433,5 +434,39 @@ export async function tickPresidentAutonomousActions(gov: any) {
     }
   } catch (e) {
     console.error("[AutonomousPresident Error]", e);
+  }
+}
+
+export async function ensureStateInfrastructureAndResources() {
+  try {
+    await db.stateResource.upsert({
+      where: { id: "singleton" },
+      update: {},
+      create: {
+        id: "singleton",
+        foodStock: 2000.0,
+        gemStock: 1000.0,
+        toolStock: 500.0,
+        medStock: 400.0,
+        foodPrice: 10.0,
+        gemPrice: 25.0,
+        toolPrice: 30.0,
+        medPrice: 15.0
+      }
+    });
+
+    const facilityCount = await db.stateFacility.count();
+    if (facilityCount === 0) {
+      await db.stateFacility.createMany({
+        data: [
+          { name: "🌾 Державна Біо-Ферма №1", type: "FARM", capacity: 25, level: 1, outputRate: 150.0 },
+          { name: "💎 Державна Копальня №1", type: "MINE", capacity: 25, level: 1, outputRate: 120.0 },
+          { name: "🛠️ Державна Інструментарня №1", type: "WORKSHOP", capacity: 20, level: 1, outputRate: 80.0 },
+          { name: "🏥 Центральний Медцентр №1", type: "MEDICAL_CENTER", capacity: 20, level: 1, outputRate: 60.0 }
+        ]
+      });
+    }
+  } catch (e) {
+    console.error("[EnsureInfrastructure Error]", e);
   }
 }
