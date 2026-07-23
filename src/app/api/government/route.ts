@@ -113,10 +113,12 @@ export async function GET() {
 
     for (const fac of stateFacilities) {
       const facSum = fac.assignedWorms.reduce((sum: number, w: any) => sum + (w.hashRate || 0), 0);
-      if (fac.type === "FARM") foodProduction += facSum;
-      else if (fac.type === "MINE") gemProduction += facSum;
-      else if (fac.type === "WORKSHOP") toolProduction += facSum;
-      else if (fac.type === "MEDICAL_CENTER") medProduction += facSum;
+      if (fac.assignedWorms.length > 0) {
+        if (fac.type === "FARM") foodProduction += Math.max(1, Math.round((facSum / 250) * 10) / 10);
+        else if (fac.type === "MINE") gemProduction += Math.max(1, Math.round((facSum / 400) * 10) / 10);
+        else if (fac.type === "WORKSHOP") toolProduction += Math.max(1, Math.round((facSum / 500) * 10) / 10);
+        else if (fac.type === "MEDICAL_CENTER") medProduction += Math.max(1, Math.round((facSum / 600) * 10) / 10);
+      }
     }
 
     const hungryWormsCount = await db.worm.count({ where: { hunger: { lt: 70 } } });

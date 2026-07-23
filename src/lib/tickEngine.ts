@@ -331,10 +331,10 @@ export async function executeTickIfNeeded() {
       if (activeWormsCount === 0) continue; // 0 робітників = 0 продуктивності!
 
       const facHashSum = fac.assignedWorms.reduce((acc: number, w: any) => acc + w.hashRate, 0);
-      if (fac.type === "FARM") addFood += facHashSum;
-      else if (fac.type === "MINE") addGems += facHashSum;
-      else if (fac.type === "WORKSHOP") addTools += facHashSum;
-      else if (fac.type === "MEDICAL_CENTER") addMeds += facHashSum;
+      if (fac.type === "FARM") addFood += Math.max(1, Math.round((facHashSum / 250) * 10) / 10);
+      else if (fac.type === "MINE") addGems += Math.max(1, Math.round((facHashSum / 400) * 10) / 10);
+      else if (fac.type === "WORKSHOP") addTools += Math.max(1, Math.round((facHashSum / 500) * 10) / 10);
+      else if (fac.type === "MEDICAL_CENTER") addMeds += Math.max(1, Math.round((facHashSum / 600) * 10) / 10);
     }
 
     const stateRes = await (prisma as any).stateResource.findUnique({ where: { id: "singleton" } });
