@@ -94,6 +94,7 @@ export default function BankPage() {
   const eurReserves = Math.floor(cbState?.eurReserves ?? 0).toLocaleString();
   const dirtReserves = Math.floor(cbState?.dirtReserves ?? 100000).toLocaleString();
   const gdp = Math.floor(data?.moneySupply?.m2 ?? 250000).toLocaleString();
+  const bailoutFund = Math.floor(cb?.bailoutFund ?? 100000).toLocaleString();
 
   const reserveHash = cbReserveWorms.reduce((a: number, w: any) => a + w.hashRate, 0);
   const activeBanks = banks.filter(b => !b.isBankrupt && !b.isClosedByCB);
@@ -144,15 +145,15 @@ export default function BankPage() {
       objective: "Головна задача: Запобігання розгону інфляції та зв'язування вільної ліквідності у державні облігації.",
       actions: `ЦБ підвищив ключову ставку до ${cbRate}% та закликає гравців купувати Антиінфляційні Облігації (+12% за 15 хв).`
     };
-  } else if (reserveCount < 15 && (cb?.bailoutFund ?? 0) > 25000) {
+  } else {
     cbPriority = {
-      title: "🟢 Раціональне Накопичення Стратегічного Резерву",
-      badge: "НАКОПИЧЕННЯ АКТИВІВ",
+      title: "🟢 Стабільний Розвиток та Підтримка Ліквідності",
+      badge: "ОПТИМАЛЬНИЙ МОНЕТАРНИЙ СТАН",
       color: "#00ffaa",
       bg: "rgba(0, 255, 170, 0.08)",
       border: "rgba(0, 255, 170, 0.4)",
-      objective: `Головна задача: Поповнення Стратегічного Резерву черв'яків ЦБ (поточно: ${reserveCount}/15).`,
-      actions: `ЦБ викуповує з ринку найвигідніші за ціною лоти, які формують золотовалютний резерв держави та видобувають Dirt у Bailout Fund.`
+      objective: `Головна задача: Забезпечення стійкості комерційних банків та кредитної системи.`,
+      actions: `ЦБ регулює облікову ставку та підтримує норматив ліквідності приватних банків.`
     };
   }
 
@@ -277,7 +278,7 @@ export default function BankPage() {
                   { label: "Власний Капітал Dirt ЦБ", value: `${dirtReserves} Dirt`, color: "#0284c7", icon: "💰", desc: "Витрачається ЦБ для скупівлі USD/EUR" },
                   { label: "Головна Казна Країни", value: `${treasury} Dirt`, color: "#047857", icon: "🏛️", desc: "Органічні податки видобутку та мита" },
                   { label: "Золотовалютні ЗВР ЦБ", value: `$${usdReserves} / €${eurReserves}`, color: "#6b21a8", icon: "💵", desc: "Скупка та запаси валюти ЦБ" },
-                  { label: "Резерв Черв'яків ЦБ", value: `${cbReserveWorms.length} шт (+${Math.round(reserveHash)} Dirt/хв)`, color: "#00ff88", icon: "🐛", desc: "Автономно майнить у Власний Капітал ЦБ" },
+                  { label: "Подушка Ліквідності ЦБ", value: `${bailoutFund} Dirt`, color: "#1d4ed8", icon: "🏦", desc: "Фонд викупу банкрутств комерційних банків" },
                   { label: "Фонд Майнінгу", value: `${miningFund} Dirt`, color: "#059669", icon: "⚡", desc: "Виплати субсидій для майнерів" },
                   { label: "Фонд Оборони", value: `${defenseFund} Dirt`, color: "#be123c", icon: "🦅", desc: "Фортифікація та ремонт гарнізонів" },
                 ].map(m => (
