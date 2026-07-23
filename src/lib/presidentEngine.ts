@@ -418,8 +418,9 @@ export async function tickPresidentAutonomousActions(gov: any) {
     const currStateBudget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
     const resources = await db.stateResource.findUnique({ where: { id: "singleton" } });
     const COST = 25000;
+    const SAFETY_BUFFER = 10000; // Резерв для сплати закордонної оренди приміщень
 
-    if (currStateBudget && resources && currStateBudget.treasury >= COST) {
+    if (currStateBudget && resources && currStateBudget.treasury >= (COST + SAFETY_BUFFER)) {
       let neededType: "FARM" | "MINE" | "WORKSHOP" | "MEDICAL_CENTER" | null = null;
       let reasonName = "";
       let buildReasonDesc = "";
@@ -488,6 +489,20 @@ export async function tickPresidentAutonomousActions(gov: any) {
       }
     }
 
+    // 📉 Пониження рейтингу Президента при бюджетній кризі (Казна < 10,000 Dirt через оренду)
+    const currentBudgetCheck = await db.stateBudget.findUnique({ where: { id: "singleton" } });
+    const currentGov = await db.government.findUnique({ where: { id: "singleton" } });
+
+    if (currentBudgetCheck && currentGov) {
+      if (currentBudgetCheck.treasury < 10000) {
+        const penalizedRating = Math.max(10, currentGov.approvalRating - 3);
+        await db.government.update({
+          where: { id: "singleton" },
+          data: { approvalRating: penalizedRating }
+        });
+      }
+    }
+
     // Динамічний перерахунок рейтингу схвалення на основі оцінок гравців 👍 vs 👎
     const totalRatings = await db.presidentActionLog.aggregate({
       _sum: {
@@ -499,7 +514,7 @@ export async function tickPresidentAutonomousActions(gov: any) {
     const sup = totalRatings._sum.supportVotesCount || 0;
     const con = totalRatings._sum.condemnVotesCount || 0;
 
-    if (sup + con > 0) {
+    if (sup + con > 0 && currentGov) {
       const calculatedRating = Math.min(95, Math.max(10, Math.round((sup / (sup + con)) * 100)));
       await db.government.update({
         where: { id: "singleton" },

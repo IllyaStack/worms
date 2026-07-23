@@ -424,6 +424,16 @@ export default function GovernmentPage() {
                 </div>
               </div>
 
+              <div style={{ background: "#fef2f2", padding: "14px", borderRadius: "12px", border: "1px solid #fca5a5" }}>
+                <div style={{ fontSize: "0.8rem", color: "#991b1b", fontWeight: "bold" }}>💸 Оренда Приміщень Споруд</div>
+                <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#991b1b" }}>
+                  -{( (data?.stateFacilities?.length || 0) * 50 ).toLocaleString()} Dirt / хв
+                </div>
+                <div style={{ fontSize: "0.75rem", color: "#b91c1c", marginTop: "4px" }}>
+                  Виплата іноземним орендодавцям за {data?.stateFacilities?.length || 0} об'єктів
+                </div>
+              </div>
+
               <div style={{ background: "#f8fafc", padding: "14px", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
                 <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🛡️ Фонд Оборони</div>
                 <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#991b1b" }}>

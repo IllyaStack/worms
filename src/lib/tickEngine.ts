@@ -405,6 +405,21 @@ export async function executeTickIfNeeded() {
     }
 
     // ── РЕГЕНЕРАЦІЯ ХП ТА НАРАХУВАННЯ DIRT ГРАВЦЯМ ЗА ПРАЦЕВЛАШТОВАНИХ ЧЕРВ'ЯКІВ ──
+    // ── 🏢 ЗАКОРДОННА ОРЕНДА ПРИМІЩЕНЬ ДЕРЖАВНИХ СПОРУД (50 Dirt/хв за споруду) ──
+    const activeFacilitiesCount = facilities.length;
+    const totalFacilityRent = activeFacilitiesCount * 50;
+    const currBudget = await prisma.stateBudget.findUnique({ where: { id: "singleton" } });
+    if (totalFacilityRent > 0 && currBudget) {
+      const currentTreasury = currBudget.treasury;
+      const rentDeduction = Math.min(currentTreasury, totalFacilityRent);
+      if (rentDeduction > 0) {
+        await (prisma as any).stateBudget.update({
+          where: { id: "singleton" },
+          data: { treasury: { decrement: rentDeduction } }
+        }).catch(() => {});
+      }
+    }
+
     const activeUsers = await prisma.user.findMany({
       include: { worms: { include: { equipment: true } }, coalition: true }
     });
