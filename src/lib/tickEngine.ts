@@ -344,11 +344,33 @@ export async function executeTickIfNeeded() {
       const newToolStock = stateRes.toolStock + addTools;
       const newMedStock = stateRes.medStock + addMeds;
 
-      // Динамічний перерахунок цін при дефіциті/пропозиції
-      const newFoodPrice = Math.min(60, Math.max(5, Math.round((2000 / Math.max(20, newFoodStock)) * 10 * 10) / 10));
-      const newGemPrice = Math.min(100, Math.max(10, Math.round((1000 / Math.max(20, newGemStock)) * 25 * 10) / 10));
-      const newToolPrice = Math.min(120, Math.max(15, Math.round((500 / Math.max(15, newToolStock)) * 30 * 10) / 10));
-      const newMedPrice = Math.min(80, Math.max(8, Math.round((400 / Math.max(10, newMedStock)) * 15 * 10) / 10));
+      const hungryWormsCount = await prisma.worm.count({ where: { hunger: { lt: 70 } } });
+      const woundedWormsCount = await prisma.worm.count({ where: { hp: { lt: 60 } } });
+      const toolUserWormsCount = await prisma.worm.count({ where: { facilityId: { not: null }, equipmentId: { not: null } } });
+      const activeWorkshopCount = facilities.filter((f: any) => f.type === "WORKSHOP" && f.assignedWorms.length > 0).length;
+
+      // ── ГНУЧКА ЕЛАСТИЧНА ФОРМУЛА ЦІНОУТВОРЕННЯ (Попит, Пропозиція, Запаси & Інфляція) ──
+      const inflationMult = 1 + Math.max(0, smoothedInflation / 100);
+
+      // 🌾 1. Біо-харчування (Базова ціна: 10, Цільовий запас: 500)
+      const foodScarcity = Math.pow(500 / Math.max(10, newFoodStock), 0.65);
+      const foodFlowRatio = Math.pow(1 + Math.max(0, hungryWormsCount - addFood) / Math.max(1, addFood + 5), 0.5);
+      const newFoodPrice = Math.min(80, Math.max(5, Math.round(10 * foodScarcity * foodFlowRatio * inflationMult * 10) / 10));
+
+      // 💎 2. Котові Драгоцінності (Базова ціна: 25, Цільовий запас: 300)
+      const gemScarcity = Math.pow(300 / Math.max(10, newGemStock), 0.65);
+      const gemFlowRatio = Math.pow(1 + Math.max(0, (activeWorkshopCount * 10) - addGems) / Math.max(1, addGems + 5), 0.5);
+      const newGemPrice = Math.min(150, Math.max(10, Math.round(25 * gemScarcity * gemFlowRatio * inflationMult * 10) / 10));
+
+      // 🛠️ 3. Інструментарій (Базова ціна: 30, Цільовий запас: 200)
+      const toolScarcity = Math.pow(200 / Math.max(10, newToolStock), 0.65);
+      const toolFlowRatio = Math.pow(1 + Math.max(0, toolUserWormsCount - addTools) / Math.max(1, addTools + 5), 0.5);
+      const newToolPrice = Math.min(180, Math.max(12, Math.round(30 * toolScarcity * toolFlowRatio * inflationMult * 10) / 10));
+
+      // 💊 4. Медикаменти (Базова ціна: 15, Цільовий запас: 200)
+      const medScarcity = Math.pow(200 / Math.max(10, newMedStock), 0.65);
+      const medFlowRatio = Math.pow(1 + Math.max(0, woundedWormsCount - addMeds) / Math.max(1, addMeds + 5), 0.5);
+      const newMedPrice = Math.min(120, Math.max(8, Math.round(15 * medScarcity * medFlowRatio * inflationMult * 10) / 10));
 
       await (prisma as any).stateResource.update({
         where: { id: "singleton" },
@@ -363,11 +385,6 @@ export async function executeTickIfNeeded() {
           medPrice: newMedPrice
         }
       });
-
-      const hungryWormsCount = await prisma.worm.count({ where: { hunger: { lt: 70 } } });
-      const woundedWormsCount = await prisma.worm.count({ where: { hp: { lt: 60 } } });
-      const toolUserWormsCount = await prisma.worm.count({ where: { facilityId: { not: null }, equipmentId: { not: null } } });
-      const activeWorkshopCount = facilities.filter((f: any) => f.type === "WORKSHOP" && f.assignedWorms.length > 0).length;
 
       await (prisma as any).resourceHistory.create({
         data: {

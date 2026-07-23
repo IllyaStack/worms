@@ -371,7 +371,7 @@ export default function GovernmentPage() {
           <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", borderRadius: "14px", border: "1px solid #cbd5e1" }}>
             <h4 style={{ margin: "0 0 0.5rem", color: "#000", fontWeight: "900" }}>🤖 Автономне Планування Інфраструктури ШІ-Президентом</h4>
             <p style={{ margin: 0, color: "#475569", fontSize: "0.88rem" }}>
-              Гравці більше не будують споруди вручну. ШІ-Президент накопичує кошти в <b>Головній Казні Країни ({Math.round(data?.stateBudget?.treasury || 0).toLocaleString()} Dirt)</b> та самостійно будує нові об'єкти (25,000 Dirt за об'єкт), як тільки виникає дефіцит ресурсу або приплив нових черв'яків-громадян!
+              Гравці більше не будують споруди вручну. ШІ-Президент накопичує кошти в <b>Головній Казні Країни ({Math.round(data?.stateBudget?.treasury || 0).toLocaleString()} Dirt)</b> та самостійно розбудовує інфраструктуру (25,000 Dirt за об'єкт) при дефіциті товарів або загрозі безробіття (заповненість вакансій &ge; 80%)!
             </p>
           </div>
 

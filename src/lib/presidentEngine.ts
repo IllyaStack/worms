@@ -414,7 +414,7 @@ export async function tickPresidentAutonomousActions(gov: any) {
       }
     }
 
-    // 🏗️ ШІ-ПРЕЗИДЕНТ АНАЛІЗУЄ ДЕФІЦИТИ ТА АВТОНОМНО БУДУЄ СПОРУДИ З КАЗНИ (25,000 Dirt)
+    // 🏗️ ШІ-ПРЕЗИДЕНТ АНАЛІЗУЄ ДЕФІЦИТИ ТА БЕЗРОБІТТЯ (АВТОНОМНЕ БУДІВНИЦТВО 25,000 Dirt)
     const currStateBudget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
     const resources = await db.stateResource.findUnique({ where: { id: "singleton" } });
     const COST = 25000;
@@ -422,19 +422,42 @@ export async function tickPresidentAutonomousActions(gov: any) {
     if (currStateBudget && resources && currStateBudget.treasury >= COST) {
       let neededType: "FARM" | "MINE" | "WORKSHOP" | "MEDICAL_CENTER" | null = null;
       let reasonName = "";
+      let buildReasonDesc = "";
 
+      // 1. Перевірка 🛑 Дефіциту Товарів
       if (resources.foodStock < 500) {
         neededType = "FARM";
         reasonName = "🌾 Біо-Ферма";
+        buildReasonDesc = "зауважив дефіцит Біо-харчування на ринку";
       } else if (resources.medStock < 100) {
         neededType = "MEDICAL_CENTER";
         reasonName = "🏥 Медцентр";
+        buildReasonDesc = "зауважив дефіцит Медикаментів у країні";
       } else if (resources.toolStock < 150) {
         neededType = "WORKSHOP";
         reasonName = "🛠️ Майстерня";
+        buildReasonDesc = "зауважив дефіцит Інструментів для видобутку";
       } else if (resources.gemStock < 300) {
         neededType = "MINE";
         reasonName = "💎 Копальня";
+        buildReasonDesc = "зауважив дефіцит Драгоцінностей на ринку";
+      }
+
+      // 2. Якщо дефіциту немає — перевірка 💼 БЕЗРОБІТТЯ (дефіцит вакансій)
+      if (!neededType) {
+        const allFacilities = await db.stateFacility.findMany({ include: { assignedWorms: true } });
+        const totalCapacity = allFacilities.reduce((sum: number, f: any) => sum + (f.capacity || 25), 0);
+        const totalEmployed = allFacilities.reduce((sum: number, f: any) => sum + f.assignedWorms.length, 0);
+        const totalActiveWorms = await db.worm.count({ where: { ownerId: { not: null } } });
+        const unemployedWorms = Math.max(0, totalActiveWorms - totalEmployed);
+
+        const isCapacityFull = totalCapacity === 0 || (totalEmployed / totalCapacity) >= 0.80;
+
+        if (unemployedWorms >= 3 || isCapacityFull) {
+          neededType = "FARM";
+          reasonName = "🌾 Біо-Ферма";
+          buildReasonDesc = `виявив ризик безробіття (заповненість місць: ${Math.round((totalEmployed / Math.max(1, totalCapacity)) * 100)}%, непрацевлаштовано: ${unemployedWorms} черв'яків)`;
+        }
       }
 
       if (neededType) {
@@ -456,7 +479,7 @@ export async function tickPresidentAutonomousActions(gov: any) {
           db.presidentActionLog.create({
             data: {
               title: `🏗️ Автономне Будівництво ШІ-Президентом: ${reasonName}`,
-              description: `ШІ-Президент зауважив дефіцит ресурсу та виділив 25,000 Dirt з Казни на побудову нового об'єкта.`,
+              description: `ШІ-Президент ${buildReasonDesc} та виділив 25,000 Dirt з Казни на побудову нових робочих місць.`,
               actionType: "INFRASTRUCTURE_BUILD",
               amountSpent: COST
             }
