@@ -36,7 +36,7 @@ export default function TradeChatBox({ tradeOfferId, offerStatus }: { tradeOffer
       const res = await fetch(`/api/trade/chat?tradeOfferId=${tradeOfferId}`);
       if (res.ok) {
         const data = await res.json();
-        const msgs: TradeMessage[] = data.messages || [];
+        const msgs: TradeMessage[] = data.chatMessages || data.messages || [];
         
         if (msgs.length > 0) {
           const latest = msgs[msgs.length - 1];

@@ -44,13 +44,26 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const totalWorms = user.worms.length;
     const avgHp = totalWorms > 0 ? Math.round(user.worms.reduce((s, w) => s + (w.hp ?? 100), 0) / totalWorms) : 100;
 
-    // 3. Розрахунок Прибутку (Dirt / хв)
-    const baseMiningProfit = user.worms.reduce((s, w) => {
-      const eqBonus = w.equipment ? w.equipment.bonusRate : 0;
-      return s + w.hashRate + eqBonus;
-    }, 0);
+    // 3. Розрахунок Прибутку (Dirt / хв) працевлаштованих черв'яків
+    const employedWormsCount = user.worms.filter(w => w.facilityId !== null).length;
+    const stateBudget = await prisma.stateBudget.findUnique({ where: { id: "singleton" } });
+    const miningTaxRate = (stateBudget?.dirtMiningTax ?? 2.0) / 100;
+
+    let netEmployedMiningProfit = 0;
+    user.worms.forEach((w) => {
+      if (w.facilityId !== null) {
+        const eqBonus = w.equipment ? w.equipment.bonusRate : 0;
+        const gross = w.hashRate + eqBonus;
+        const wagePct = (w as any).wagePercent ?? 20.0;
+        const wage = gross * (wagePct / 100);
+        const tax = (gross - wage) * miningTaxRate;
+        const net = Math.max(0, gross - wage - tax);
+        netEmployedMiningProfit += net;
+      }
+    });
+
     const sectorMiningBonus = capturedSectors.reduce((s, sec) => s + (sec.miningBonusPct || 0), 0);
-    const estimatedMiningProfit = Math.round(baseMiningProfit * (1 + sectorMiningBonus / 100));
+    const estimatedMiningProfit = Math.round(netEmployedMiningProfit * (1 + sectorMiningBonus / 100) * 10) / 10;
 
     // 4. Облігації
     const totalBondsCount = user.bonds.length;
@@ -113,6 +126,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         capturedSectorsCount: capturedSectors.length,
         army: {
           totalWorms,
+          employedWormsCount,
           totalAtk,
           totalDef,
           totalSpeed,

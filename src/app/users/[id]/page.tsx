@@ -136,7 +136,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
           <div style={{ fontSize: "0.85rem", color: "#475569", fontWeight: "bold" }}>
-            🏃 Швидкість: {s.army.totalSpeed} | ❤️ Середне Здоров'я: {s.army.avgHp}%
+            🏢 Працевлаштовано: {s.army.employedWormsCount || 0} / {s.army.totalWorms} черв'яків | 🏃 Швидкість: {s.army.totalSpeed} | ❤️ Здоров'я: {s.army.avgHp}%
           </div>
         </div>
 

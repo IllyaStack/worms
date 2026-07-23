@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Трейд завершено! Чат заблоковано для нових повідомлень." }, { status: 400 });
     }
 
-    const message = await (prisma as any).tradeMessage.create({
+    const message = await prisma.tradeChatMessage.create({
       data: {
         tradeOfferId,
         senderId: userId,

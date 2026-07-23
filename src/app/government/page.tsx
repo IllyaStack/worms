@@ -3,6 +3,28 @@
 import { useEffect, useState } from "react";
 import WormLoader from "@/components/WormLoader";
 
+function RatesSparkline({ data, color, height = 40, width = 180 }: { data: number[]; color: string; height?: number; width?: number }) {
+  if (!data || data.length < 2) return null;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min || 1;
+  const pad = 4;
+  const pts = data.map((v, i) => {
+    const x = pad + (i / (data.length - 1)) * (width - pad * 2);
+    const y = height - pad - ((v - min) / range) * (height - pad * 2);
+    return `${x},${y}`;
+  }).join(" ");
+
+  const lastPt = pts.split(" ").at(-1)?.split(",") || ["0", "0"];
+
+  return (
+    <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block" }}>
+      <polyline fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" points={pts} />
+      <circle cx={lastPt[0]} cy={lastPt[1]} r="3.5" fill={color} stroke="#ffffff" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 export default function GovernmentPage() {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -254,21 +276,14 @@ export default function GovernmentPage() {
                 🏷️ Ціна: <b>{data?.stateResources?.foodPrice || 10} Dirt/шт</b>
               </div>
 
-              {/* Графік тренду запасу та споживання */}
-              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+              {/* Графік тренду у стилі Rates */}
+              {data?.resourceHistory && data.resourceHistory.length > 1 && (
                 <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
-                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
-                    📊 Динаміка запасу (20 тіків):
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "2px" }}>
+                    <span>📊 Динаміка запасу</span>
+                    <span>Min: {Math.round(Math.min(...data.resourceHistory.map((h: any) => h.foodStock)))} | Max: {Math.round(Math.max(...data.resourceHistory.map((h: any) => h.foodStock)))}</span>
                   </div>
-                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
-                    {data.resourceHistory.map((h: any, i: number) => {
-                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.foodStock || 1));
-                      const heightPct = Math.min(100, Math.max(10, Math.round((h.foodStock / maxVal) * 100)));
-                      return (
-                        <div key={i} title={`Запас: ${Math.round(h.foodStock)} | Виробництво: +${Math.round(h.foodProduction)} | Розхід: -${Math.round(h.foodConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#16a34a", borderRadius: "2px" }} />
-                      );
-                    })}
-                  </div>
+                  <RatesSparkline data={data.resourceHistory.map((h: any) => h.foodStock)} color="#16a34a" />
                 </div>
               )}
             </div>
@@ -288,20 +303,13 @@ export default function GovernmentPage() {
                 🏷️ Ціна: <b>{data?.stateResources?.gemPrice || 25} Dirt/шт</b>
               </div>
 
-              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+              {data?.resourceHistory && data.resourceHistory.length > 1 && (
                 <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
-                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
-                    📊 Динаміка запасу (20 тіків):
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "2px" }}>
+                    <span>📊 Динаміка запасу</span>
+                    <span>Min: {Math.round(Math.min(...data.resourceHistory.map((h: any) => h.gemStock)))} | Max: {Math.round(Math.max(...data.resourceHistory.map((h: any) => h.gemStock)))}</span>
                   </div>
-                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
-                    {data.resourceHistory.map((h: any, i: number) => {
-                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.gemStock || 1));
-                      const heightPct = Math.min(100, Math.max(10, Math.round((h.gemStock / maxVal) * 100)));
-                      return (
-                        <div key={i} title={`Запас: ${Math.round(h.gemStock)} | Виробництво: +${Math.round(h.gemProduction)} | Розхід: -${Math.round(h.gemConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#0284c7", borderRadius: "2px" }} />
-                      );
-                    })}
-                  </div>
+                  <RatesSparkline data={data.resourceHistory.map((h: any) => h.gemStock)} color="#0284c7" />
                 </div>
               )}
             </div>
@@ -321,20 +329,13 @@ export default function GovernmentPage() {
                 🏷️ Ціна: <b>{data?.stateResources?.toolPrice || 30} Dirt/шт</b>
               </div>
 
-              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+              {data?.resourceHistory && data.resourceHistory.length > 1 && (
                 <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
-                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
-                    📊 Динаміка запасу (20 тіків):
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "2px" }}>
+                    <span>📊 Динаміка запасу</span>
+                    <span>Min: {Math.round(Math.min(...data.resourceHistory.map((h: any) => h.toolStock)))} | Max: {Math.round(Math.max(...data.resourceHistory.map((h: any) => h.toolStock)))}</span>
                   </div>
-                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
-                    {data.resourceHistory.map((h: any, i: number) => {
-                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.toolStock || 1));
-                      const heightPct = Math.min(100, Math.max(10, Math.round((h.toolStock / maxVal) * 100)));
-                      return (
-                        <div key={i} title={`Запас: ${Math.round(h.toolStock)} | Виробництво: +${Math.round(h.toolProduction)} | Розхід: -${Math.round(h.toolConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#d97706", borderRadius: "2px" }} />
-                      );
-                    })}
-                  </div>
+                  <RatesSparkline data={data.resourceHistory.map((h: any) => h.toolStock)} color="#d97706" />
                 </div>
               )}
             </div>
@@ -354,20 +355,13 @@ export default function GovernmentPage() {
                 🏷️ Ціна: <b>{data?.stateResources?.medPrice || 15} Dirt/шт</b>
               </div>
 
-              {data?.resourceHistory && data.resourceHistory.length > 0 && (
+              {data?.resourceHistory && data.resourceHistory.length > 1 && (
                 <div style={{ marginTop: "0.8rem", paddingTop: "0.5rem", borderTop: "1px dashed #cbd5e1" }}>
-                  <div style={{ fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "3px" }}>
-                    📊 Динаміка запасу (20 тіків):
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "#64748b", fontWeight: "bold", marginBottom: "2px" }}>
+                    <span>📊 Динаміка запасу</span>
+                    <span>Min: {Math.round(Math.min(...data.resourceHistory.map((h: any) => h.medStock)))} | Max: {Math.round(Math.max(...data.resourceHistory.map((h: any) => h.medStock)))}</span>
                   </div>
-                  <div style={{ height: "30px", display: "flex", alignItems: "flex-end", gap: "2px" }}>
-                    {data.resourceHistory.map((h: any, i: number) => {
-                      const maxVal = Math.max(...data.resourceHistory.map((x: any) => x.medStock || 1));
-                      const heightPct = Math.min(100, Math.max(10, Math.round((h.medStock / maxVal) * 100)));
-                      return (
-                        <div key={i} title={`Запас: ${Math.round(h.medStock)} | Виробництво: +${Math.round(h.medProduction)} | Розхід: -${Math.round(h.medConsumption)}`} style={{ flex: 1, height: `${heightPct}%`, background: "#dc2626", borderRadius: "2px" }} />
-                      );
-                    })}
-                  </div>
+                  <RatesSparkline data={data.resourceHistory.map((h: any) => h.medStock)} color="#dc2626" />
                 </div>
               )}
             </div>
@@ -384,22 +378,32 @@ export default function GovernmentPage() {
           {/* Список Збудованих Споруд */}
           <h4 style={{ margin: "1rem 0 0.5rem", color: "#000", fontWeight: "900" }}>🏢 Існуючі Державні Об'єкти ({data?.stateFacilities?.length || 0})</h4>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
-            {(data?.stateFacilities || []).map((fac: any) => (
-              <div key={fac.id} className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "12px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <b style={{ fontSize: "1rem", color: "#0070ff" }}>{fac.name}</b>
-                  <span style={{ fontSize: "0.75rem", background: "#e2e8f0", padding: "2px 8px", borderRadius: "8px", fontWeight: "bold" }}>
-                    Рівень {fac.level}
-                  </span>
+            {(data?.stateFacilities || []).map((fac: any) => {
+              const facSum = (fac.assignedWorms || []).reduce((sum: number, w: any) => sum + (w.hashRate || 0), 0);
+              let realOutput = 0;
+              if (fac.assignedWorms && fac.assignedWorms.length > 0) {
+                if (fac.type === "FARM") realOutput = Math.max(1, Math.round((facSum / 250) * 10) / 10);
+                else if (fac.type === "MINE") realOutput = Math.max(1, Math.round((facSum / 400) * 10) / 10);
+                else if (fac.type === "WORKSHOP") realOutput = Math.max(1, Math.round((facSum / 500) * 10) / 10);
+                else if (fac.type === "MEDICAL_CENTER") realOutput = Math.max(1, Math.round((facSum / 600) * 10) / 10);
+              }
+              return (
+                <div key={fac.id} className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "12px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <b style={{ fontSize: "1rem", color: "#0070ff" }}>{fac.name}</b>
+                    <span style={{ fontSize: "0.75rem", background: "#e2e8f0", padding: "2px 8px", borderRadius: "8px", fontWeight: "bold" }}>
+                      Рівень {fac.level}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "0.85rem", color: "#334155", marginTop: "6px" }}>
+                    Врожайність: <b style={{ color: realOutput > 0 ? "#16a34a" : "#dc2626" }}>+{realOutput} одиниць/хв</b> {fac.assignedWorms?.length === 0 && <span style={{ fontSize: "0.75rem", color: "#dc2626" }}>(0 робітників)</span>}
+                  </div>
+                  <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "4px" }}>
+                    Працює черв'яків: <b>{fac.assignedWorms?.length || 0} / {fac.capacity}</b>
+                  </div>
                 </div>
-                <div style={{ fontSize: "0.85rem", color: "#334155", marginTop: "6px" }}>
-                  Врожайність: <b>+{fac.outputRate} одиниць/хв</b>
-                </div>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "4px" }}>
-                  Працює черв'яків: <b>{fac.assignedWorms?.length || 0} / {fac.capacity}</b>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

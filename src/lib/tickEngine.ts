@@ -400,6 +400,16 @@ export async function executeTickIfNeeded() {
       if (u.bannedUntil && new Date(u.bannedUntil) > new Date()) continue;
       let userHashrate = 0;
 
+      let coalitionBonusPct = 0;
+      if (u.coalitionId) {
+        const coalitionSectors = await prisma.sector.findMany({
+          where: { coalitionId: u.coalitionId },
+          select: { miningBonusPct: true }
+        });
+        coalitionBonusPct = coalitionSectors.reduce((sum, sec) => sum + (sec.miningBonusPct || 0), 0);
+      }
+      const coalitionMultiplier = 1 + (coalitionBonusPct / 100);
+
       for (const worm of u.worms) {
         const updatedHp = Math.min(worm.maxHp || 100, (worm.hp || 100) + 5);
         const isOperational = updatedHp >= 30;
@@ -411,7 +421,7 @@ export async function executeTickIfNeeded() {
 
         if (isOperational && isEmployed) {
           const wormWagePercent = (worm as any).wagePercent ?? 20.0;
-          const grossWormProfit = (worm.hashRate + equipBonus) * amortizationFactor;
+          const grossWormProfit = (worm.hashRate + equipBonus) * amortizationFactor * coalitionMultiplier;
           wormWage = Math.round((grossWormProfit * (wormWagePercent / 100)) * 100) / 100;
 
           const taxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;

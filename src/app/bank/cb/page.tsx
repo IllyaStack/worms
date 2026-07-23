@@ -113,13 +113,13 @@ export default function CentralBankDashboardPage() {
             </div>
           </div>
 
-          <div style={{ background: "#f0fdf4", padding: "14px", borderRadius: "14px", border: "1px solid #bbf7d0" }}>
-            <div style={{ fontSize: "0.8rem", color: "#047857", fontWeight: "bold" }}>⛏️ Видобуток Резервних Черв'яків ЦБ</div>
-            <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#047857" }}>
-              +{data?.cbWormsHashRate || 0} Dirt/хв
+          <div style={{ background: "#eff6ff", padding: "14px", borderRadius: "14px", border: "1px solid #bfdbfe" }}>
+            <div style={{ fontSize: "0.8rem", color: "#1d4ed8", fontWeight: "bold" }}>🏛️ Подушка Ліквідності ЦБ</div>
+            <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#1d4ed8" }}>
+              {Math.round(cb?.bailoutFund || 100000).toLocaleString()} Dirt
             </div>
-            <div style={{ fontSize: "0.75rem", color: "#15803d", marginTop: "2px" }}>
-              {data?.cbWormsCount || 0} черв'яків у ЗВР майнять у Власний Капітал ЦБ
+            <div style={{ fontSize: "0.75rem", color: "#1e40af", marginTop: "2px" }}>
+              Фонд викупу банкрутств комерційних банків
             </div>
           </div>
         </div>
