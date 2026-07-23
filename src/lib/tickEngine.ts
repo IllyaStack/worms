@@ -526,10 +526,20 @@ export async function executeTickIfNeeded() {
           await (prisma as any).wormLoan.delete({ where: { id: activeWormLoan.id } }).catch(() => {});
         }
 
-        // Автономний мікрокредит черв'яка у банку
+        // Автономний мікрокредит черв'яка у банку (Розумний вибір за вигідністю та резервом)
         if (wormDirtWallet < 5 && newHunger < 40 && !activeWormLoan) {
-          const activeBank = await prisma.bank.findFirst({ where: { isBankrupt: false, isClosedByCB: false, reserve: { gte: 25 } } });
-          if (activeBank) {
+          const eligibleBanks = await prisma.bank.findMany({
+            where: { isBankrupt: false, isClosedByCB: false, reserve: { gte: 25 } }
+          });
+
+          if (eligibleBanks.length > 0) {
+            // Розумне сортування: черв'як обирає банк з найнижчою відсотковою ставкою та найбільшим резервом!
+            eligibleBanks.sort((a: any, b: any) => {
+              if (a.interestRate !== b.interestRate) return a.interestRate - b.interestRate;
+              return b.reserve - a.reserve;
+            });
+            const activeBank = eligibleBanks[0];
+
             wormDirtWallet += 25;
             await prisma.bank.update({
               where: { id: activeBank.id },
