@@ -253,14 +253,14 @@ export async function executeTickIfNeeded() {
         }
       }
 
-      // 🏦 1. ОРЕКДА ТА ОПЕРАЦІЙНІ ВИТРАТИ БАНКІВ (Bank Operating Rent):
-      // Кожен активний банк сплачує 20 Dirt/хв за утримання серверів та ліцензію.
-      // Якщо в банку < 20 Dirt і ЦБ не може його рефінансувати — банк стає банкрутом через несплату оренди.
+      // 🏦 1. ОРЕНДА ТА ОПЕРАЦІЙНІ ВИТРАТИ БАНКІВ (Bank Operating Maintenance):
+      // Усі активні банки (ігрові та створені гравцями) сплачують 100 Dirt/день (хвилину) за утримання.
+      // Кошти беруться ВИКЛЮЧНО з резервів банку (reserve).
       const activeBanks = await prisma.bank.findMany({ where: { isBankrupt: false, isClosedByCB: false } });
-      const bankRentFee = 20;
+      const bankRentFee = 100;
 
       for (const bank of activeBanks) {
-        // Динамічна адаптива ставка банку до інфляції (реальна ставка = KeyRate + Inflation * 0.5)
+        // Динамічна адаптивна ставка банку до інфляції (реальна ставка = KeyRate + Inflation * 0.5)
         const adjustedInterest = Math.round(Math.max(6.0, newKeyRate + Math.max(0, smoothedInflation * 0.5)) * 10) / 10;
 
         if (bank.reserve >= bankRentFee) {
@@ -270,14 +270,14 @@ export async function executeTickIfNeeded() {
           });
           bailoutDelta += bankRentFee;
         } else if (cb.bailoutFund >= 5000) {
-          // Рефінансування ЦБ при нестачі оренди
+          // Рефінансування ЦБ при нестачі оренди у резервах
           await prisma.bank.update({
             where: { id: bank.id },
-            data: { reserve: { increment: 5000 }, interestRate: adjustedInterest }
+            data: { reserve: { increment: 5000 - bankRentFee }, interestRate: adjustedInterest }
           });
-          bailoutDelta -= 5000;
+          bailoutDelta -= (5000 - bankRentFee);
         } else {
-          // Банкрутство через неуплату оренди
+          // Банкрутство через виснаження резервів банку
           await prisma.bank.update({
             where: { id: bank.id },
             data: { isBankrupt: true }
