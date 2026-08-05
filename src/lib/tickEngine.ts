@@ -90,15 +90,19 @@ export async function spawnMarketWormsIfNeeded() {
     }).catch(() => {});
 
     const marketWormsCount = await prisma.worm.count({ where: { isForSale: true, ownerId: null } });
-    if (marketWormsCount < 60) {
-      const rarities = ["COMMON", "RARE", "EPIC", "LEGENDARY"];
+    if (marketWormsCount < 100) {
       const roles = ["MINER", "ATTACKER", "DEFENDER", "SCOUT"];
       const namePrefixes = ["🪱 Гірський", "⚡ Кварцовий", "🛡️ Броньований", "🔥 Лавовий", "💎 Алмазний", "🌪️ Швидкісний", "⚔️ Бойовий", "🔮 Ефірний", "🦾 Кібер-"];
       const nameTypes = ["Бурильник", "Магнат", "Жнець", "Титан", "Кріт", "Страж", "Штурмовик", "Стратег", "Сапер"];
 
-      // Створюємо РІВНО 10 НОВИХ ЧЕРВ'ЯКІВ за раз!
-      for (let i = 0; i < 10; i++) {
-        const randRarity = rarities[Math.floor(Math.random() * rarities.length)];
+      // Створюємо РІВНО 20 НОВИХ ЧЕРВ'ЯКІВ за раз!
+      for (let i = 0; i < 20; i++) {
+        const randNum = Math.random();
+        let randRarity = "COMMON";
+        if (randNum > 0.95) randRarity = "LEGENDARY";
+        else if (randNum > 0.85) randRarity = "EPIC";
+        else if (randNum > 0.60) randRarity = "RARE";
+        
         const randRole = roles[Math.floor(Math.random() * roles.length)];
 
         const baseHash = randRarity === "COMMON" ? 15 : randRarity === "RARE" ? 35 : randRarity === "EPIC" ? 75 : 150;
@@ -350,10 +354,10 @@ export async function executeTickIfNeeded() {
       if (activeWormsCount === 0) continue; // 0 робітників = 0 продуктивності!
 
       const facHashSum = fac.assignedWorms.reduce((acc: number, w: any) => acc + w.hashRate, 0);
-      if (fac.type === "FARM") addFood += Math.max(1, Math.round((facHashSum / 250) * 10) / 10);
-      else if (fac.type === "MINE") addGems += Math.max(1, Math.round((facHashSum / 400) * 10) / 10);
-      else if (fac.type === "WORKSHOP") addTools += Math.max(1, Math.round((facHashSum / 500) * 10) / 10);
-      else if (fac.type === "MEDICAL_CENTER") addMeds += Math.max(1, Math.round((facHashSum / 600) * 10) / 10);
+      if (fac.type === "FARM") addFood += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 250) * 10) / 10));
+      else if (fac.type === "MINE") addGems += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 400) * 10) / 10));
+      else if (fac.type === "WORKSHOP") addTools += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 500) * 10) / 10));
+      else if (fac.type === "MEDICAL_CENTER") addMeds += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 600) * 10) / 10));
     }
 
     const stateRes = await (prisma as any).stateResource.findUnique({ where: { id: "singleton" } });

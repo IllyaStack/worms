@@ -113,6 +113,11 @@ export async function ensureGovernmentAndElections() {
     if (gov.electionEndsAt && gov.electionEndsAt < now) {
       await processPhaseTransition(gov, now);
       gov = await db.government.findUnique({ where: { id: "singleton" } });
+    } else if (gov.electionPhase === "REGISTRATION") {
+      const candidatesCount = await db.presidentCandidate.count({ where: { isEliminated: false } });
+      if (candidatesCount < 4) {
+        await generateCandidates();
+      }
     }
 
     await calculateApprovalRating(gov);
@@ -206,7 +211,7 @@ export async function processElectionResults(gov: any) {
   if (gov.electionPhase === "VOTING") {
     if (turnout >= 0.3 || activeUsersCount === 0) {
       if (topCandidate && (topCandidate.votesCount > totalVotes / 2 || !secondCandidate)) {
-        await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+        await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase, turnout, gov);
       } else if (topCandidate && secondCandidate) {
         // RUNOFF
         await db.government.update({
@@ -228,18 +233,18 @@ export async function processElectionResults(gov: any) {
         });
         await db.presidentVote.deleteMany();
       } else {
-        await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+        await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase, turnout, gov);
       }
     } else {
       // low turnout, AI or top candidate wins automatically
-      await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+      await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase, turnout, gov);
     }
   } else if (gov.electionPhase === "RUNOFF") {
-     await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+     await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase, turnout, gov);
   }
 }
 
-async function installPresident(winner: any, allCandidates: any[], totalVotes: number, phase: string) {
+async function installPresident(winner: any, allCandidates: any[], totalVotes: number, phase: string, turnout: number, gov: any) {
   const now = new Date();
   const doc = DOCTRINES[winner.doctrine] || DOCTRINES.TECHNOCRAT;
   
@@ -286,13 +291,15 @@ async function installPresident(winner: any, allCandidates: any[], totalVotes: n
   await db.electionHistory.create({
     data: {
       winnerName: winner.name,
-      winnerAvatar: winner.avatar,
-      doctrine: winner.doctrine,
+      winnerUserId: winner.userId || null,
+      winnerIsAI: winner.isAI || (winner.userId === null),
+      winnerDoctrine: winner.doctrine,
       votesReceived: winner.votesCount || 0,
-      totalVotes: totalVotes,
-      isAI: winner.isAI || (winner.userId === null),
-      endedAt: now,
-      phase: phase
+      totalVoters: totalVotes,
+      turnoutPercent: turnout || 0.0,
+      wasRunoff: phase === "RUNOFF",
+      termNumber: (gov.termNumber || 0) + 1,
+      candidatesJson: JSON.stringify(allCandidates.map((c: any) => ({ name: c.name, votes: c.votesCount, isAI: c.isAI })))
     }
   });
 
@@ -304,16 +311,16 @@ async function installPresident(winner: any, allCandidates: any[], totalVotes: n
 }
 
 export async function generateCandidates() {
-  const playerCandidatesCount = await db.presidentCandidate.count({
-    where: { isAI: false, isEliminated: false }
-  });
+  const allCandidates = await db.presidentCandidate.findMany({ where: { isEliminated: false } });
+  const players = allCandidates.filter((c: any) => !c.isAI);
+  const ais = allCandidates.filter((c: any) => c.isAI);
 
-  if (playerCandidatesCount < 2) {
-    const aiCount = 4 - playerCandidatesCount;
+  const neededAIs = Math.max(0, 4 - players.length - ais.length);
+  if (neededAIs > 0) {
     const keys = Object.keys(DOCTRINES);
     const shuffledKeys = keys.sort(() => 0.5 - Math.random());
     
-    for (let i = 0; i < aiCount; i++) {
+    for (let i = 0; i < neededAIs; i++) {
       const doc = DOCTRINES[shuffledKeys[i % keys.length]];
       const randomName = `${NAMES[Math.floor(Math.random() * NAMES.length)]} #${Math.floor(Math.random() * 90 + 10)}`;
 
@@ -418,6 +425,34 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
     const resources = await db.stateResource.findUnique({ where: { id: "singleton" } });
     const COST = 25000;
     const SAFETY_BUFFER = 10000;
+
+    // Оцінюємо прибутковість для можливого закриття збиткових підприємств
+    const allFacilities = await db.stateFacility.findMany({ include: { assignedWorms: { include: { equipment: true } } } });
+    const taxRate = (currStateBudget?.dirtMiningTax || 2.0) / 100;
+    let estimatedTaxRevenue = 0;
+    for (const fac of allFacilities) {
+      for (const w of fac.assignedWorms as any[]) {
+        const gross = (w.hashRate + (w.equipment?.bonusRate || 0)) * 0.9;
+        const wage = gross * ((w.wagePercent ?? 20.0) / 100);
+        const tax = (gross - wage) * taxRate;
+        estimatedTaxRevenue += tax;
+      }
+    }
+    const facilityRentOutflow = allFacilities.length * 50;
+    
+    if (estimatedTaxRevenue < facilityRentOutflow && allFacilities.length > 0) {
+      const sortedByEmployed = [...allFacilities].sort((a, b) => a.assignedWorms.length - b.assignedWorms.length);
+      const worstFacility = sortedByEmployed[0];
+      
+      if (worstFacility.assignedWorms.length === 0 || currStateBudget.treasury < 10000) {
+        if (worstFacility.assignedWorms.length > 0) {
+          await db.worm.updateMany({ where: { facilityId: worstFacility.id }, data: { facilityId: null } });
+        }
+        await db.stateFacility.delete({ where: { id: worstFacility.id } });
+        await logAction(`${titlePrefix}📉 Автономна Оптимізація: Закрито ${worstFacility.name}`, `Для скорочення бюджетного дефіциту закрито неефективний об'єкт.`, "CLOSE_FACILITY", 0);
+        return;
+      }
+    }
 
     if (currStateBudget && resources && currStateBudget.treasury >= (COST + SAFETY_BUFFER)) {
       let neededType = null;
@@ -694,9 +729,9 @@ export async function applyDecreeEffects() {
 
 export async function checkDecreeVetoStatus(decreeId: string) {
   const parliamentSeats = await db.parliamentSeat.aggregate({
-    _sum: { seatsCount: true }
+    _sum: { seatCount: true }
   });
-  const totalSeats = parliamentSeats._sum.seatsCount || 0;
+  const totalSeats = parliamentSeats._sum.seatCount || 0;
   
   let vetoPercentage = 0;
   
