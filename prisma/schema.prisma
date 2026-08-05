@@ -12,13 +12,14 @@ model User {
   username         String       @unique
   passwordHash     String
   balance          Float        @default(1000)
-  usdBalance       Float        @default(0.0)    // Баланс у Доларах США
-  eurBalance       Float        @default(0.0)    // Баланс у Євро ЄС
-  creditScore      Int          @default(720)    // Персональний Кредитний Скоринг (300-850)
-  bannedUntil      DateTime?    // Тимчасове блокування за дефолт
+  usdBalance       Float        @default(0.0)
+  eurBalance       Float        @default(0.0)
+  creditScore      Int          @default(720)
+  bannedUntil      DateTime?
+  lastLoginAt      DateTime     @default(now()) // 🆕 Patch 7: для підрахунку активних гравців
   coalitionId      String?
   coalition        Coalition?   @relation(fields: [coalitionId], references: [id])
-  coalitionRole    String?      // "LEADER", "MEMBER"
+  coalitionRole    String?
   worms            Worm[]
   equipments       Equipment[]
   createdBanks     Bank[]       @relation("CreatedBanks")
@@ -37,6 +38,9 @@ model User {
   decreeVotes      DecreeVote[]
   actionRatings    ActionRating[]
   impeachmentVote  ImpeachmentVote?
+  candidacies      PresidentCandidate[] // 🆕 Patch 7: кандидатури гравця
+  petitions        Petition[]           // 🆕 Patch 7: петиції гравця
+  petitionSigns    PetitionSignature[]  // 🆕 Patch 7: підписи петицій
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @default(now()) @updatedAt
 }
@@ -93,17 +97,18 @@ model Equipment {
 }
 
 model Coalition {
-  id            String   @id @default(uuid())
-  name          String   @unique
-  description   String?
-  leaderId      String?
-  treasury      Float    @default(0)
-  lobbyingPower Float    @default(0)
-  members       User[]
-  sectors       Sector[]
-  messages      ChatMessage[]
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @default(now()) @updatedAt
+  id              String   @id @default(uuid())
+  name            String   @unique
+  description     String?
+  leaderId        String?
+  treasury        Float    @default(0)
+  lobbyingPower   Float    @default(0)
+  members         User[]
+  sectors         Sector[]
+  messages        ChatMessage[]
+  parliamentSeats ParliamentSeat[] // 🆕 Patch 7: мандати в Парламенті
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) @updatedAt
 }
 
 model Sector {
@@ -320,26 +325,44 @@ model TradeChatMessage {
   createdAt    DateTime   @default(now())
 }
 
-// ── 🏛️ МОДЕЛІ ДЛЯ ПАТЧУ #4 (PRESIDENTIAL GOVERNMENT & VETO) ─────────────────
+// ── 🏛️ МОДЕЛІ ДЛЯ ПАТЧУ #7 (РЕАЛЬНА ДЕМОКРАТІЯ: ВИБОРИ, ПАРЛАМЕНТ, ПЕТИЦІЇ) ──
 
 model Government {
-  id              String   @id @default("singleton")
-  presidentName   String   @default("Президент Вольдемар Кротів")
-  presidentAvatar String   @default("🎩")
-  financeMinister String?  @default("Міністр Фінансів Олексій Бурильник 📊")
-  defenseMinister String?  @default("Міністр Оборони Генерал Кротів 🛡️")
-  foreignMinister String?  @default("Міністр Закордонних Справ Дмитро Дипломат 🌍")
-  doctrine        String   @default("TECHNOCRAT")
-  doctrineTitle   String   @default("Технократичний Прогресивізм")
-  manifesto       String   @default("Зростання хешрейту, інвестиції у технології та стійкість макроекономіки.")
-  approvalRating  Float    @default(68.0)
-  electionEndsAt  DateTime @default(now())
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                String   @id @default("singleton")
+  presidentUserId   String?  // 🆕 Patch 7: ID гравця-президента (null = ШІ / вакантний)
+  presidentName     String   @default("Тимчасова Виконавча Рада 🏛️")
+  presidentAvatar   String   @default("🏛️")
+  presidentIsAI     Boolean  @default(true) // 🆕 Patch 7: чи це ШІ-президент
+  termNumber        Int      @default(1)    // 🆕 Patch 7: номер каденції
+  termStartedAt     DateTime @default(now()) // 🆕 Patch 7: початок каденції
+  consecutiveTerms  Int      @default(0)    // 🆕 Patch 7: поспіль каденцій (макс 2)
+  financeMinisterId String?  // 🆕 Patch 7: ID гравця-міністра фінансів
+  financeMinister   String?  @default("Міністр Фінансів Олексій Бурильник 📊")
+  defenseMinisterId String?  // 🆕 Patch 7: ID гравця-міністра оборони
+  defenseMinister   String?  @default("Міністр Оборони Генерал Кротів 🛡️")
+  foreignMinisterId String?  // 🆕 Patch 7: ID гравця-міністра закордонних справ
+  foreignMinister   String?  @default("Міністр Закордонних Справ Дмитро Дипломат 🌍")
+  doctrine          String   @default("TECHNOCRAT")
+  doctrineTitle     String   @default("Технократичний Прогресивізм")
+  manifesto         String   @default("Зростання хешрейту, інвестиції у технології та стійкість макроекономіки.")
+  approvalRating    Float    @default(50.0) // 🆕 Patch 7: стартує з 50%
+  electionPhase     String   @default("GOVERNING") // 🆕 Patch 7: "REGISTRATION" | "CAMPAIGNING" | "VOTING" | "RUNOFF" | "GOVERNING"
+  electionEndsAt    DateTime @default(now())
+  lastElectionTurnout Float  @default(0.0)  // 🆕 Patch 7: явка останніх виборів у %
+  impeachmentActive Boolean  @default(false) // 🆕 Patch 7: чи активний процес імпічменту
+  impeachmentEndsAt DateTime? // 🆕 Patch 7: дедлайн голосування за імпічмент
+  lastPresidentActivity DateTime @default(now()) // 🆕 Patch 7: коли президент-гравець останній раз діяв
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }
 
 model PresidentCandidate {
   id            String   @id @default(uuid())
+  userId        String?  // 🆕 Patch 7: ID гравця-кандидата (null = ШІ-кандидат)
+  user          User?    @relation(fields: [userId], references: [id])
+  isAI          Boolean  @default(true) // 🆕 Patch 7: позначка ШІ-кандидата
+  deposit       Int      @default(0)    // 🆕 Patch 7: виборча застава
+  campaignFund  Int      @default(0)    // 🆕 Patch 7: фонд передвиборчої кампанії
   name          String
   avatar        String
   doctrine      String
@@ -347,6 +370,7 @@ model PresidentCandidate {
   manifesto     String
   votesCount    Int      @default(0)
   votes         PresidentVote[]
+  isEliminated  Boolean  @default(false) // 🆕 Patch 7: для другого туру
   createdAt     DateTime @default(now())
 }
 
@@ -366,7 +390,10 @@ model PresidentialDecree {
   doctrine      String
   effectType    String
   effectValue   Float        @default(1.0)
+  effectData    String?      // 🆕 Patch 7: JSON з додатковими параметрами ефекту
+  issuedByUserId String?     // 🆕 Patch 7: хто видав (null = ШІ)
   isVetoed      Boolean      @default(false)
+  isActive      Boolean      @default(true) // 🆕 Patch 7: чи активний
   expiresAt     DateTime
   votes         DecreeVote[]
   createdAt     DateTime     @default(now())
@@ -382,6 +409,94 @@ model DecreeVote {
   createdAt DateTime           @default(now())
 
   @@unique([userId, decreeId])
+}
+
+// 🆕 Patch 7: Історія Виборів
+model ElectionHistory {
+  id              String   @id @default(uuid())
+  winnerName      String
+  winnerUserId    String?
+  winnerIsAI      Boolean  @default(true)
+  winnerDoctrine  String
+  votesReceived   Int
+  totalVoters     Int
+  turnoutPercent  Float
+  wasRunoff       Boolean  @default(false)
+  termNumber      Int
+  candidatesJson  String   @default("[]") // JSON масив кандидатів
+  createdAt       DateTime @default(now())
+}
+
+// 🆕 Patch 7: Парламентські Мандати
+model ParliamentSeat {
+  id            String    @id @default(uuid())
+  coalitionId   String
+  coalition     Coalition @relation(fields: [coalitionId], references: [id], onDelete: Cascade)
+  seatCount     Int       @default(1)
+  isSpeaker     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+// 🆕 Patch 7: Законопроєкти Парламенту
+model ParliamentBill {
+  id            String     @id @default(uuid())
+  title         String
+  description   String
+  authorId      String     // ID лідера коаліції, що подав
+  authorName    String     @default("")
+  coalitionId   String     // Коаліція-автор
+  effectType    String     // "TAX_CHANGE" | "BUILD_FACILITY" | "CLOSE_FACILITY" | "EMERGENCY" | "BUDGET_TRANSFER" | "CUSTOM"
+  effectValue   Float      @default(0.0)
+  effectData    String?    // JSON з додатковими параметрами
+  status        String     @default("PENDING") // "PENDING" | "APPROVED" | "REJECTED" | "VETOED_BY_PRESIDENT"
+  votesFor      Int        @default(0)
+  votesAgainst  Int        @default(0)
+  votesAbstain  Int        @default(0)
+  votes         BillVote[]
+  presidentVeto Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  expiresAt     DateTime
+}
+
+model BillVote {
+  id        String         @id @default(uuid())
+  seatId    String
+  coalitionId String
+  billId    String
+  bill      ParliamentBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  voteType  String         // "FOR" | "AGAINST" | "ABSTAIN"
+  createdAt DateTime       @default(now())
+
+  @@unique([seatId, billId])
+}
+
+// 🆕 Patch 7: Народні Петиції
+model Petition {
+  id                String              @id @default(uuid())
+  authorId          String
+  author            User                @relation(fields: [authorId], references: [id])
+  title             String
+  description       String
+  targetType        String              // "LOWER_TAX" | "BUILD_FACILITY" | "IMPEACHMENT" | "EMERGENCY" | "CUSTOM"
+  signaturesNeeded  Int                 @default(5)
+  signatures        PetitionSignature[]
+  status            String              @default("COLLECTING") // "COLLECTING" | "DELIVERED" | "FULFILLED" | "EXPIRED" | "REJECTED"
+  presidentResponse String?             // 🆕 Відповідь президента на петицію
+  respondedAt       DateTime?
+  createdAt         DateTime            @default(now())
+  expiresAt         DateTime
+}
+
+model PetitionSignature {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  petitionId String
+  petition   Petition @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, petitionId])
 }
 
 model SystemState {

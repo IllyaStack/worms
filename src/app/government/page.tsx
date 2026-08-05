@@ -29,7 +29,7 @@ export default function GovernmentPage() {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"FEED" | "INFRASTRUCTURE" | "BUDGET" | "PROJECTS" | "ELECTIONS" | "LAWS" | "EMERGENCY">("FEED");
+  const [activeTab, setActiveTab] = useState<"FEED" | "INFRASTRUCTURE" | "BUDGET" | "PROJECTS" | "ELECTIONS" | "HISTORY" | "LAWS" | "EMERGENCY">("FEED");
 
   // Тарифні та бюджетні форми
   const [miningTax, setMiningTax] = useState(2.0);
@@ -109,11 +109,29 @@ export default function GovernmentPage() {
 
           <div style={{ flex: 1, minWidth: "280px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-              <span style={{ background: "#0070ff", color: "#fff", padding: "4px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: "900" }}>
-                🤖 АВТОНОМНИЙ ШІ-ПРЕЗИДЕНТ
+              <span style={{ background: gov?.presidentIsAI ? "#0070ff" : "#16a34a", color: "#fff", padding: "4px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: "900" }}>
+                {gov?.presidentIsAI ? "🤖 ШІ-Президент" : "👤 Гравець-Президент"}
+              </span>
+              <span style={{ background: "#475569", color: "#fff", padding: "4px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: "900" }}>
+                Термін: {gov?.termNumber || 1} (Поспіль: {gov?.consecutiveTerms || 1})
+              </span>
+              <span style={{ background: "#eab308", color: "#000", padding: "4px 12px", borderRadius: "12px", fontSize: "0.8rem", fontWeight: "900" }}>
+                Стадія: {gov?.electionPhase || "GOVERNING"}
               </span>
               <h1 style={{ margin: 0, color: "#000000", fontWeight: "900", fontSize: "2rem" }}>{gov?.presidentName}</h1>
             </div>
+            
+            {data?.isCurrentUserPresident && (
+              <div style={{ display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" }}>
+                <button className="btn" onClick={() => handlePostAction({ action: "ISSUE_DECREE", effectType: "MINING_BOOST" }, "DECREE")} style={{ background: "#0070ff", color: "#fff", padding: "6px 12px", borderRadius: "8px", fontWeight: "bold", fontSize: "0.8rem" }}>📜 Видати Декрет</button>
+                <button className="btn" onClick={() => {
+                  const uid = prompt("ID гравця для посади міністра фінансів:");
+                  if(uid) handlePostAction({ action: "APPOINT_MINISTER", ministerRole: "finance", targetUserId: uid }, "MINISTER");
+                }} style={{ background: "#0070ff", color: "#fff", padding: "6px 12px", borderRadius: "8px", fontWeight: "bold", fontSize: "0.8rem" }}>👔 Призначити Міністра</button>
+                <button className="btn" onClick={() => handlePostAction({ action: "BUILD_FACILITY", facilityType: "FARM" }, "BUILD")} style={{ background: "#0070ff", color: "#fff", padding: "6px 12px", borderRadius: "8px", fontWeight: "bold", fontSize: "0.8rem" }}>🏗️ Побудувати Споруду</button>
+                <button className="btn" onClick={() => handlePostAction({ action: "ALLOCATE_BUDGET", budgetType: "military", amount: 1000 }, "BUDGET")} style={{ background: "#0070ff", color: "#fff", padding: "6px 12px", borderRadius: "8px", fontWeight: "bold", fontSize: "0.8rem" }}>💰 Розподілити Бюджет</button>
+              </div>
+            )}
 
             <p style={{ margin: "6px 0 0", color: "#0369a1", fontWeight: "800", fontSize: "1.05rem" }}>
               📜 Доктрина: {gov?.doctrineTitle}
@@ -154,12 +172,16 @@ export default function GovernmentPage() {
 
       {/* 📌 НАВІГАЦІЙНІ ВКЛАДКИ */}
       <div style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "10px", marginBottom: "1.5rem" }}>
+        <a href="/parliament" className="btn btn-secondary" style={{ textDecoration: "none", background: "#f8fafc", color: "#334155", border: "1px solid #cbd5e1", fontWeight: "900", fontSize: "0.9rem", padding: "10px 18px", whiteSpace: "nowrap" }}>
+          🏛️ Перейти до Парламенту
+        </a>
         {[
           { id: "FEED", label: `📰 Дії Уряду (${actionLogs.length})` },
           { id: "INFRASTRUCTURE", label: `🏗️ Інфраструктура Уряду` },
           { id: "BUDGET", label: `💰 Бюджет & Податки` },
           { id: "PROJECTS", label: `🏗️ Мега-Проєкти (${projects.length})` },
-          { id: "ELECTIONS", label: `🗳️ 24h Вибори` },
+          { id: "ELECTIONS", label: `🗳️ Вибори` },
+          { id: "HISTORY", label: `📜 Історія Виборів` },
           { id: "LAWS", label: `📜 Декрети & ВЕТО (${activeDecrees.length})` },
           { id: "EMERGENCY", label: `🚨 Стан & Імпічмент` },
         ].map((tab) => (
@@ -530,29 +552,50 @@ export default function GovernmentPage() {
             </div>
           </div>
 
-          {/* Чинні Податкові Ставки (Read-Only) */}
+          {/* Чинні Податкові Ставки */}
           <div className="glass-panel" style={{ padding: "1.5rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "16px" }}>
-            <h3 style={{ margin: "0 0 0.5rem", color: "#000", fontWeight: "900" }}>🏷️ Чинні Державні Податкові Ставки & Мита</h3>
-            <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "0 0 1rem" }}>
-              Встановлюються Автономним ШІ-Президентом залежно від ідеології та макроекономічного стану країни. Громадяни можуть оцінювати ці рішення 👍/👎 у стрічці Дій.
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "1rem" }}>
-              <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>⛏️ Податок на видобуток Dirt</div>
-                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.dirtMiningTax || 2.0}%</div>
+            <h3 style={{ margin: "0 0 0.5rem", color: "#000", fontWeight: "900" }}>🏷️ Державні Податкові Ставки & Мита</h3>
+            
+            {data?.isCurrentUserPresident ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                <div>
+                  <label style={{ fontWeight: "bold", display: "block" }}>Податок на видобуток (Mining Tax %)</label>
+                  <input type="range" min="0.5" max="12" step="0.5" value={miningTax} onChange={(e) => setMiningTax(Number(e.target.value))} />
+                  <span style={{ marginLeft: "10px", fontWeight: "bold" }}>{miningTax}%</span>
+                </div>
+                <div>
+                  <label style={{ fontWeight: "bold", display: "block" }}>Торгове мито (Trade Tax %)</label>
+                  <input type="range" min="0.5" max="8" step="0.5" value={tradeTax} onChange={(e) => setTradeTax(Number(e.target.value))} />
+                  <span style={{ marginLeft: "10px", fontWeight: "bold" }}>{tradeTax}%</span>
+                </div>
+                <div>
+                  <label style={{ fontWeight: "bold", display: "block" }}>Експортне мито (Forex Tax %)</label>
+                  <input type="range" min="0.5" max="8" step="0.5" value={forexTax} onChange={(e) => setForexTax(Number(e.target.value))} />
+                  <span style={{ marginLeft: "10px", fontWeight: "bold" }}>{forexTax}%</span>
+                </div>
+                <button className="btn" onClick={() => handlePostAction({ action: "SET_TAX_RATES", miningTax, tradeTax, forexTax }, "SET_TAX")} style={{ background: "#0070ff", color: "#fff", fontWeight: "bold", padding: "10px", width: "fit-content" }}>💾 Зберегти Податки</button>
               </div>
-
-              <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🤝 Торгове мито P2P ринку</div>
-                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.p2pTradeTax || 1.5}%</div>
-              </div>
-
-              <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
-                <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🌍 Експортне мито FOREX ($/€)</div>
-                <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.forexTax || 3.0}%</div>
-              </div>
-            </div>
+            ) : (
+              <>
+                <p style={{ fontSize: "0.85rem", color: "#64748b", margin: "0 0 1rem" }}>
+                  Встановлюються Президентом залежно від ідеології та макроекономічного стану країни.
+                </p>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "1rem" }}>
+                  <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>⛏️ Податок на видобуток Dirt</div>
+                    <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.dirtMiningTax || 2.0}%</div>
+                  </div>
+                  <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🤝 Торгове мито P2P ринку</div>
+                    <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.p2pTradeTax || 1.5}%</div>
+                  </div>
+                  <div style={{ background: "#f8fafc", padding: "12px", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🌍 Експортне мито FOREX ($/€)</div>
+                    <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#000" }}>{budget?.forexTax || 3.0}%</div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -606,40 +649,94 @@ export default function GovernmentPage() {
         </div>
       )}
 
-      {/* ------------------- TAB 4: 24h ВИБОРИ ПРЕЗИДЕНТА (ELECTIONS) ------------------- */}
+      {/* ------------------- TAB 4: ВИБОРИ ПРЕЗИДЕНТА (ELECTIONS) ------------------- */}
       {activeTab === "ELECTIONS" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <h3 style={{ margin: 0, color: "#000", fontWeight: "900" }}>🗳️ Всенародні 24-Годинні Вибори Президента</h3>
+          <h3 style={{ margin: 0, color: "#000", fontWeight: "900" }}>🗳️ Вибори Президента</h3>
           <p style={{ color: "#475569", fontSize: "0.9rem", margin: 0 }}>
-            Кожні 24 години народ обирає нового Президента серед 4 кандидатів з унікальними ідеологічними програмами!
+            Етап виборів: <b>{gov?.electionPhase}</b>
           </p>
+
+          {gov?.electionPhase === "REGISTRATION" && (
+            <div className="glass-panel" style={{ padding: "1.5rem", textAlign: "center", border: "2px solid #16a34a" }}>
+              <h4 style={{ margin: "0 0 10px" }}>Реєстрація Кандидатів Відкрита!</h4>
+              <button className="btn" onClick={() => handlePostAction({ action: "REGISTER_CANDIDATE" }, "REG_CAND")} style={{ background: "#16a34a", color: "#fff", fontWeight: "bold", padding: "10px 20px" }}>Балотуватися (10,000 Dirt)</button>
+            </div>
+          )}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "1.2rem", marginTop: "0.5rem" }}>
             {candidates.map((cand) => (
               <div key={cand.id} className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "16px", textAlign: "center" }}>
                 <div style={{ fontSize: "3rem", marginBottom: "4px" }}>{cand.avatar}</div>
-                <h4 style={{ margin: 0, color: "#000", fontWeight: "900" }}>{cand.name}</h4>
+                <h4 style={{ margin: 0, color: "#000", fontWeight: "900" }}>{cand.name} {cand.isAI && "🤖"}</h4>
                 <div style={{ fontSize: "0.8rem", color: "#0369a1", fontWeight: "bold", margin: "4px 0" }}>
                   {cand.doctrineTitle}
                 </div>
                 <p style={{ fontSize: "0.82rem", color: "#475569", fontStyle: "italic", margin: "6px 0 12px" }}>
                   "{cand.manifesto}"
                 </p>
-
-                <div style={{ fontSize: "1.2rem", fontWeight: "900", color: "#0070ff", marginBottom: "10px" }}>
-                  🗳️ {cand.votesCount} голосів
+                <div style={{ fontSize: "0.85rem", color: "#64748b", margin: "4px 0" }}>
+                  Фонд кампанії: <b>{cand.campaignFund || 0} Dirt</b>
                 </div>
+                {!cand.isAI && <div style={{ fontSize: "0.85rem", color: "#64748b", margin: "4px 0" }}>Застава: {cand.deposit || 0} Dirt</div>}
 
-                <button
-                  className="btn"
-                  onClick={() => handlePostAction({ action: "VOTE_ELECTION", candidateId: cand.id }, `VOTE_CAND_${cand.id}`)}
-                  disabled={actionLoading === `VOTE_CAND_${cand.id}`}
-                  style={{ width: "100%", fontWeight: "900" }}
-                >
-                  🗳️ Проголосувати ЗА
-                </button>
+                {gov?.electionPhase === "CAMPAIGNING" && (
+                  <button className="btn" onClick={() => {
+                    const amt = prompt("Сума пожертви (100-5000):");
+                    if(amt) handlePostAction({ action: "DONATE_CAMPAIGN", candidateId: cand.id, amount: Number(amt) }, `DONATE_${cand.id}`);
+                  }} style={{ width: "100%", fontWeight: "900", marginTop: "10px", background: "#0070ff", color: "#fff" }}>💰 Пожертвувати</button>
+                )}
+
+                {gov?.electionPhase === "VOTING" && (
+                  <>
+                    <div style={{ fontSize: "1.2rem", fontWeight: "900", color: "#0070ff", marginBottom: "10px" }}>
+                      🗳️ {cand.votesCount} голосів
+                    </div>
+                    <button
+                      className="btn"
+                      onClick={() => handlePostAction({ action: "VOTE_ELECTION", candidateId: cand.id }, `VOTE_CAND_${cand.id}`)}
+                      disabled={actionLoading === `VOTE_CAND_${cand.id}`}
+                      style={{ width: "100%", fontWeight: "900" }}
+                    >
+                      🗳️ Проголосувати ЗА
+                    </button>
+                  </>
+                )}
               </div>
             ))}
+          </div>
+          {gov?.electionPhase === "VOTING" && (
+             <div style={{ marginTop: "10px", fontSize: "1rem", fontWeight: "bold" }}>
+               👥 Явка: {gov?.lastElectionTurnout || 0}%
+             </div>
+          )}
+        </div>
+      )}
+
+      {/* ------------------- TAB 4.5: ІСТОРІЯ ВИБОРІВ (HISTORY) ------------------- */}
+      {activeTab === "HISTORY" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <h3 style={{ margin: 0, color: "#000", fontWeight: "900" }}>📜 Історія Виборів</h3>
+          <div style={{ display: "grid", gap: "1rem" }}>
+            {(data?.electionHistory || []).map((hist: any) => (
+              <div key={hist.id} className="glass-panel" style={{ padding: "1.2rem", background: "#f8fafc", borderRadius: "12px", border: "1px solid #cbd5e1" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                  <div>
+                    <h4 style={{ margin: 0, color: "#0070ff" }}>🏆 Переможець: {hist.winnerName}</h4>
+                    <div style={{ fontSize: "0.85rem", color: "#475569", marginTop: "4px" }}>Доктрина: <b>{hist.winnerDoctrine}</b></div>
+                    <div style={{ fontSize: "0.85rem", color: "#475569", marginTop: "4px" }}>Голосів: {hist.winnerVotes} / {hist.totalVotes}</div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: "0.85rem", color: "#64748b" }}>Явка: {hist.turnoutPercentage}%</div>
+                    {hist.wasRunoff && <div style={{ fontSize: "0.75rem", background: "#fef08a", padding: "2px 6px", borderRadius: "4px", marginTop: "4px" }}>🔄 Другий тур</div>}
+                    <div style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "4px" }}>{new Date(hist.endedAt).toLocaleDateString()}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {(!data?.electionHistory || data.electionHistory.length === 0) && (
+              <div style={{ padding: "2rem", textAlign: "center", color: "#64748b" }}>Історія виборів порожня.</div>
+            )}
           </div>
         </div>
       )}
@@ -657,12 +754,18 @@ export default function GovernmentPage() {
               <div key={decree.id} className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", border: decree.isVetoed ? "2px solid #be123c" : "1px solid #cbd5e1", borderRadius: "16px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
                   <div>
-                    <h4 style={{ margin: 0, color: decree.isVetoed ? "#be123c" : "#0070ff", fontWeight: "900", fontSize: "1.15rem" }}>
-                      {decree.title}
-                    </h4>
-                    <p style={{ margin: "6px 0", color: "#334155", fontSize: "0.92rem" }}>{decree.description}</p>
+                    <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                      <h4 style={{ margin: 0, color: decree.isVetoed ? "#be123c" : "#0070ff", fontWeight: "900", fontSize: "1.15rem" }}>
+                        {decree.title}
+                      </h4>
+                      <span style={{ fontSize: "0.75rem", padding: "2px 8px", borderRadius: "8px", background: decree.isActive ? "#dcfce7" : "#f1f5f9", color: decree.isActive ? "#15803d" : "#64748b", fontWeight: "bold" }}>
+                        {decree.isActive ? "✅ Активний" : "⏳ Неактивний"}
+                      </span>
+                    </div>
+                    <p style={{ margin: "6px 0", color: "#334155", fontSize: "0.92rem" }}>Ефект: <b>{decree.effectType}</b> ({decree.description})</p>
+                    <p style={{ margin: "0 0 6px", color: "#64748b", fontSize: "0.85rem" }}>Видано: {decree.issuedByUserId ? "Гравцем" : "ШІ"}</p>
                     <div style={{ fontSize: "0.85rem", fontWeight: "bold", color: "#be123c" }}>
-                      🚫 Проголосувало ПРОТИ: {decree.vetoVotesCount} з {decree.totalPlayers} громадян ({decree.vetoPercentage}%)
+                      🚫 Проголосувало ПРОТИ: {decree.vetoVotesCount} з {decree.totalPlayers} місць у Парламенті
                     </div>
                   </div>
 
@@ -688,6 +791,9 @@ export default function GovernmentPage() {
                 </div>
               </div>
             ))}
+            {activeDecrees.length === 0 && (
+              <div style={{ padding: "2rem", textAlign: "center", color: "#64748b" }}>Активних декретів наразі немає.</div>
+            )}
           </div>
         </div>
       )}

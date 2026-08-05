@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 
-import { ensureGovernmentAndElections } from "@/lib/presidentEngine";
+import { ensureGovernmentAndElections, applyDecreeEffects, calculateApprovalRating, processParliamentSeats, processParliamentBills, processPetitions } from "@/lib/presidentEngine";
 import { processCentralBankTick } from "@/lib/cbEngine";
 
 let isTicking = false;
@@ -316,6 +316,25 @@ export async function executeTickIfNeeded() {
       });
     }
 
+    // ── 🏛️ PATCH 7: ОБРОБКА ДЕКРЕТІВ, РЕЙТИНГУ, ПАРЛАМЕНТУ ТА ПЕТИЦІЙ ──
+    try {
+      await applyDecreeEffects();
+      await processParliamentSeats();
+      await processParliamentBills();
+      await processPetitions();
+      // Рейтинг оновлюється всередині ensureGovernmentAndElections (кожні 5 тіків)
+    } catch (e) {
+      console.error("[Patch7 Governance Error]", e);
+    }
+
+    // ── 🏛️ Patch 7: Завантажуємо активні декрети для застосування ефектів на черв'яків ──
+    const activeDecrees = await (prisma as any).presidentialDecree.findMany({
+      where: { isActive: true, isVetoed: false, expiresAt: { gt: new Date() } }
+    }).catch(() => []);
+    const hasMiningBoost = activeDecrees.some((d: any) => d.effectType === 'MINING_BOOST');
+    const hasFoodSubsidy = activeDecrees.some((d: any) => d.effectType === 'FOOD_SUBSIDY');
+    const hasGarrisonBuff = activeDecrees.some((d: any) => d.effectType === 'GARRISON_BUFF');
+
     // ── 🌾 100% ОРГАНІЧНЕ ВИРОБНИЦТВО 4 РЕСУРСІВ ТА ЦІНОВА ЕЛАСТИЧНІСТЬ ──
     const facilities = await (prisma as any).stateFacility.findMany({
       include: { assignedWorms: true }
@@ -457,8 +476,10 @@ export async function executeTickIfNeeded() {
           wormWage = Math.round((grossWormProfit * (wormWagePercent / 100)) * 100) / 100;
 
           const taxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
-          const taxOnWorm = Math.round(((grossWormProfit - wormWage) * taxRate) * 100) / 100;
-          playerProfitFromWorm = Math.max(0, Math.round((grossWormProfit - wormWage - taxOnWorm) * 100) / 100);
+          const miningBoostMultiplier = hasMiningBoost ? 1.15 : 1.0; // Patch 7: +15% від декрету MINING_BOOST
+          const boostedProfit = grossWormProfit * miningBoostMultiplier;
+          const taxOnWorm = Math.round(((boostedProfit - wormWage) * taxRate) * 100) / 100;
+          playerProfitFromWorm = Math.max(0, Math.round((boostedProfit - wormWage - taxOnWorm) * 100) / 100);
 
           if (taxOnWorm > 0) {
             await (prisma as any).stateBudget.update({
@@ -493,13 +514,20 @@ export async function executeTickIfNeeded() {
         let newHunger = Math.max(0, ((worm as any).hunger ?? 100.0) - 5.0);
         let wormDirtWallet = ((worm as any).dirtWallet ?? 50.0) + wormWage;
 
-        // Автономна купівля харчування черв'яком
+        // Автономна купівля харчування черв'яком (з декретом FOOD_SUBSIDY держава покриває 50%)
         const curFoodPrice = stateRes?.foodPrice || 10;
-        if (newHunger < 70 && wormDirtWallet >= curFoodPrice && (stateRes?.foodStock || 0) >= 1) {
-          wormDirtWallet -= curFoodPrice;
+        const foodPriceForWorm = hasFoodSubsidy ? Math.round(curFoodPrice * 0.5 * 100) / 100 : curFoodPrice;
+        const foodSubsidyAmount = hasFoodSubsidy ? curFoodPrice - foodPriceForWorm : 0;
+        if (newHunger < 70 && wormDirtWallet >= foodPriceForWorm && (stateRes?.foodStock || 0) >= 1) {
+          wormDirtWallet -= foodPriceForWorm;
           newHunger = Math.min(100, newHunger + 35);
           await (prisma as any).stateResource.update({ where: { id: "singleton" }, data: { foodStock: { decrement: 1 } } }).catch(() => {});
-          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: curFoodPrice } } }).catch(() => {});
+          // Вся ціна їжі йде в казну (черв'як платить 50% + держава 50%)
+          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: foodPriceForWorm } } }).catch(() => {});
+          if (foodSubsidyAmount > 0) {
+            // Держава покриває субсидію з казни (treasury не зростає на цю частку)
+            await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { decrement: foodSubsidyAmount } } }).catch(() => {});
+          }
         }
 
         // Автономне лікування

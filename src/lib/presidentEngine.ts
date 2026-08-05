@@ -87,21 +87,21 @@ const NAMES = [
 export async function ensureGovernmentAndElections() {
   try {
     let gov = await db.government.findUnique({ where: { id: "singleton" } });
-
     const now = new Date();
 
     if (!gov) {
-      const initialEndsAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 години
       gov = await db.government.create({
         data: {
           id: "singleton",
-          presidentName: "Президент Вольдемар Кротів",
-          presidentAvatar: "🎩",
+          presidentName: "Тимчасовий Уряд",
+          presidentAvatar: "🏛️",
           doctrine: "TECHNOCRAT",
           doctrineTitle: DOCTRINES.TECHNOCRAT.title,
-          manifesto: DOCTRINES.TECHNOCRAT.manifesto,
-          approvalRating: 68.0,
-          electionEndsAt: initialEndsAt
+          manifesto: "Первинна організація держави",
+          approvalRating: 50.0,
+          electionPhase: "REGISTRATION",
+          electionEndsAt: new Date(now.getTime() + 12 * 60 * 60 * 1000),
+          presidentIsAI: true
         }
       });
     }
@@ -109,25 +109,26 @@ export async function ensureGovernmentAndElections() {
     await ensureStateBudget();
     await ensureStateProjects();
     await ensureStateInfrastructureAndResources();
+
+    if (gov.electionEndsAt && gov.electionEndsAt < now) {
+      await processPhaseTransition(gov, now);
+      gov = await db.government.findUnique({ where: { id: "singleton" } });
+    }
+
+    await calculateApprovalRating(gov);
+    await processImpeachment(gov);
+    await processParliamentSeats();
+    await processParliamentBills();
+    await processPetitions();
+    await applyDecreeEffects();
+    
     await tickPresidentAutonomousActions(gov);
 
-    // Якщо термін 24-годинної каденції/виборів вичерпано — підбиваємо підсумки виборів!
-    if (gov.electionEndsAt < now) {
-      await processElectionResults(gov);
-    }
-
-    // Перевіряємо наявність активних кандидатів на виборах
-    const candidatesCount = await db.presidentCandidate.count();
-    if (candidatesCount < 4) {
-      await generateCandidates();
-    }
-
-    // Перевіряємо наявність активних Президентських Указів
     const activeDecreesCount = await db.presidentialDecree.count({
-      where: { expiresAt: { gt: now }, isVetoed: false }
+      where: { expiresAt: { gt: now }, isVetoed: false, isActive: true }
     });
 
-    if (activeDecreesCount === 0) {
+    if (activeDecreesCount === 0 && gov.electionPhase === "GOVERNING") {
       await generatePresidentialDecree(gov);
     }
   } catch (e) {
@@ -135,86 +136,616 @@ export async function ensureGovernmentAndElections() {
   }
 }
 
-// Генерація 4 унікальних AI-кандидатів
-async function generateCandidates() {
-  await db.presidentCandidate.deleteMany();
-
-  const keys = Object.keys(DOCTRINES);
-  const shuffledKeys = keys.sort(() => 0.5 - Math.random());
-  const selectedKeys = shuffledKeys.slice(0, 4);
-
-  for (let i = 0; i < 4; i++) {
-    const doc = DOCTRINES[selectedKeys[i]];
-    const randomName = `${NAMES[Math.floor(Math.random() * NAMES.length)]} #${Math.floor(Math.random() * 90 + 10)}`;
-
-    await db.presidentCandidate.create({
-      data: {
-        name: randomName,
-        avatar: doc.avatar,
-        doctrine: doc.code,
-        doctrineTitle: doc.title,
-        manifesto: doc.manifesto,
-        votesCount: 0
-      }
-    });
-  }
-}
-
-// Підбиття підсумків 24-годинних Виборів
-async function processElectionResults(gov: any) {
-  const topCandidate = await db.presidentCandidate.findFirst({
-    orderBy: { votesCount: 'desc' }
-  });
-
-  const nextEndsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-
-  if (topCandidate && topCandidate.votesCount > 0) {
-    const doc = DOCTRINES[topCandidate.doctrine] || DOCTRINES.TECHNOCRAT;
-    await db.government.update({
-      where: { id: "singleton" },
-      data: {
-        presidentName: topCandidate.name,
-        presidentAvatar: topCandidate.avatar,
-        doctrine: topCandidate.doctrine,
-        doctrineTitle: doc.title,
-        manifesto: doc.manifesto,
-        approvalRating: Math.round(50 + Math.random() * 35),
-        electionEndsAt: nextEndsAt
-      }
-    });
-
-    await generatePresidentialDecree({
-      presidentName: topCandidate.name,
-      doctrine: topCandidate.doctrine
-    });
-  } else {
-    const candidates = await db.presidentCandidate.findMany();
-    if (candidates.length > 0) {
-      const winner = candidates[Math.floor(Math.random() * candidates.length)];
-      const doc = DOCTRINES[winner.doctrine] || DOCTRINES.TECHNOCRAT;
+async function processPhaseTransition(gov: any, now: Date) {
+  switch (gov.electionPhase) {
+    case "REGISTRATION":
+      await generateCandidates();
       await db.government.update({
         where: { id: "singleton" },
         data: {
-          presidentName: winner.name,
-          presidentAvatar: winner.avatar,
-          doctrine: winner.doctrine,
+          electionPhase: "CAMPAIGNING",
+          electionEndsAt: new Date(now.getTime() + 24 * 3600 * 1000)
+        }
+      });
+      break;
+    case "CAMPAIGNING":
+      await db.government.update({
+        where: { id: "singleton" },
+        data: {
+          electionPhase: "VOTING",
+          electionEndsAt: new Date(now.getTime() + 24 * 3600 * 1000)
+        }
+      });
+      break;
+    case "VOTING":
+    case "RUNOFF":
+      await processElectionResults(gov);
+      break;
+    case "GOVERNING":
+    default:
+      await db.government.update({
+        where: { id: "singleton" },
+        data: {
+          electionPhase: "REGISTRATION",
+          electionEndsAt: new Date(now.getTime() + 12 * 3600 * 1000)
+        }
+      });
+      await db.presidentCandidate.deleteMany();
+      break;
+  }
+}
+
+export async function processElectionResults(gov: any) {
+  const now = new Date();
+  const activeUsersCount = await db.user.count({
+    where: { lastLoginAt: { gt: new Date(now.getTime() - 7 * 24 * 3600 * 1000) } }
+  });
+
+  const candidates = await db.presidentCandidate.findMany({
+    where: { isEliminated: false },
+    orderBy: { votesCount: 'desc' }
+  });
+
+  if (candidates.length === 0) {
+    await db.government.update({
+      where: { id: "singleton" },
+      data: {
+        electionPhase: "REGISTRATION",
+        electionEndsAt: new Date(now.getTime() + 12 * 3600 * 1000)
+      }
+    });
+    return;
+  }
+
+  const totalVotes = candidates.reduce((sum: number, c: any) => sum + (c.votesCount || 0), 0);
+  const turnout = activeUsersCount > 0 ? totalVotes / activeUsersCount : 0;
+
+  let topCandidate = candidates[0];
+  let secondCandidate = candidates.length > 1 ? candidates[1] : null;
+
+  if (gov.electionPhase === "VOTING") {
+    if (turnout >= 0.3 || activeUsersCount === 0) {
+      if (topCandidate && (topCandidate.votesCount > totalVotes / 2 || !secondCandidate)) {
+        await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+      } else if (topCandidate && secondCandidate) {
+        // RUNOFF
+        await db.government.update({
+          where: { id: "singleton" },
+          data: {
+            electionPhase: "RUNOFF",
+            electionEndsAt: new Date(now.getTime() + 12 * 3600 * 1000)
+          }
+        });
+        
+        await db.presidentCandidate.updateMany({
+          where: { id: { notIn: [topCandidate.id, secondCandidate.id] } },
+          data: { isEliminated: true }
+        });
+        
+        await db.presidentCandidate.updateMany({
+          where: { id: { in: [topCandidate.id, secondCandidate.id] } },
+          data: { votesCount: 0 } // reset votes
+        });
+        await db.presidentVote.deleteMany();
+      } else {
+        await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+      }
+    } else {
+      // low turnout, AI or top candidate wins automatically
+      await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+    }
+  } else if (gov.electionPhase === "RUNOFF") {
+     await installPresident(topCandidate, candidates, totalVotes, gov.electionPhase);
+  }
+}
+
+async function installPresident(winner: any, allCandidates: any[], totalVotes: number, phase: string) {
+  const now = new Date();
+  const doc = DOCTRINES[winner.doctrine] || DOCTRINES.TECHNOCRAT;
+  
+  await db.government.update({
+    where: { id: "singleton" },
+    data: {
+      presidentName: winner.name,
+      presidentAvatar: winner.avatar,
+      doctrine: winner.doctrine,
+      doctrineTitle: doc.title,
+      manifesto: doc.manifesto,
+      approvalRating: 50.0,
+      electionPhase: "GOVERNING",
+      electionEndsAt: new Date(now.getTime() + 72 * 3600 * 1000),
+      presidentIsAI: winner.isAI || (winner.userId === null),
+      presidentUserId: winner.userId || null,
+      lastPresidentActivity: now
+    }
+  });
+
+  let totalCampaignFund = 0;
+  let confiscatedDeposits = 0;
+  for (const c of allCandidates) {
+    totalCampaignFund += (c.campaignFund || 0);
+    if (!c.isAI && c.userId) {
+      if (totalVotes > 0 && (c.votesCount / totalVotes) >= 0.1) {
+        await db.user.update({
+          where: { id: c.userId },
+          data: { dirtBalance: { increment: 10000 } }
+        });
+      } else {
+        confiscatedDeposits += 10000;
+      }
+    }
+  }
+
+  if (totalCampaignFund > 0 || confiscatedDeposits > 0) {
+    await db.stateBudget.update({
+      where: { id: "singleton" },
+      data: { treasury: { increment: totalCampaignFund + confiscatedDeposits } }
+    });
+  }
+
+  await db.electionHistory.create({
+    data: {
+      winnerName: winner.name,
+      winnerAvatar: winner.avatar,
+      doctrine: winner.doctrine,
+      votesReceived: winner.votesCount || 0,
+      totalVotes: totalVotes,
+      isAI: winner.isAI || (winner.userId === null),
+      endedAt: now,
+      phase: phase
+    }
+  });
+
+  await db.presidentVote.deleteMany();
+  await generatePresidentialDecree({
+    presidentName: winner.name,
+    doctrine: winner.doctrine
+  });
+}
+
+export async function generateCandidates() {
+  const playerCandidatesCount = await db.presidentCandidate.count({
+    where: { isAI: false, isEliminated: false }
+  });
+
+  if (playerCandidatesCount < 2) {
+    const aiCount = 4 - playerCandidatesCount;
+    const keys = Object.keys(DOCTRINES);
+    const shuffledKeys = keys.sort(() => 0.5 - Math.random());
+    
+    for (let i = 0; i < aiCount; i++) {
+      const doc = DOCTRINES[shuffledKeys[i % keys.length]];
+      const randomName = `${NAMES[Math.floor(Math.random() * NAMES.length)]} #${Math.floor(Math.random() * 90 + 10)}`;
+
+      await db.presidentCandidate.create({
+        data: {
+          name: randomName,
+          avatar: doc.avatar,
+          doctrine: doc.code,
           doctrineTitle: doc.title,
           manifesto: doc.manifesto,
-          approvalRating: 60.0,
-          electionEndsAt: nextEndsAt
+          votesCount: 0,
+          isAI: true,
+          isEliminated: false,
+          campaignFund: 0
         }
       });
     }
   }
-
-  await db.presidentVote.deleteMany();
-  await generateCandidates();
 }
 
-// Генерація Указу Президента залежно від ідеології
+export async function tickPresidentAutonomousActions(gov: any) {
+  try {
+    const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
+    if (!budget) return;
+
+    const now = Date.now();
+    let isInactivePlayer = false;
+    
+    if (!gov.presidentIsAI && gov.lastPresidentActivity) {
+      const hoursSinceActive = (now - new Date(gov.lastPresidentActivity).getTime()) / 3600000;
+      if (hoursSinceActive > 24) {
+        await processAutoImpeachment(gov);
+        return;
+      } else if (hoursSinceActive > 6) {
+        isInactivePlayer = true;
+      }
+    }
+
+    if (!gov.presidentIsAI && !isInactivePlayer) {
+      return;
+    }
+
+    const titlePrefix = isInactivePlayer ? "[АВТОПІЛОТ] " : "";
+
+    const lastAction = await db.presidentActionLog.findFirst({
+      orderBy: { createdAt: 'desc' }
+    });
+
+    const FIFTEEN_MIN = 15 * 60 * 1000;
+    const shouldTakeAction = !lastAction || (now - new Date(lastAction.createdAt).getTime()) > FIFTEEN_MIN;
+
+    if (shouldTakeAction && budget.treasury >= 10000) {
+      const docCode = gov.doctrine || "TECHNOCRAT";
+      const ALLOC_AMT = 10000;
+
+      if (docCode === "TECHNOCRAT") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { treasury: { decrement: ALLOC_AMT }, miningFund: { increment: ALLOC_AMT }, dirtMiningTax: 1.0 }
+        });
+        await logAction(`${titlePrefix}ШІ-Президент (${gov.presidentName}): Інвестиція 10,000 Dirt у розбудову шахт`, `Президент-Технократ спрямував 10,000 Dirt у Фонд Майнінгу.`, "BUDGET_ALLOCATION", ALLOC_AMT);
+      } else if (docCode === "HAWK") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { treasury: { decrement: ALLOC_AMT }, defenseFund: { increment: ALLOC_AMT }, dirtMiningTax: 4.0 }
+        });
+        await logAction(`${titlePrefix}ШІ-Президент (${gov.presidentName}): Підсилення Фонду Оборони на 10,000 Dirt`, `Президент-Яструб ввів 4.0% військовий збір.`, "BUDGET_ALLOCATION", ALLOC_AMT);
+      } else if (docCode === "POPULIST") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { treasury: { decrement: ALLOC_AMT }, socialFund: { increment: ALLOC_AMT } }
+        });
+        await logAction(`${titlePrefix}ШІ-Президент (${gov.presidentName}): Соціальна виплата 10,000 Dirt`, `Президент-Популіст спрямував кошти на допомогу.`, "BUDGET_ALLOCATION", ALLOC_AMT);
+      } else if (docCode === "LAISSEZ_FAIRE") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { p2pTradeTax: 0.5, forexTax: 1.0 }
+        });
+        await logAction(`${titlePrefix}ШІ-Президент (${gov.presidentName}): Ліквідація ринкових мит`, `Скасовано регуляторні бар'єри.`, "TAX_CHANGE", 0);
+      } else {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { treasury: { decrement: ALLOC_AMT }, reserveFund: { increment: ALLOC_AMT } }
+        });
+        await logAction(`${titlePrefix}ШІ-Президент (${gov.presidentName}): Зміцнення Резерву`, `Виділено 10,000 Dirt у резерв.`, "BUDGET_ALLOCATION", ALLOC_AMT);
+      }
+    }
+
+    await autonomousBuildingCheck(budget, titlePrefix);
+  } catch (e) {
+    console.error("[AutonomousPresident Error]", e);
+  }
+}
+
+async function logAction(title: string, desc: string, type: string, amount: number) {
+  await db.presidentActionLog.create({
+    data: { title, description: desc, actionType: type, amountSpent: amount }
+  });
+}
+
+async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string) {
+    const resources = await db.stateResource.findUnique({ where: { id: "singleton" } });
+    const COST = 25000;
+    const SAFETY_BUFFER = 10000;
+
+    if (currStateBudget && resources && currStateBudget.treasury >= (COST + SAFETY_BUFFER)) {
+      let neededType = null;
+      let reasonName = "";
+      let buildReasonDesc = "";
+
+      if (resources.foodStock < 500) { neededType = "FARM"; reasonName = "🌾 Біо-Ферма"; buildReasonDesc = "дефіцит харчування"; }
+      else if (resources.medStock < 100) { neededType = "MEDICAL_CENTER"; reasonName = "🏥 Медцентр"; buildReasonDesc = "дефіцит медикаментів"; }
+      else if (resources.toolStock < 150) { neededType = "WORKSHOP"; reasonName = "🛠️ Майстерня"; buildReasonDesc = "дефіцит інструментів"; }
+      else if (resources.gemStock < 300) { neededType = "MINE"; reasonName = "💎 Копальня"; buildReasonDesc = "дефіцит коштовностей"; }
+
+      if (!neededType) {
+        const allFacilities = await db.stateFacility.findMany({ include: { assignedWorms: true } });
+        const totalCapacity = allFacilities.reduce((sum: number, f: any) => sum + (f.capacity || 25), 0);
+        const totalEmployed = allFacilities.reduce((sum: number, f: any) => sum + f.assignedWorms.length, 0);
+        const totalActiveWorms = await db.worm.count({ where: { ownerId: { not: null } } });
+        const unemployedWorms = Math.max(0, totalActiveWorms - totalEmployed);
+        const isCapacityFull = totalCapacity === 0 || (totalEmployed / totalCapacity) >= 0.80;
+
+        if (unemployedWorms >= 3 || isCapacityFull) {
+          neededType = "FARM";
+          reasonName = "🌾 Біо-Ферма";
+          buildReasonDesc = `ризик безробіття`;
+        }
+      }
+
+      if (neededType) {
+        const currentCount = await db.stateFacility.count({ where: { type: neededType } });
+        await db.stateBudget.update({ where: { id: "singleton" }, data: { treasury: { decrement: COST } } });
+        await db.stateFacility.create({ data: { name: `${reasonName} №${currentCount + 1}`, type: neededType, capacity: 25, level: 1, outputRate: 150.0 } });
+        await logAction(`${titlePrefix}🏗️ Автономне Будівництво: ${reasonName}`, `Виділено 25,000 Dirt з Казни. Причина: ${buildReasonDesc}`, "INFRASTRUCTURE_BUILD", COST);
+      }
+    }
+}
+
+export async function calculateApprovalRating(gov: any) {
+  const now = new Date();
+  if (gov.lastApprovalUpdate && (now.getTime() - new Date(gov.lastApprovalUpdate).getTime()) < 5 * 60 * 1000) {
+    return;
+  }
+
+  const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
+  let economicFactor = 0;
+  let taxFactor = 0;
+  if (budget) {
+    if (budget.treasury > 100000) economicFactor = 15;
+    else if (budget.treasury > 50000) economicFactor = 5;
+    else if (budget.treasury < 10000) economicFactor = -15;
+
+    if (budget.dirtMiningTax > 10) taxFactor = -10;
+    else if (budget.dirtMiningTax > 5) taxFactor = -5;
+  }
+
+  const facilitiesCount = await db.stateFacility.count();
+  let infraFactor = facilitiesCount >= 10 ? 10 : (facilitiesCount === 0 ? -10 : 0);
+
+  const totalRatings = await db.presidentActionLog.aggregate({
+    _sum: { supportVotesCount: true, condemnVotesCount: true }
+  });
+  const sup = totalRatings._sum.supportVotesCount || 0;
+  const con = totalRatings._sum.condemnVotesCount || 0;
+  let civilFactor = 0;
+  if (sup + con > 0) {
+    const supPct = sup / (sup + con);
+    civilFactor = supPct >= 0.7 ? 15 : (supPct <= 0.3 ? -15 : 0);
+  }
+
+  let newRating = 50 + economicFactor + taxFactor + infraFactor + civilFactor + 5;
+  newRating = Math.max(5, Math.min(95, newRating));
+
+  const currentRating = gov.approvalRating || 50;
+  if (newRating > currentRating + 3) newRating = currentRating + 3;
+  if (newRating < currentRating - 3) newRating = currentRating - 3;
+
+  await db.government.update({
+    where: { id: "singleton" },
+    data: { 
+      approvalRating: newRating,
+      lastApprovalUpdate: now
+    }
+  });
+}
+
+export async function processImpeachment(gov: any) {
+  if (!gov.impeachmentActive) return;
+  const now = new Date();
+  if (gov.impeachmentEndsAt && gov.impeachmentEndsAt < now) {
+    const activeUsersCount = await db.user.count({
+      where: { lastLoginAt: { gt: new Date(now.getTime() - 7 * 24 * 3600 * 1000) } }
+    });
+    const forVotes = await db.impeachmentVote.count({ where: { vote: "FOR" } });
+    
+    if (activeUsersCount > 0 && (forVotes / activeUsersCount) >= 0.4) {
+      await processAutoImpeachment(gov);
+    } else {
+      await db.government.update({
+        where: { id: "singleton" },
+        data: { impeachmentActive: false }
+      });
+      await logAction("✅ ІМПІЧМЕНТ ПРОВАЛЕНО", "Народу не вистачило голосів для усунення Президента.", "POLICY_CHANGE", 0);
+    }
+    await db.impeachmentVote.deleteMany();
+  }
+}
+
+async function processAutoImpeachment(gov: any) {
+  const now = new Date();
+  await db.government.update({
+    where: { id: "singleton" },
+    data: {
+      presidentName: "Тимчасовий Уряд",
+      presidentAvatar: "🏛️",
+      presidentIsAI: true,
+      presidentUserId: null,
+      electionPhase: "REGISTRATION",
+      electionEndsAt: new Date(now.getTime() + 48 * 3600 * 1000)
+    }
+  });
+
+  if (gov.presidentUserId) {
+    await db.user.update({
+      where: { id: gov.presidentUserId },
+      data: { isBannedFromElections: true }
+    });
+  }
+
+  await logAction("🚨 АВТОІМПІЧМЕНТ ПРЕЗИДЕНТА", "Президент був усунений з посади! Оголошено дострокові вибори.", "POLICY_CHANGE", 0);
+}
+
+export async function processParliamentSeats() {
+  const coalitions = await db.coalition.findMany();
+  await db.parliamentSeat.deleteMany();
+  
+  let largestCoalitionId = null;
+  let maxMembers = 0;
+
+  for (const c of coalitions) {
+    const memCount = await db.user.count({ where: { coalitionId: c.id } });
+    let seats = 0;
+    if (memCount >= 31) seats = 4;
+    else if (memCount >= 16) seats = 3;
+    else if (memCount >= 6) seats = 2;
+    else if (memCount >= 1) seats = 1;
+
+    if (seats > 0) {
+      await db.parliamentSeat.create({
+        data: {
+          coalitionId: c.id,
+          coalitionName: c.name,
+          seatsCount: seats,
+          isSpeaker: false
+        }
+      });
+      if (memCount > maxMembers) {
+        maxMembers = memCount;
+        largestCoalitionId = c.id;
+      }
+    }
+  }
+
+  if (largestCoalitionId) {
+    await db.parliamentSeat.updateMany({
+      where: { coalitionId: largestCoalitionId },
+      data: { isSpeaker: true }
+    });
+  }
+}
+
+export async function processParliamentBills() {
+  const now = new Date();
+  const expiredBills = await db.parliamentBill.findMany({
+    where: { status: "VOTING", expiresAt: { lt: now } }
+  });
+
+  for (const bill of expiredBills) {
+    let status = bill.votesFor > bill.votesAgainst ? "APPROVED" : "REJECTED";
+    
+    if (bill.isVetoed) {
+      const totalVotes = bill.votesFor + bill.votesAgainst;
+      if (totalVotes > 0 && bill.votesFor / totalVotes >= 0.66) {
+        status = "APPROVED";
+      } else {
+        status = "REJECTED";
+      }
+    }
+
+    await db.parliamentBill.update({
+      where: { id: bill.id },
+      data: { status }
+    });
+
+    if (status === "APPROVED") {
+      if (bill.effectType === "TAX_CHANGE") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { dirtMiningTax: bill.effectValue }
+        });
+      }
+    }
+  }
+}
+
+export async function processPetitions() {
+  const now = new Date();
+  const petitions = await db.petition.findMany({
+    where: { status: "ACTIVE" }
+  });
+
+  for (const p of petitions) {
+    const sigCount = await db.petitionSignature.count({ where: { petitionId: p.id } });
+    if (sigCount >= p.signaturesNeeded) {
+      await db.petition.update({
+        where: { id: p.id },
+        data: { status: "DELIVERED", deliveredAt: now }
+      });
+    } else if (p.expiresAt < now) {
+      await db.petition.update({
+        where: { id: p.id },
+        data: { status: "REJECTED" }
+      });
+    }
+  }
+
+  const delivered = await db.petition.findMany({
+    where: { status: "DELIVERED" }
+  });
+
+  for (const p of delivered) {
+    if (p.deliveredAt) {
+      const hoursSince = (now.getTime() - new Date(p.deliveredAt).getTime()) / 3600000;
+      if (hoursSince > 12 && !p.presidentResponded) {
+        const gov = await db.government.findUnique({ where: { id: "singleton" } });
+        if (gov) {
+          await db.government.update({
+            where: { id: "singleton" },
+            data: { approvalRating: Math.max(5, gov.approvalRating - 5) }
+          });
+        }
+        await db.petition.update({
+          where: { id: p.id },
+          data: { status: "IGNORED" }
+        });
+      }
+    }
+  }
+}
+
+export async function applyDecreeEffects() {
+  const now = new Date();
+  await db.presidentialDecree.updateMany({
+    where: { isActive: true, expiresAt: { lt: now } },
+    data: { isActive: false }
+  });
+
+  const decrees = await db.presidentialDecree.findMany({
+    where: { isActive: true, isVetoed: false }
+  });
+
+  for (const d of decrees) {
+    if (!d.effectsApplied) {
+      if (d.effectType === "MINING_TAX") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { dirtMiningTax: d.effectValue }
+        });
+      }
+      await db.presidentialDecree.update({
+        where: { id: d.id },
+        data: { effectsApplied: true }
+      });
+    }
+  }
+}
+
+export async function checkDecreeVetoStatus(decreeId: string) {
+  const parliamentSeats = await db.parliamentSeat.aggregate({
+    _sum: { seatsCount: true }
+  });
+  const totalSeats = parliamentSeats._sum.seatsCount || 0;
+  
+  let vetoPercentage = 0;
+  
+  if (totalSeats > 0) {
+    const userVotes = await db.decreeVote.findMany({ where: { decreeId, voteType: "VETO" }, include: { user: true } });
+    let vetoSeats = 0;
+    const votedCoalitions = new Set();
+    for(const v of userVotes) {
+       if (v.user?.coalitionId && !votedCoalitions.has(v.user.coalitionId)) {
+          votedCoalitions.add(v.user.coalitionId);
+          const seat = await db.parliamentSeat.findFirst({ where: { coalitionId: v.user.coalitionId }});
+          if (seat) vetoSeats += seat.seatsCount;
+       }
+    }
+    vetoPercentage = (vetoSeats / totalSeats) * 100;
+  } else {
+    const now = new Date();
+    const activeUsersCount = await db.user.count({
+      where: { lastLoginAt: { gt: new Date(now.getTime() - 7 * 24 * 3600 * 1000) } }
+    });
+    const vetoVotes = await db.decreeVote.count({ where: { decreeId, voteType: "VETO" } });
+    vetoPercentage = activeUsersCount > 0 ? (vetoVotes / activeUsersCount) * 100 : 0;
+  }
+
+  const threshold = totalSeats > 0 ? 60.0 : 40.0;
+
+  if (vetoPercentage >= threshold) {
+    const decree = await db.presidentialDecree.findUnique({ where: { id: decreeId } });
+    if (decree && !decree.isVetoed) {
+      if (decree.effectType === "MINING_TAX") {
+        await db.stateBudget.update({
+          where: { id: "singleton" },
+          data: { dirtMiningTax: 2.0 }
+        });
+        await logAction(`🛑 ВЕТО: Податок скасовано!`, `Указ про податок ${decree.effectValue}% ветовано. Повернуто до 2.0%!`, "POLICY_CHANGE", 0);
+      }
+      await db.presidentialDecree.update({
+        where: { id: decreeId },
+        data: { isVetoed: true, isActive: false }
+      });
+    }
+    return { vetoed: true, percentage: vetoPercentage };
+  }
+  return { vetoed: false, percentage: vetoPercentage };
+}
+
 async function generatePresidentialDecree(gov: any) {
   const doc = DOCTRINES[gov.doctrine] || DOCTRINES.TECHNOCRAT;
-  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000); // Діє 12 годин
+  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
 
   const decreeTitles: Record<string, { title: string; desc: string }> = {
     TECHNOCRAT: { title: "📜 Указ №101: Технократична Інноваційна Субсидія", desc: "Підвищує хешрейт усіх бійців на +15% за рахунок державної субсидії на обладнання." },
@@ -235,46 +766,11 @@ async function generatePresidentialDecree(gov: any) {
       doctrine: gov.doctrine,
       effectType: doc.effectType,
       effectValue: doc.effectValue,
-      expiresAt
+      expiresAt,
+      isActive: true,
+      effectsApplied: false
     }
   });
-}
-
-// Розрахунок Демократичного ВЕТО (якщо більше 50% проголосували ПРОТИ указу)
-export async function checkDecreeVetoStatus(decreeId: string) {
-  const totalUsers = await db.user.count();
-  const vetoVotes = await db.decreeVote.count({
-    where: { decreeId, voteType: "VETO" }
-  });
-
-  const vetoPercentage = totalUsers > 0 ? (vetoVotes / totalUsers) * 100 : 0;
-
-  if (vetoPercentage >= 50.0) {
-    const decree = await db.presidentialDecree.findUnique({ where: { id: decreeId } });
-    if (decree && !decree.isVetoed) {
-      if (decree.effectType === "MINING_TAX") {
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: { dirtMiningTax: 2.0, p2pTradeTax: 1.5 }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `🛑 Демократичне ВЕТО Громадян: Податок скасовано!`,
-            description: `Громадяни ветували Указ про підвищення податку до ${decree.effectValue}%. Податок видобутку повернено до базових 2.0%!`,
-            actionType: "POLICY_CHANGE",
-            amountSpent: 0
-          }
-        });
-      }
-      await db.presidentialDecree.update({
-        where: { id: decreeId },
-        data: { isVetoed: true }
-      });
-    }
-    return { vetoed: true, percentage: vetoPercentage };
-  }
-
-  return { vetoed: false, percentage: vetoPercentage };
 }
 
 export async function ensureStateBudget() {
@@ -326,335 +822,6 @@ export async function ensureStateProjects() {
         }
       ]
     });
-  }
-}
-
-// 🤖 АВТОНОМНИЙ ДВИГУН РІШЕНЬ ШІ-ПРЕЗИДЕНТА
-export async function tickPresidentAutonomousActions(gov: any) {
-  try {
-    const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
-    if (!budget) return;
-
-    // Перевіряємо чи ШІ-Президент робив дію протягом останніх 15 хвилин
-    const lastAction = await db.presidentActionLog.findFirst({
-      orderBy: { createdAt: 'desc' }
-    });
-
-    const FIFTEEN_MIN = 15 * 60 * 1000;
-    const shouldTakeAction = !lastAction || (Date.now() - new Date(lastAction.createdAt).getTime()) > FIFTEEN_MIN;
-
-    if (shouldTakeAction && budget.treasury >= 10000) {
-      const docCode = gov.doctrine || "TECHNOCRAT";
-      const ALLOC_AMT = 10000;
-
-      if (docCode === "TECHNOCRAT") {
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: {
-            treasury: { decrement: ALLOC_AMT },
-            miningFund: { increment: ALLOC_AMT },
-            dirtMiningTax: 1.0
-          }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `🤖 ШІ-Президент (${gov.presidentName}): Інвестиція 10,000 Dirt у розбудову шахт`,
-            description: `Президент-Технократ самостійно ухвалив рішення спрямувати 10,000 Dirt у Фонд Майнінгу та знизив податок на видобуток до 1.0%.`,
-            actionType: "BUDGET_ALLOCATION",
-            amountSpent: ALLOC_AMT
-          }
-        });
-      } else if (docCode === "HAWK") {
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: {
-            treasury: { decrement: ALLOC_AMT },
-            defenseFund: { increment: ALLOC_AMT },
-            dirtMiningTax: 4.0
-          }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `🦅 ШІ-Президент (${gov.presidentName}): Підсилення Фонду Оборони на 10,000 Dirt`,
-            description: `Президент-Яструб самостійно ухвалив рішення зміцнити кордони та ввів 4.0% військовий збір з майнінгу.`,
-            actionType: "BUDGET_ALLOCATION",
-            amountSpent: ALLOC_AMT
-          }
-        });
-      } else if (docCode === "POPULIST") {
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: {
-            treasury: { decrement: ALLOC_AMT },
-            socialFund: { increment: ALLOC_AMT }
-          }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `📢 ШІ-Президент (${gov.presidentName}): Соціальна виплата 10,000 Dirt у Фонд Допомоги`,
-            description: `Президент-Популіст спрямував кошторис у Соціальний Фонд для підтримки громадян та новачків.`,
-            actionType: "BUDGET_ALLOCATION",
-            amountSpent: ALLOC_AMT
-          }
-        });
-      } else if (docCode === "LAISSEZ_FAIRE") {
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: {
-            p2pTradeTax: 0.5,
-            forexTax: 1.0
-          }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `🗽 ШІ-Президент (${gov.presidentName}): Ліквідація ринкових мит`,
-            description: `Президент-Лібертаріанець скасував регуляторні бар'єри: P2P мито 0.5%, FOREX мито 1.0%.`,
-            actionType: "TAX_CHANGE"
-          }
-        });
-      } else {
-        await db.stateBudget.update({
-          where: { id: "singleton" },
-          data: {
-            treasury: { decrement: ALLOC_AMT },
-            reserveFund: { increment: ALLOC_AMT }
-          }
-        });
-        await db.presidentActionLog.create({
-          data: {
-            title: `🏛️ ШІ-Президент (${gov.presidentName}): Зміцнення Страхового Резерву Країни`,
-            description: `Президент виділив 10,000 Dirt для поповнення Страхового Гарантійного Резерву.`,
-            actionType: "BUDGET_ALLOCATION",
-            amountSpent: ALLOC_AMT
-          }
-        });
-      }
-    }
-
-    // 🏗️ ШІ-ПРЕЗИДЕНТ АНАЛІЗУЄ ДЕФІЦИТИ ТА БЕЗРОБІТТЯ (АВТОНОМНЕ БУДІВНИЦТВО 25,000 Dirt)
-    const currStateBudget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
-    const resources = await db.stateResource.findUnique({ where: { id: "singleton" } });
-    const COST = 25000;
-    const SAFETY_BUFFER = 10000; // Резерв для сплати закордонної оренди приміщень
-
-    if (currStateBudget && resources && currStateBudget.treasury >= (COST + SAFETY_BUFFER)) {
-      let neededType: "FARM" | "MINE" | "WORKSHOP" | "MEDICAL_CENTER" | null = null;
-      let reasonName = "";
-      let buildReasonDesc = "";
-
-      // 1. Перевірка 🛑 Дефіциту Товарів
-      if (resources.foodStock < 500) {
-        neededType = "FARM";
-        reasonName = "🌾 Біо-Ферма";
-        buildReasonDesc = "зауважив дефіцит Біо-харчування на ринку";
-      } else if (resources.medStock < 100) {
-        neededType = "MEDICAL_CENTER";
-        reasonName = "🏥 Медцентр";
-        buildReasonDesc = "зауважив дефіцит Медикаментів у країні";
-      } else if (resources.toolStock < 150) {
-        neededType = "WORKSHOP";
-        reasonName = "🛠️ Майстерня";
-        buildReasonDesc = "зауважив дефіцит Інструментів для видобутку";
-      } else if (resources.gemStock < 300) {
-        neededType = "MINE";
-        reasonName = "💎 Копальня";
-        buildReasonDesc = "зауважив дефіцит Драгоцінностей на ринку";
-      }
-
-      // 2. Якщо дефіциту немає — перевірка 💼 БЕЗРОБІТТЯ (дефіцит вакансій)
-      if (!neededType) {
-        const allFacilities = await db.stateFacility.findMany({ include: { assignedWorms: true } });
-        const totalCapacity = allFacilities.reduce((sum: number, f: any) => sum + (f.capacity || 25), 0);
-        const totalEmployed = allFacilities.reduce((sum: number, f: any) => sum + f.assignedWorms.length, 0);
-        const totalActiveWorms = await db.worm.count({ where: { ownerId: { not: null } } });
-        const unemployedWorms = Math.max(0, totalActiveWorms - totalEmployed);
-
-        const isCapacityFull = totalCapacity === 0 || (totalEmployed / totalCapacity) >= 0.80;
-
-        if (unemployedWorms >= 3 || isCapacityFull) {
-          neededType = "FARM";
-          reasonName = "🌾 Біо-Ферма";
-          buildReasonDesc = `виявив ризик безробіття (заповненість місць: ${Math.round((totalEmployed / Math.max(1, totalCapacity)) * 100)}%, непрацевлаштовано: ${unemployedWorms} черв'яків)`;
-        }
-      }
-
-      if (neededType) {
-        const currentCount = await db.stateFacility.count({ where: { type: neededType } });
-        await db.$transaction([
-          db.stateBudget.update({
-            where: { id: "singleton" },
-            data: { treasury: { decrement: COST } }
-          }),
-          db.stateFacility.create({
-            data: {
-              name: `${reasonName} №${currentCount + 1}`,
-              type: neededType,
-              capacity: 25,
-              level: 1,
-              outputRate: 150.0
-            }
-          }),
-          db.presidentActionLog.create({
-            data: {
-              title: `🏗️ Автономне Будівництво ШІ-Президентом: ${reasonName}`,
-              description: `ШІ-Президент ${buildReasonDesc} та виділив 25,000 Dirt з Казни на побудову нових робочих місць.`,
-              actionType: "INFRASTRUCTURE_BUILD",
-              amountSpent: COST
-            }
-          })
-        ]);
-      }
-    }
-
-    // 📉 🎛️ ДИНАМІЧНЕ АВТОНОМНЕ РЕГУЛЮВАННЯ ПОДАТКІВ ШІ-ПРЕЗИДЕНТОМ (ПОКРИТТЯ ДЕФІЦИТУ ДО БАЛАНСУ)
-    const currentBudgetCheck = await db.stateBudget.findUnique({ where: { id: "singleton" } });
-    const currentGov = await db.government.findUnique({ where: { id: "singleton" } });
-
-    if (currentBudgetCheck && currentGov) {
-      const activeFacCount = await db.stateFacility.count();
-      const rentOutflow = activeFacCount * 50;
-
-      // Підрахунок оподатковуваної бази
-      const empWorms = await db.worm.findMany({
-        where: { facilityId: { not: null }, ownerId: { not: null } },
-        include: { equipment: true }
-      });
-
-      let taxableBaseGross = 0;
-      for (const w of empWorms) {
-        const gross = (w.hashRate + (w.equipment?.bonusRate || 0)) * 0.9;
-        const wage = gross * (((w as any).wagePercent ?? 20.0) / 100);
-        taxableBaseGross += (gross - wage);
-      }
-
-      const curTaxRate = currentBudgetCheck.dirtMiningTax; // e.g. 3.5
-      const estTaxRevenue = (taxableBaseGross * curTaxRate) / 100;
-
-      // 🚨 ДЕФІЦИТ: Якщо Казна < 15,000 Dirt або Податки не покривають Оренду (підвищуємо до повного покриття, макс 15%)
-      if ((currentBudgetCheck.treasury < 15000 || estTaxRevenue < rentOutflow) && curTaxRate < 15.0) {
-        // Обчислюємо точну необхідну ставку для перекриття оренди + 10% запасу
-        let requiredTaxRate = taxableBaseGross > 0
-          ? Math.ceil(((rentOutflow * 1.1) / taxableBaseGross) * 100 * 10) / 10
-          : curTaxRate + 1.0;
-        
-        let targetTax = Math.min(15.0, Math.max(curTaxRate + 0.5, requiredTaxRate));
-        targetTax = Math.round(targetTax * 10) / 10;
-
-        if (targetTax > curTaxRate) {
-          const newTradeTax = Math.min(10.0, Math.round((targetTax * 0.7) * 10) / 10);
-          await db.stateBudget.update({
-            where: { id: "singleton" },
-            data: { dirtMiningTax: targetTax, p2pTradeTax: newTradeTax }
-          });
-          
-          const decreeDesc = `Оскільки оренда споруд (${rentOutflow} Dirt/хв) перевищує податки (+${Math.round(estTaxRevenue)} Dirt/хв), ШІ-Президент вимушено підвищив податок видобутку з ${curTaxRate}% до ${targetTax}% для перекриття дефіциту.`;
-
-          // Створюємо офіційний ДЕКРЕТ, який громадяни можуть ВЕТУВАТИ!
-          await db.presidentialDecree.create({
-            data: {
-              title: `📜 Указ ШІ-Президента: Антикризове підвищення податку до ${targetTax}%`,
-              description: decreeDesc,
-              doctrine: currentGov.doctrine || "TECHNOCRAT",
-              effectType: "MINING_TAX",
-              effectValue: targetTax,
-              expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000)
-            }
-          });
-
-          await db.presidentActionLog.create({
-            data: {
-              title: `📜 Указ ШІ-Президента: Антикризове підвищення податку до ${targetTax}%`,
-              description: decreeDesc,
-              actionType: "POLICY_CHANGE",
-              amountSpent: 0
-            }
-          });
-        }
-
-        // 🗑️ ЛІКВІДАЦІЯ ЗБИТКОВИХ ПОРОЖНІХ СПОРУД ПРИ ДЕФІЦИТІ
-        // Якщо Казна в мінусі/дефіциті — закриваємо споруду без робітників, щоб зрізати 50 Dirt/хв оренди!
-        const emptyFacility = await db.stateFacility.findFirst({
-          where: { assignedWorms: { none: {} } },
-          orderBy: { createdAt: "desc" }
-        });
-
-        if (emptyFacility) {
-          await db.stateFacility.delete({ where: { id: emptyFacility.id } });
-          await db.presidentActionLog.create({
-            data: {
-              title: `🗑️ Ликвідація збиткового об'єкта: ${emptyFacility.name}`,
-              description: `Через бюджетний дефіцит ШІ-Президент закрив споруду '${emptyFacility.name}' без робітників, вивільнивши -50 Dirt/хв закордонної оренди!`,
-              actionType: "INFRASTRUCTURE_BUILD",
-              amountSpent: 0
-            }
-          });
-        }
-      }
-      // 🟢 ПРОФІЦИТ: Якщо Казна > 60,000 Dirt ТА податки перевищують оренду — знижуємо для стимулювання
-      else if (currentBudgetCheck.treasury > 60000 && estTaxRevenue > (rentOutflow * 1.3) && curTaxRate > 2.0) {
-        const targetTax = Math.max(2.0, Math.round((curTaxRate - 0.5) * 10) / 10);
-        if (targetTax < curTaxRate) {
-          const newTradeTax = Math.max(1.5, Math.round((targetTax * 0.7) * 10) / 10);
-          await db.stateBudget.update({
-            where: { id: "singleton" },
-            data: { dirtMiningTax: targetTax, p2pTradeTax: newTradeTax }
-          });
-          await db.presidentActionLog.create({
-            data: {
-              title: `📜 Указ ШІ-Президента: Зниження податкового навантаження до ${targetTax}%`,
-              description: `Завдяки профіциту Казни (${Math.round(currentBudgetCheck.treasury)} Dirt) ШІ-Президент знизив податок з ${curTaxRate}% до ${targetTax}% для підтримки робітників.`,
-              actionType: "POLICY_CHANGE",
-              amountSpent: 0
-            }
-          });
-        }
-      }
-
-      if (currentBudgetCheck.treasury < 10000) {
-        const penalizedRating = Math.max(10, currentGov.approvalRating - 3);
-        await db.government.update({
-          where: { id: "singleton" },
-          data: { approvalRating: penalizedRating }
-        });
-      }
-
-      // 😡 НАРОДНЕ НЕВДОВОЛЕННЯ ВИСОКИМИ ПОДАТКАМИ (> 3.0%)
-      if (curTaxRate > 3.0) {
-        const excessTax = curTaxRate - 3.0;
-        const taxPenalty = Math.round(excessTax * 2); // -2% рейтингу довіри за кожен +1% високого податку
-        if (taxPenalty > 0) {
-          const updatedGov = await db.government.findUnique({ where: { id: "singleton" } });
-          if (updatedGov) {
-            const penalizedRating = Math.max(10, updatedGov.approvalRating - taxPenalty);
-            await db.government.update({
-              where: { id: "singleton" },
-              data: { approvalRating: penalizedRating }
-            });
-          }
-        }
-      }
-    }
-
-    // Динамічний перерахунок рейтингу схвалення на основі оцінок гравців 👍 vs 👎
-    const totalRatings = await db.presidentActionLog.aggregate({
-      _sum: {
-        supportVotesCount: true,
-        condemnVotesCount: true
-      }
-    });
-
-    const sup = totalRatings._sum.supportVotesCount || 0;
-    const con = totalRatings._sum.condemnVotesCount || 0;
-
-    if (sup + con > 0 && currentGov) {
-      const calculatedRating = Math.min(95, Math.max(10, Math.round((sup / (sup + con)) * 100)));
-      await db.government.update({
-        where: { id: "singleton" },
-        data: { approvalRating: calculatedRating }
-      });
-    }
-  } catch (e) {
-    console.error("[AutonomousPresident Error]", e);
   }
 }
 
