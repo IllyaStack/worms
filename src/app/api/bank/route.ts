@@ -32,7 +32,8 @@ export async function GET() {
     const banks = await prisma.bank.findMany({
       include: {
         owner: { select: { username: true } },
-        loans: { select: { id: true } }
+        loans: { select: { id: true } },
+        wormLoans: { select: { id: true } }
       },
       orderBy: { createdAt: 'asc' }
     });

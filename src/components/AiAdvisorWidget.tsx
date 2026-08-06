@@ -63,7 +63,7 @@ export default function AiAdvisorWidget() {
   ];
 
   return (
-    <div style={{ position: "fixed", bottom: "20px", right: "20px", zIndex: 9999 }}>
+    <div style={{ position: "fixed", bottom: "20px", right: "20px", zIndex: 99 }}>
       {/* Кнопка відкриття чату ШІ */}
       {!isOpen && (
         <button

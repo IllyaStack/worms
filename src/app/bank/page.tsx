@@ -540,7 +540,12 @@ export default function BankPage() {
               {/* Заснувати банк */}
               {session && (
                 <div className="glass-panel" style={{ padding: "2rem", border: "1px dashed var(--primary)" }}>
-                  <h3 style={{ margin: "0 0 1rem" }}>🏗️ Заснувати Власний Банк</h3>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem", marginBottom: "1rem" }}>
+                    <h3 style={{ margin: 0 }}>🏗️ Заснувати Власний Банк</h3>
+                    <a href="/bank-management" className="btn btn-secondary" style={{ textDecoration: "none", padding: "6px 12px", fontSize: "0.85rem", border: "1px solid var(--primary)", color: "var(--primary)" }}>
+                      ⚙️ Керування моїм банком
+                    </a>
+                  </div>
                   <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginBottom: "1.5rem" }}>
                     Вартість ліцензії: <b>50,000 Dirt</b> + початковий резерв. Ваш банк зможе видавати кредити та отримувати відсотки.
                   </p>
