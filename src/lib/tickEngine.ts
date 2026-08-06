@@ -175,18 +175,27 @@ export async function executeTickIfNeeded() {
     // ── РЕАЛЬНА МАКРОЕКОНОМІЧНА ФОРМУЛА ПЛАВАЮЧОГО КУРСУ (PPP + M2) ──────
     const baseGdp = Math.max(100000, totalSupplyRate * 120 + 50000);
     const m2Ratio = m2MoneySupply / baseGdp;
-    const moneySupplyImpact = (m2Ratio - 1.0) * 1.5;
+    // Використовуємо логарифм для згладжування масштабної гіперінфляції
+    const moneySupplyImpact = Math.log10(Math.max(1.0, m2Ratio)) * 2.5;
 
     const keyRateDiff = ((cb?.keyRate || 5.0) - 5.0) * 0.4;
 
     const marketNoiseUsd = (Math.random() * 2.0) - 1.0;
     const marketNoiseEur = (Math.random() * 2.0) - 0.95;
 
-    const usdDelta = marketNoiseUsd + moneySupplyImpact - keyRateDiff;
-    const eurDelta = marketNoiseEur + moneySupplyImpact * 1.05 - keyRateDiff * 0.9;
+    const rawUsdDelta = marketNoiseUsd + moneySupplyImpact - keyRateDiff;
+    const rawEurDelta = marketNoiseEur + moneySupplyImpact * 1.05 - keyRateDiff * 0.9;
 
-    currentUsd = Math.round(Math.min(85.0, Math.max(25.0, currentUsd + usdDelta)) * 100) / 100;
-    currentEur = Math.round(Math.min(90.0, Math.max(26.0, currentEur + eurDelta)) * 100) / 100;
+    // Обмежуємо максимальний стрибок за 1 тік, щоб курс не стрибав миттєво в стелю
+    const maxJumpUsd = Math.max(3.0, currentUsd * 0.05);
+    const maxJumpEur = Math.max(3.0, currentEur * 0.05);
+
+    const clampedUsdDelta = Math.min(maxJumpUsd, Math.max(-maxJumpUsd, rawUsdDelta));
+    const clampedEurDelta = Math.min(maxJumpEur, Math.max(-maxJumpEur, rawEurDelta));
+
+    // Прибираємо жорсткий ліміт в 85/90, дозволяючи реальну інфляцію, але з обмеженням знизу
+    currentUsd = Math.round(Math.max(10.0, currentUsd + clampedUsdDelta) * 100) / 100;
+    currentEur = Math.round(Math.max(11.0, currentEur + clampedEurDelta) * 100) / 100;
 
     const rawInflation = prevUsdRate > 0 ? ((currentUsd - prevUsdRate) / prevUsdRate) * 100 : 0;
     const smoothedInflation = state ? state.inflationRate * 0.7 + rawInflation * 0.3 : 0;
