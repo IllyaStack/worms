@@ -40,42 +40,48 @@ export async function POST(req: Request) {
     const { wormId, wagePercent, facilityId, action } = body;
 
     if (action === "AUTO_WAGE") {
-      const myWorms = await prisma.worm.findMany({ where: { ownerId: userId } });
-      for (const w of myWorms) {
-        const expectedWage = w.rarity === "COMMON" ? 3.0 : w.rarity === "RARE" ? 6.0 : w.rarity === "EPIC" ? 12.0 : w.rarity === "LEGENDARY" ? 25.0 : 50.0;
-        const equipBonus = 0; // Для спрощення беремо тільки базовий. Точніше можна з equipment, але для масовості достатньо приблизно
-        // Знайдемо відсоток, щоб actualWage >= expectedWage
-        // actualWage = hashRate * (wagePercent / 100)
-        // wagePercent = (expectedWage / hashRate) * 100
-        const requiredPercent = Math.ceil((expectedWage / Math.max(1, w.hashRate)) * 100);
-        const finalPercent = Math.min(75, Math.max(5, requiredPercent));
-        await prisma.worm.update({
-          where: { id: w.id },
-          data: { wagePercent: finalPercent }
+      try {
+        const myWorms = await prisma.worm.findMany({ where: { ownerId: userId } });
+        const updates = myWorms.map(w => {
+          const expectedWage = w.rarity === "COMMON" ? 3.0 : w.rarity === "RARE" ? 6.0 : w.rarity === "EPIC" ? 12.0 : w.rarity === "LEGENDARY" ? 25.0 : 50.0;
+          const requiredPercent = Math.ceil((expectedWage / Math.max(1, w.hashRate || 1)) * 100);
+          const finalPercent = Math.min(75, Math.max(5, requiredPercent || 5));
+          return prisma.worm.update({
+            where: { id: w.id },
+            data: { wagePercent: finalPercent }
+          });
         });
+        await Promise.all(updates);
+        return NextResponse.json({ message: "Усім черв'якам встановлено мінімально необхідну зарплату!" });
+      } catch (e: any) {
+        return NextResponse.json({ message: `Помилка AUTO_WAGE: ${e.message}` }, { status: 500 });
       }
-      return NextResponse.json({ message: "Усім черв'якам встановлено мінімально необхідну зарплату!" });
     }
 
     if (action === "AUTO_ASSIGN") {
-      const unemployedWorms = await prisma.worm.findMany({ where: { ownerId: userId, facilityId: null } });
-      if (unemployedWorms.length === 0) return NextResponse.json({ message: "У вас немає безробітних черв'яків!" });
+      try {
+        const unemployedWorms = await prisma.worm.findMany({ where: { ownerId: userId, facilityId: null } });
+        if (unemployedWorms.length === 0) return NextResponse.json({ message: "У вас немає безробітних черв'яків!" });
 
-      const stateFacilities = await (prisma as any).stateFacility.findMany({
-        include: { assignedWorms: true }
-      });
+        const stateFacilities = await (prisma as any).stateFacility.findMany({
+          include: { assignedWorms: true }
+        });
 
-      let assignedCount = 0;
-      for (const worm of unemployedWorms) {
-        // Знайти споруду з вільним місцем
-        const fac = stateFacilities.find((f: any) => f.assignedWorms.length < f.capacity);
-        if (fac) {
-          await prisma.worm.update({ where: { id: worm.id }, data: { facilityId: fac.id } });
-          fac.assignedWorms.push(worm);
-          assignedCount++;
+        let assignedCount = 0;
+        const updates = [];
+        for (const worm of unemployedWorms) {
+          const fac = stateFacilities.find((f: any) => f.assignedWorms.length < f.capacity);
+          if (fac) {
+            updates.push(prisma.worm.update({ where: { id: worm.id }, data: { facilityId: fac.id } }));
+            fac.assignedWorms.push(worm);
+            assignedCount++;
+          }
         }
+        await Promise.all(updates);
+        return NextResponse.json({ message: `Успішно влаштовано ${assignedCount} черв'яків!` });
+      } catch (e: any) {
+        return NextResponse.json({ message: `Помилка AUTO_ASSIGN: ${e.message}` }, { status: 500 });
       }
-      return NextResponse.json({ message: `Успішно влаштовано ${assignedCount} черв'яків!` });
     }
 
     const worm = await prisma.worm.findUnique({ where: { id: wormId } });
@@ -126,6 +132,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ message: "Невідома дія" }, { status: 400 });
   } catch (error: any) {
-    return NextResponse.json({ message: error.message || "Помилка оновлення" }, { status: 500 });
+    return NextResponse.json({ message: error.message || error.toString() || "Помилка оновлення" }, { status: 500 });
   }
 }
