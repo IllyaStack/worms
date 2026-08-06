@@ -481,10 +481,10 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
 
         if (isCapacityFull) {
           const counts = {
-            FARM: allFacilities.filter(f => f.type === "FARM").length,
-            MEDICAL_CENTER: allFacilities.filter(f => f.type === "MEDICAL_CENTER").length,
-            WORKSHOP: allFacilities.filter(f => f.type === "WORKSHOP").length,
-            MINE: allFacilities.filter(f => f.type === "MINE").length,
+            FARM: allFacilities.filter((f: any) => f.type === "FARM").length,
+            MEDICAL_CENTER: allFacilities.filter((f: any) => f.type === "MEDICAL_CENTER").length,
+            WORKSHOP: allFacilities.filter((f: any) => f.type === "WORKSHOP").length,
+            MINE: allFacilities.filter((f: any) => f.type === "MINE").length,
           };
           const minType = Object.entries(counts).sort((a,b) => a[1] - b[1])[0][0];
 
