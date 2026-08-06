@@ -266,7 +266,16 @@ input:focus {
   }
 }
 
-/* 📱 Повна Мобільна Адаптація для всіх пристроїв */
+@media (max-width: 768px) {
+  .navbar {
+    padding: 0.5rem !important;
+  }
+  .navbar > div:last-child {
+    width: 100%;
+    margin-top: 0.5rem;
+    justify-content: space-between;
+  }
+}
 @media (max-width: 768px) {
   html, body {
     overflow-x: hidden;
