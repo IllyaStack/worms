@@ -363,90 +363,81 @@ export async function executeTickIfNeeded() {
       if (activeWormsCount === 0) continue; // 0 робітників = 0 продуктивності!
 
       const facHashSum = fac.assignedWorms.reduce((acc: number, w: any) => acc + w.hashRate, 0);
-      if (fac.type === "FARM") addFood += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 250) * 10) / 10));
-      else if (fac.type === "MINE") addGems += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 400) * 10) / 10));
-      else if (fac.type === "WORKSHOP") addTools += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 500) * 10) / 10));
-      else if (fac.type === "MEDICAL_CENTER") addMeds += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 600) * 10) / 10));
+      if (fac.type === "FARM") addFood += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 500) * 10) / 10));
+      else if (fac.type === "MINE") addGems += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 800) * 10) / 10));
+      else if (fac.type === "WORKSHOP") addTools += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 1000) * 10) / 10));
+      else if (fac.type === "MEDICAL_CENTER") addMeds += Math.min(fac.outputRate, Math.max(1, Math.round((facHashSum / 1200) * 10) / 10));
     }
 
     const stateRes = await (prisma as any).stateResource.findUnique({ where: { id: "singleton" } });
+    
+    let estimatedFoodConsumption = 0;
+    let estimatedMedConsumption = 0;
+    let estimatedToolConsumption = 0;
+    let estimatedGemConsumption = 0;
+    
+    let curFoodPrice = 10;
+    let curMedPrice = 15;
+    
+    let MAX_STOCK = 100000;
+    
     if (stateRes) {
-      const hungryWormsCount = await prisma.worm.count({ where: { hunger: { lt: 70 } } });
-      const woundedWormsCount = await prisma.worm.count({ where: { hp: { lt: 60 } } });
+      const totalWormsCount = await prisma.worm.count();
       const toolUserWormsCount = await prisma.worm.count({ where: { facilityId: { not: null }, equipmentId: { not: null } } });
       const activeWorkshopCount = facilities.filter((f: any) => f.type === "WORKSHOP" && f.assignedWorms.length > 0).length;
 
-      // Нормалізуємо споживання
-      const foodConsumption = hungryWormsCount;
-      const gemConsumption = activeWorkshopCount * 10;
-      const toolConsumption = toolUserWormsCount;
-      const medConsumption = woundedWormsCount;
+      // Нормалізуємо споживання (оцінка для формування цін)
+      // Черв'як втрачає 15 голоду за тік. 1 їжа відновлює 50. Отже ~0.3 їжі на черв'яка за тік
+      estimatedFoodConsumption = Math.round(totalWormsCount * 0.3); 
+      estimatedGemConsumption = activeWorkshopCount * 10;
+      estimatedToolConsumption = toolUserWormsCount;
+      // Оцінка ліків: ~10% черв'яків потребують лікування
+      estimatedMedConsumption = Math.round(totalWormsCount * 0.1); 
 
-      // Оновлюємо запаси: додаємо виробництво, віднімаємо споживання.
-      // Динамічний ліміт запасів: 100,000 база + 250,000 за кожен склад
       const warehousesCount = facilities.filter((f: any) => f.type === "WAREHOUSE").length;
-      const MAX_STOCK = 100000 + (warehousesCount * 250000);
-      const newFoodStock = Math.min(MAX_STOCK, Math.max(0, stateRes.foodStock + addFood - foodConsumption));
-      const newGemStock = Math.min(MAX_STOCK, Math.max(0, stateRes.gemStock + addGems - gemConsumption));
-      const newToolStock = Math.min(MAX_STOCK, Math.max(0, stateRes.toolStock + addTools - toolConsumption));
-      const newMedStock = Math.min(MAX_STOCK, Math.max(0, stateRes.medStock + addMeds - medConsumption));
+      MAX_STOCK = 100000 + (warehousesCount * 250000);
+      
+      const virtualFoodStock = Math.min(MAX_STOCK, Math.max(0, stateRes.foodStock + addFood - estimatedFoodConsumption));
+      const virtualGemStock = Math.min(MAX_STOCK, Math.max(0, stateRes.gemStock + addGems - estimatedGemConsumption));
+      const virtualToolStock = Math.min(MAX_STOCK, Math.max(0, stateRes.toolStock + addTools - estimatedToolConsumption));
+      const virtualMedStock = Math.min(MAX_STOCK, Math.max(0, stateRes.medStock + addMeds - estimatedMedConsumption));
 
-
-
-      // ── ГНУЧКА ЕЛАСТИЧНА ФОРМУЛА ЦІНОУТВОРЕННЯ (Попит, Пропозиція, Запаси & Інфляція) ──
+      // ── ГНУЧКА ЕЛАСТИЧНА ФОРМУЛА ЦІНОУТВОРЕННЯ ──
       const inflationMult = 1 + Math.max(0, smoothedInflation / 100);
 
-      // 🌾 1. Біо-харчування (Базова ціна: 10, Цільовий запас: 500)
-      const foodScarcity = Math.pow(500 / Math.max(10, newFoodStock), 0.65);
-      const foodFlowRatio = Math.pow(1 + Math.max(0, hungryWormsCount - addFood) / Math.max(1, addFood + 5), 0.5);
-      const newFoodPrice = Math.min(80, Math.max(5, Math.round(10 * foodScarcity * foodFlowRatio * inflationMult * 10) / 10));
+      const foodScarcity = Math.pow(500 / Math.max(10, virtualFoodStock), 0.65);
+      const foodFlowRatio = Math.pow(1 + Math.max(0, estimatedFoodConsumption - addFood) / Math.max(1, addFood + 5), 0.5);
+      curFoodPrice = Math.min(80, Math.max(5, Math.round(10 * foodScarcity * foodFlowRatio * inflationMult * 10) / 10));
 
-      // 💎 2. Котові Драгоцінності (Базова ціна: 25, Цільовий запас: 300)
-      const gemScarcity = Math.pow(300 / Math.max(10, newGemStock), 0.65);
-      const gemFlowRatio = Math.pow(1 + Math.max(0, (activeWorkshopCount * 10) - addGems) / Math.max(1, addGems + 5), 0.5);
+      const gemScarcity = Math.pow(300 / Math.max(10, virtualGemStock), 0.65);
+      const gemFlowRatio = Math.pow(1 + Math.max(0, estimatedGemConsumption - addGems) / Math.max(1, addGems + 5), 0.5);
       const newGemPrice = Math.min(150, Math.max(10, Math.round(25 * gemScarcity * gemFlowRatio * inflationMult * 10) / 10));
 
-      // 🛠️ 3. Інструментарій (Базова ціна: 30, Цільовий запас: 200)
-      const toolScarcity = Math.pow(200 / Math.max(10, newToolStock), 0.65);
-      const toolFlowRatio = Math.pow(1 + Math.max(0, toolUserWormsCount - addTools) / Math.max(1, addTools + 5), 0.5);
+      const toolScarcity = Math.pow(200 / Math.max(10, virtualToolStock), 0.65);
+      const toolFlowRatio = Math.pow(1 + Math.max(0, estimatedToolConsumption - addTools) / Math.max(1, addTools + 5), 0.5);
       const newToolPrice = Math.min(180, Math.max(12, Math.round(30 * toolScarcity * toolFlowRatio * inflationMult * 10) / 10));
 
-      // 💊 4. Медикаменти (Базова ціна: 15, Цільовий запас: 200)
-      const medScarcity = Math.pow(200 / Math.max(10, newMedStock), 0.65);
-      const medFlowRatio = Math.pow(1 + Math.max(0, woundedWormsCount - addMeds) / Math.max(1, addMeds + 5), 0.5);
-      const newMedPrice = Math.min(120, Math.max(8, Math.round(15 * medScarcity * medFlowRatio * inflationMult * 10) / 10));
+      const medScarcity = Math.pow(200 / Math.max(10, virtualMedStock), 0.65);
+      const medFlowRatio = Math.pow(1 + Math.max(0, estimatedMedConsumption - addMeds) / Math.max(1, addMeds + 5), 0.5);
+      curMedPrice = Math.min(120, Math.max(8, Math.round(15 * medScarcity * medFlowRatio * inflationMult * 10) / 10));
 
+      // Оновлюємо ціни глобально ОДРАЗУ, щоб черв'яки бачили нові ціни
       await (prisma as any).stateResource.update({
         where: { id: "singleton" },
         data: {
-          foodStock: newFoodStock,
-          gemStock: newGemStock,
-          toolStock: newToolStock,
-          medStock: newMedStock,
-          foodPrice: newFoodPrice,
+          foodPrice: curFoodPrice,
           gemPrice: newGemPrice,
           toolPrice: newToolPrice,
-          medPrice: newMedPrice
+          medPrice: curMedPrice
         }
       });
-
-      await (prisma as any).resourceHistory.create({
-        data: {
-          foodStock: newFoodStock,
-          foodProduction: addFood,
-          foodConsumption: foodConsumption,
-          gemStock: newGemStock,
-          gemProduction: addGems,
-          gemConsumption: gemConsumption,
-          toolStock: newToolStock,
-          toolProduction: addTools,
-          toolConsumption: toolConsumption,
-          medStock: newMedStock,
-          medProduction: addMeds,
-          medConsumption: medConsumption
-        }
-      }).catch(() => {});
     }
+
+    let actualFoodConsumed = 0;
+    let actualMedsConsumed = 0;
+    let actualToolsConsumed = estimatedToolConsumption;
+    let actualGemsConsumed = estimatedGemConsumption;
+    let treasuryDelta = 0;
 
     // ── РЕГЕНЕРАЦІЯ ХП ТА НАРАХУВАННЯ DIRT ГРАВЦЯМ ЗА ПРАЦЕВЛАШТОВАНИХ ЧЕРВ'ЯКІВ ──
     // ── 🏢 УТРИМАННЯ ДЕРЖАВНИХ СПОРУД (50 Dirt/хв для звичайних, 500 Dirt/хв для Складів) ──
@@ -542,33 +533,28 @@ export async function executeTickIfNeeded() {
           newSatisfaction = Math.max(10.0, newSatisfaction - 3.0);
         }
 
-        let newHunger = Math.max(0, ((worm as any).hunger ?? 100.0) - 5.0);
+        let newHunger = Math.max(0, ((worm as any).hunger ?? 100.0) - 15.0);
         let wormDirtWallet = ((worm as any).dirtWallet ?? 50.0) + wormWage;
 
         // Автономна купівля харчування черв'яком (з декретом FOOD_SUBSIDY держава покриває 50%)
-        const curFoodPrice = stateRes?.foodPrice || 10;
         const foodPriceForWorm = hasFoodSubsidy ? Math.round(curFoodPrice * 0.5 * 100) / 100 : curFoodPrice;
         const foodSubsidyAmount = hasFoodSubsidy ? curFoodPrice - foodPriceForWorm : 0;
-        if (newHunger < 70 && wormDirtWallet >= foodPriceForWorm && (stateRes?.foodStock || 0) >= 1) {
+        const availableFood = (stateRes?.foodStock || 0) + addFood - actualFoodConsumed;
+        if (newHunger < 70 && wormDirtWallet >= foodPriceForWorm && availableFood >= 1) {
           wormDirtWallet -= foodPriceForWorm;
-          newHunger = Math.min(100, newHunger + 35);
-          await (prisma as any).stateResource.update({ where: { id: "singleton" }, data: { foodStock: { decrement: 1 } } }).catch(() => {});
-          // Вся ціна їжі йде в казну (черв'як платить 50% + держава 50%)
-          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: foodPriceForWorm } } }).catch(() => {});
-          if (foodSubsidyAmount > 0) {
-            // Держава покриває субсидію з казни (treasury не зростає на цю частку)
-            await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { decrement: foodSubsidyAmount } } }).catch(() => {});
-          }
+          newHunger = Math.min(100, newHunger + 50);
+          actualFoodConsumed += 1;
+          treasuryDelta += (foodPriceForWorm - foodSubsidyAmount);
         }
 
         // Автономне лікування
-        const curMedPrice = stateRes?.medPrice || 15;
         let finalHp = updatedHp;
-        if (updatedHp < 60 && wormDirtWallet >= curMedPrice && (stateRes?.medStock || 0) >= 1) {
+        const availableMeds = (stateRes?.medStock || 0) + addMeds - actualMedsConsumed;
+        if (updatedHp < 60 && wormDirtWallet >= curMedPrice && availableMeds >= 1) {
           wormDirtWallet -= curMedPrice;
-          finalHp = Math.min(worm.maxHp || 100, updatedHp + 35);
-          await (prisma as any).stateResource.update({ where: { id: "singleton" }, data: { medStock: { decrement: 1 } } }).catch(() => {});
-          await (prisma as any).stateBudget.update({ where: { id: "singleton" }, data: { treasury: { increment: curMedPrice } } }).catch(() => {});
+          finalHp = Math.min(worm.maxHp || 100, updatedHp + 50);
+          actualMedsConsumed += 1;
+          treasuryDelta += curMedPrice;
         }
 
         // Погашення кредиту черв'яком у банк
@@ -638,6 +624,48 @@ export async function executeTickIfNeeded() {
           data: { balance: { increment: netProfit } }
         });
       }
+    }
+    
+    // Оновлюємо глобальні запаси і бюджет ОДНИМ запитом після обробки всіх черв'яків
+    if (stateRes) {
+      const finalFoodStock = Math.min(MAX_STOCK, Math.max(0, stateRes.foodStock + addFood - actualFoodConsumed));
+      const finalGemStock = Math.min(MAX_STOCK, Math.max(0, stateRes.gemStock + addGems - actualGemsConsumed));
+      const finalToolStock = Math.min(MAX_STOCK, Math.max(0, stateRes.toolStock + addTools - actualToolsConsumed));
+      const finalMedStock = Math.min(MAX_STOCK, Math.max(0, stateRes.medStock + addMeds - actualMedsConsumed));
+
+      await (prisma as any).stateResource.update({
+        where: { id: "singleton" },
+        data: {
+          foodStock: finalFoodStock,
+          gemStock: finalGemStock,
+          toolStock: finalToolStock,
+          medStock: finalMedStock
+        }
+      });
+
+      await (prisma as any).resourceHistory.create({
+        data: {
+          foodStock: finalFoodStock,
+          foodProduction: addFood,
+          foodConsumption: actualFoodConsumed,
+          gemStock: finalGemStock,
+          gemProduction: addGems,
+          gemConsumption: actualGemsConsumed,
+          toolStock: finalToolStock,
+          toolProduction: addTools,
+          toolConsumption: actualToolsConsumed,
+          medStock: finalMedStock,
+          medProduction: addMeds,
+          medConsumption: actualMedsConsumed
+        }
+      }).catch(() => {});
+    }
+
+    if (treasuryDelta !== 0) {
+      await (prisma as any).stateBudget.update({
+        where: { id: "singleton" },
+        data: { treasury: { increment: treasuryDelta } }
+      }).catch(() => {});
     }
 
   } catch (e) {

@@ -119,20 +119,19 @@ export async function GET() {
     for (const fac of stateFacilities) {
       const facSum = fac.assignedWorms.reduce((sum: number, w: any) => sum + (w.hashRate || 0), 0);
       if (fac.assignedWorms.length > 0) {
-        if (fac.type === "FARM") foodProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 250) * 10) / 10));
-        else if (fac.type === "MINE") gemProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 400) * 10) / 10));
-        else if (fac.type === "WORKSHOP") toolProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 500) * 10) / 10));
-        else if (fac.type === "MEDICAL_CENTER") medProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 600) * 10) / 10));
+        if (fac.type === "FARM") foodProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 500) * 10) / 10));
+        else if (fac.type === "MINE") gemProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 800) * 10) / 10));
+        else if (fac.type === "WORKSHOP") toolProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 1000) * 10) / 10));
+        else if (fac.type === "MEDICAL_CENTER") medProduction += Math.min(fac.outputRate, Math.max(1, Math.round((facSum / 1200) * 10) / 10));
       }
     }
 
-    const hungryWormsCount = await db.worm.count({ where: { hunger: { lt: 70 } } });
-    const woundedWormsCount = await db.worm.count({ where: { hp: { lt: 60 } } });
+    const totalWormsCount = await db.worm.count();
     const toolUserWormsCount = await db.worm.count({ where: { facilityId: { not: null }, equipmentId: { not: null } } });
     const activeWorkshopCount = stateFacilities.filter((f: any) => f.type === "WORKSHOP" && f.assignedWorms.length > 0).length;
 
-    const foodConsumption = hungryWormsCount;
-    const medConsumption = woundedWormsCount;
+    const foodConsumption = Math.round(totalWormsCount * 0.3); 
+    const medConsumption = Math.round(totalWormsCount * 0.1);
     const toolConsumption = toolUserWormsCount;
     const gemConsumption = activeWorkshopCount * 10;
 
