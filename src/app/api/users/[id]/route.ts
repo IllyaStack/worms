@@ -118,6 +118,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         creditRatingCategory,
         isBanned,
         bannedUntil: user.bannedUntil,
+        lastLoginAt: user.lastLoginAt,
         coalition: user.coalition,
         coalitionRole: user.coalitionRole
       },

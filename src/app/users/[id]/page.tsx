@@ -76,6 +76,9 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
             <p style={{ margin: "8px 0 0", color: "#475569", fontSize: "0.95rem", fontWeight: "600" }}>
               📊 **Кредитний Скоринг:** <span style={{ color: "#0070ff", fontWeight: "900" }}>{u.creditScore}</span> ({u.creditRatingCategory})
             </p>
+            <p style={{ margin: "4px 0 0", color: "#64748b", fontSize: "0.85rem" }}>
+              🕒 {u.lastLoginAt ? `Був(ла) у мережі: ${new Date(u.lastLoginAt).toLocaleString("uk-UA")}` : "Давно не заходив(ла)"}
+            </p>
           </div>
         </div>
 
