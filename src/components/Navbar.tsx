@@ -162,7 +162,7 @@ export default function Navbar() {
         <Link href="/" className="nav-link" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center' }}>
           WORM-PLACE
           <span style={{ fontSize: '0.65rem', background: 'linear-gradient(90deg, #10b981, #0284c7)', color: '#fff', padding: '3px 8px', borderRadius: '8px', marginLeft: '6px', fontWeight: 'bold', letterSpacing: '0.5px' }}>
-            Патч 7.5
+            Патч 7.6
           </span>
         </Link>
         <span style={{ fontSize: '0.8rem', background: 'rgba(255,255,255,0.06)', padding: '5px 12px', borderRadius: '14px', color: 'var(--primary)', border: '1px solid var(--border)' }}>
