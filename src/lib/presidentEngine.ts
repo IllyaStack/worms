@@ -359,6 +359,9 @@ export async function tickPresidentAutonomousActions(gov: any) {
       }
     }
 
+    // ALWAYS run autonomous building check because players can no longer build manually
+    await autonomousBuildingCheck(budget, "");
+
     if (!gov.presidentIsAI && !isInactivePlayer) {
       return;
     }
@@ -409,7 +412,7 @@ export async function tickPresidentAutonomousActions(gov: any) {
       }
     }
 
-    await autonomousBuildingCheck(budget, titlePrefix);
+    // (autonomousBuildingCheck was moved to the top of this function)
   } catch (e) {
     console.error("[AutonomousPresident Error]", e);
   }
@@ -525,9 +528,6 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
 
 export async function calculateApprovalRating(gov: any) {
   const now = new Date();
-  if (gov.lastApprovalUpdate && (now.getTime() - new Date(gov.lastApprovalUpdate).getTime()) < 5 * 60 * 1000) {
-    return;
-  }
 
   const budget = await db.stateBudget.findUnique({ where: { id: "singleton" } });
   let economicFactor = 0;
@@ -565,8 +565,7 @@ export async function calculateApprovalRating(gov: any) {
   await db.government.update({
     where: { id: "singleton" },
     data: { 
-      approvalRating: newRating,
-      lastApprovalUpdate: now
+      approvalRating: newRating
     }
   });
 }
@@ -636,8 +635,7 @@ export async function processParliamentSeats() {
       await db.parliamentSeat.create({
         data: {
           coalitionId: c.id,
-          coalitionName: c.name,
-          seatsCount: seats,
+          seatCount: seats,
           isSpeaker: false
         }
       });
