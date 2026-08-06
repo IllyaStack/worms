@@ -119,6 +119,11 @@ export async function POST(req: Request) {
       return NextResponse.json(updated);
     }
 
+    if (action === "KILL") {
+      await prisma.worm.delete({ where: { id: wormId } });
+      return NextResponse.json({ message: "Черв'яка вбито ☠️" });
+    }
+
     return NextResponse.json({ message: "Невідома дія" }, { status: 400 });
   } catch (error: any) {
     return NextResponse.json({ message: error.message || "Помилка оновлення" }, { status: 500 });

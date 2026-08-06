@@ -149,6 +149,21 @@ export default function Inventory() {
     } catch (e) {}
   };
 
+  const handleKillWorm = async (wormId: string) => {
+    try {
+      const res = await fetch('/api/worms/my', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wormId, action: "KILL" })
+      });
+      const data = await res.json();
+      alert(data.message);
+      if (res.ok) fetchData();
+    } catch (e) {
+      alert("Не вдалося вбити черв'яка");
+    }
+  };
+
   const handleAutoAssign = async () => {
     try {
       const res = await fetch('/api/worms/my', {
@@ -504,6 +519,7 @@ export default function Inventory() {
                 onAction={() => handleToggleSell(worm)}
                 onWageChange={handleWageChange}
                 onAssignFacility={handleAssignFacility}
+                onKill={handleKillWorm}
                 actionText={worm.isForSale ? "Зняти з продажу" : "Продати на P2P"}
                 foodPrice={foodPrice}
                 hasFoodSubsidy={hasFoodSubsidy}

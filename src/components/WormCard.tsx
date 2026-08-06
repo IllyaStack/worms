@@ -31,6 +31,7 @@ interface WormCardProps {
   onAction?: (wormId: string) => void;
   onWageChange?: (wormId: string, newWagePercent: number) => void;
   onAssignFacility?: (wormId: string, facilityId: string | null) => void;
+  onKill?: (wormId: string) => void;
   actionText?: string;
   isActionLoading?: boolean;
   foodPrice?: number;
@@ -57,7 +58,7 @@ const RarityLabels: Record<Rarity, string> = {
   CHARLIE_KIRKA: "Чарлі Кирка ⛏️",
 };
 
-export default function WormCard({ worm, facilities, onAction, onWageChange, onAssignFacility, actionText, isActionLoading, foodPrice = 5, hasFoodSubsidy = false }: WormCardProps) {
+export default function WormCard({ worm, facilities, onAction, onWageChange, onAssignFacility, onKill, actionText, isActionLoading, foodPrice = 5, hasFoodSubsidy = false }: WormCardProps) {
   const avatarColor = '#' + worm.id.slice(0, 6);
   const level = worm.level || 1;
   const xp = worm.xp || 0;
@@ -95,20 +96,33 @@ export default function WormCard({ worm, facilities, onAction, onWageChange, onA
         >
           {isCharlie ? '⛏️' : !worm.imageUrl && '🐛'}
         </div>
-        <div>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', color: RarityColors[worm.rarity] }}>
-            {worm.name}
-          </h3>
-          <div style={{ display: "flex", gap: "6px", alignItems: "center", marginTop: "2px" }}>
-            <span style={{ fontSize: '0.78rem', background: 'rgba(255,255,255,0.1)', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold' }}>
-              Lv. {level}
+        <div style={{ display: 'flex', flexGrow: 1, justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.2rem', color: RarityColors[worm.rarity] }}>
+              {worm.name}
+            </h3>
+            <span style={{ fontSize: '0.8rem', opacity: 0.8, color: 'var(--text-muted)' }}>
+              {RarityLabels[worm.rarity]} {worm.role ? `• ${worm.role}` : ''} | Рівень {level}
             </span>
-            {worm.role && (
-              <span style={{ fontSize: '0.75rem', color: '#00d4ff', fontWeight: 'bold' }}>
-                {worm.role}
-              </span>
-            )}
           </div>
+          {onKill && (
+            <button
+              onClick={() => {
+                if (window.confirm("Ви дійсно хочете вбити цього черв'яка? Це неможливо відмінити! ☠️")) {
+                  onKill(worm.id);
+                }
+              }}
+              style={{
+                background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '1.2rem',
+                padding: '4px', opacity: 0.6, transition: 'opacity 0.2s', alignSelf: 'flex-start'
+              }}
+              title="Вбити черв'яка"
+              onMouseOver={(e) => e.currentTarget.style.opacity = '1'}
+              onMouseOut={(e) => e.currentTarget.style.opacity = '0.6'}
+            >
+              💀
+            </button>
+          )}
         </div>
       </div>
 
