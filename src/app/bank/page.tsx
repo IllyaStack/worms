@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import WormCard from "@/components/WormCard";
 import WormLoader from "@/components/WormLoader";
+import Link from "next/link";
 
 const TABS = ["overview", "bonds", "banks", "loans", "economy", "reserve"] as const;
 type Tab = typeof TABS[number];
@@ -502,7 +503,14 @@ export default function BankPage() {
 
                         {/* Кнопка закриття (Лише для власника цього банку) */}
                         {b.ownerId === (session?.user as any)?.id && (
-                          <div style={{ marginTop: "1rem" }}>
+                          <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "8px" }}>
+                            <Link 
+                              href="/bank-management"
+                              className="btn"
+                              style={{ width: "100%", padding: "8px", fontSize: "0.85rem", background: "var(--primary)", color: "#fff", textDecoration: "none", textAlign: "center" }}
+                            >
+                              ⚙️ Керування моїм банком
+                            </Link>
                             <button
                               className="btn btn-secondary"
                               onClick={() => post({ action: "CLOSE_BANK", bankId: b.id })}
