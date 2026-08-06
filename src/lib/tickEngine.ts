@@ -371,15 +371,26 @@ export async function executeTickIfNeeded() {
 
     const stateRes = await (prisma as any).stateResource.findUnique({ where: { id: "singleton" } });
     if (stateRes) {
-      const newFoodStock = stateRes.foodStock + addFood;
-      const newGemStock = stateRes.gemStock + addGems;
-      const newToolStock = stateRes.toolStock + addTools;
-      const newMedStock = stateRes.medStock + addMeds;
-
       const hungryWormsCount = await prisma.worm.count({ where: { hunger: { lt: 70 } } });
       const woundedWormsCount = await prisma.worm.count({ where: { hp: { lt: 60 } } });
       const toolUserWormsCount = await prisma.worm.count({ where: { facilityId: { not: null }, equipmentId: { not: null } } });
       const activeWorkshopCount = facilities.filter((f: any) => f.type === "WORKSHOP" && f.assignedWorms.length > 0).length;
+
+      // Нормалізуємо споживання
+      const foodConsumption = hungryWormsCount;
+      const gemConsumption = activeWorkshopCount * 10;
+      const toolConsumption = toolUserWormsCount;
+      const medConsumption = woundedWormsCount;
+
+      // Оновлюємо запаси: додаємо виробництво, віднімаємо споживання.
+      // Жорсткий ліміт запасів: максимум 1,000,000 (захист від гіпер-перевиробництва багів)
+      const MAX_STOCK = 1000000;
+      const newFoodStock = Math.min(MAX_STOCK, Math.max(0, stateRes.foodStock + addFood - foodConsumption));
+      const newGemStock = Math.min(MAX_STOCK, Math.max(0, stateRes.gemStock + addGems - gemConsumption));
+      const newToolStock = Math.min(MAX_STOCK, Math.max(0, stateRes.toolStock + addTools - toolConsumption));
+      const newMedStock = Math.min(MAX_STOCK, Math.max(0, stateRes.medStock + addMeds - medConsumption));
+
+
 
       // ── ГНУЧКА ЕЛАСТИЧНА ФОРМУЛА ЦІНОУТВОРЕННЯ (Попит, Пропозиція, Запаси & Інфляція) ──
       const inflationMult = 1 + Math.max(0, smoothedInflation / 100);
@@ -422,16 +433,16 @@ export async function executeTickIfNeeded() {
         data: {
           foodStock: newFoodStock,
           foodProduction: addFood,
-          foodConsumption: hungryWormsCount,
+          foodConsumption: foodConsumption,
           gemStock: newGemStock,
           gemProduction: addGems,
-          gemConsumption: activeWorkshopCount * 10,
+          gemConsumption: gemConsumption,
           toolStock: newToolStock,
           toolProduction: addTools,
-          toolConsumption: toolUserWormsCount,
+          toolConsumption: toolConsumption,
           medStock: newMedStock,
           medProduction: addMeds,
-          medConsumption: woundedWormsCount
+          medConsumption: medConsumption
         }
       }).catch(() => {});
     }
