@@ -417,19 +417,19 @@ export async function executeTickIfNeeded() {
 
       const foodScarcity = Math.pow(TARGET_FOOD / Math.max(10, virtualFoodStock), 0.65);
       const foodFlowRatio = Math.pow(1 + Math.max(0, estimatedFoodConsumption - addFood) / Math.max(1, addFood + 5), 0.5);
-      curFoodPrice = Math.min(250, Math.max(5, Math.round(10 * foodScarcity * foodFlowRatio * inflationMult * purchasingPowerMult * 10) / 10));
+      curFoodPrice = Math.max(5, Math.round(10 * foodScarcity * foodFlowRatio * inflationMult * purchasingPowerMult * 10) / 10);
 
       const gemScarcity = Math.pow(TARGET_GEMS / Math.max(10, virtualGemStock), 0.65);
       const gemFlowRatio = Math.pow(1 + Math.max(0, estimatedGemConsumption - addGems) / Math.max(1, addGems + 5), 0.5);
-      const newGemPrice = Math.min(300, Math.max(10, Math.round(25 * gemScarcity * gemFlowRatio * inflationMult * purchasingPowerMult * 10) / 10));
+      const newGemPrice = Math.max(10, Math.round(25 * gemScarcity * gemFlowRatio * inflationMult * purchasingPowerMult * 10) / 10);
 
       const toolScarcity = Math.pow(TARGET_TOOLS / Math.max(10, virtualToolStock), 0.65);
       const toolFlowRatio = Math.pow(1 + Math.max(0, estimatedToolConsumption - addTools) / Math.max(1, addTools + 5), 0.5);
-      const newToolPrice = Math.min(400, Math.max(12, Math.round(30 * toolScarcity * toolFlowRatio * inflationMult * purchasingPowerMult * 10) / 10));
+      const newToolPrice = Math.max(12, Math.round(30 * toolScarcity * toolFlowRatio * inflationMult * purchasingPowerMult * 10) / 10);
 
       const medScarcity = Math.pow(TARGET_MEDS / Math.max(10, virtualMedStock), 0.65);
       const medFlowRatio = Math.pow(1 + Math.max(0, estimatedMedConsumption - addMeds) / Math.max(1, addMeds + 5), 0.5);
-      curMedPrice = Math.min(300, Math.max(8, Math.round(15 * medScarcity * medFlowRatio * inflationMult * purchasingPowerMult * 10) / 10));
+      curMedPrice = Math.max(8, Math.round(15 * medScarcity * medFlowRatio * inflationMult * purchasingPowerMult * 10) / 10);
 
       // Оновлюємо ціни глобально ОДРАЗУ, щоб черв'яки бачили нові ціни
       await (prisma as any).stateResource.update({
