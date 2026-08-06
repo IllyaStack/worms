@@ -53,7 +53,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     user.worms.forEach((w) => {
       if (w.facilityId !== null) {
         const eqBonus = w.equipment ? w.equipment.bonusRate : 0;
-        const gross = w.hashRate + eqBonus;
+        const gross = w.hashRate * (1 + eqBonus / 100);
         const wagePct = (w as any).wagePercent ?? 20.0;
         const wage = gross * (wagePct / 100);
         const tax = (gross - wage) * miningTaxRate;

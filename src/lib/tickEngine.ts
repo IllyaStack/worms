@@ -476,7 +476,7 @@ export async function executeTickIfNeeded() {
 
         if (isOperational && isEmployed) {
           const wormWagePercent = (worm as any).wagePercent ?? 20.0;
-          const grossWormProfit = (worm.hashRate + equipBonus) * amortizationFactor * coalitionMultiplier;
+          const grossWormProfit = worm.hashRate * (1 + equipBonus / 100) * amortizationFactor * coalitionMultiplier;
           wormWage = Math.round((grossWormProfit * (wormWagePercent / 100)) * 100) / 100;
 
           const taxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
@@ -502,7 +502,7 @@ export async function executeTickIfNeeded() {
         let newHashRate = worm.hashRate;
         if (newXp >= newLevel * 100) {
           newLevel += 1;
-          newHashRate = Math.round((worm.hashRate * 1.1) * 10) / 10;
+          newHashRate = Math.round((worm.hashRate + 2) * 10) / 10;
         }
 
         // Вимоги за рідкістю

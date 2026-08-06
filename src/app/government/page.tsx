@@ -36,6 +36,13 @@ export default function GovernmentPage() {
   const [tradeTax, setTradeTax] = useState(1.5);
   const [forexTax, setForexTax] = useState(3.0);
 
+  // Реєстрація кандидата
+  const [showRegModal, setShowRegModal] = useState(false);
+  const [candAvatar, setCandAvatar] = useState("👔");
+  const [candDoctrine, setCandDoctrine] = useState("POPULIST");
+  const [candDoctrineTitle, setCandDoctrineTitle] = useState("Народна Свобода");
+  const [candManifesto, setCandManifesto] = useState("Зробимо Worm-Place великим!");
+
   const fetchGovernmentData = async () => {
     try {
       const res = await fetch("/api/government");
@@ -660,7 +667,51 @@ export default function GovernmentPage() {
           {gov?.electionPhase === "REGISTRATION" && (
             <div className="glass-panel" style={{ padding: "1.5rem", textAlign: "center", border: "2px solid #16a34a" }}>
               <h4 style={{ margin: "0 0 10px" }}>Реєстрація Кандидатів Відкрита!</h4>
-              <button className="btn" onClick={() => handlePostAction({ action: "REGISTER_CANDIDATE" }, "REG_CAND")} style={{ background: "#16a34a", color: "#fff", fontWeight: "bold", padding: "10px 20px" }}>Балотуватися (10,000 Dirt)</button>
+              <button className="btn" onClick={() => setShowRegModal(true)} style={{ background: "#16a34a", color: "#fff", fontWeight: "bold", padding: "10px 20px" }}>Балотуватися (10,000 Dirt)</button>
+              
+              {showRegModal && (
+                <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, textAlign: "left" }}>
+                  <div className="glass-panel" style={{ background: "#fff", padding: "2rem", width: "400px", maxWidth: "90%", borderRadius: "16px", color: "#000" }}>
+                    <h3 style={{ margin: "0 0 1rem" }}>📝 Анкета Кандидата</h3>
+                    
+                    <div style={{ marginBottom: "1rem" }}>
+                      <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "bold" }}>Емодзі / Аватар:</label>
+                      <input className="input" value={candAvatar} onChange={e => setCandAvatar(e.target.value)} maxLength={5} placeholder="👔" />
+                    </div>
+                    
+                    <div style={{ marginBottom: "1rem" }}>
+                      <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "bold" }}>Ідеологія (Доктрина):</label>
+                      <select className="input" value={candDoctrine} onChange={e => setCandDoctrine(e.target.value)}>
+                        <option value="POPULIST">Популіст (Народна Підтримка)</option>
+                        <option value="TECHNOCRAT">Технократ (Оптимізація та Ефективність)</option>
+                        <option value="HAWK">Яструб (Військова Диктатура)</option>
+                        <option value="GREEN_ECO">Зелені (Екологія)</option>
+                        <option value="LAISSEZ_FAIRE">Вільний Ринок (Мінімум регуляцій)</option>
+                        <option value="PROTECTIONIST">Протекціоніст (Захист вітчизняного виробника)</option>
+                        <option value="ANCAP">Анкап (Приватизація всього)</option>
+                      </select>
+                    </div>
+
+                    <div style={{ marginBottom: "1rem" }}>
+                      <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "bold" }}>Назва Партії / Гасло Доктрини:</label>
+                      <input className="input" value={candDoctrineTitle} onChange={e => setCandDoctrineTitle(e.target.value)} maxLength={30} />
+                    </div>
+
+                    <div style={{ marginBottom: "1.5rem" }}>
+                      <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "bold" }}>Маніфест (Ваша обіцянка виборцям):</label>
+                      <textarea className="input" value={candManifesto} onChange={e => setCandManifesto(e.target.value)} rows={3} maxLength={150} />
+                    </div>
+
+                    <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+                      <button className="btn" onClick={() => setShowRegModal(false)} style={{ background: "#94a3b8" }}>Скасувати</button>
+                      <button className="btn" onClick={() => {
+                        setShowRegModal(false);
+                        handlePostAction({ action: "REGISTER_CANDIDATE", avatar: candAvatar, doctrine: candDoctrine, doctrineTitle: candDoctrineTitle, manifesto: candManifesto }, "REG_CAND");
+                      }} style={{ background: "#16a34a" }}>Подати Кандидатуру</button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

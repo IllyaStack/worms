@@ -2,82 +2,140 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { Rarity } from "@/generated/prisma/client";
+
+export const dynamic = 'force-dynamic';
+
+const CASE_PRICES: Record<string, number> = {
+  TRASH: 50,
+  BRONZE: 200,
+  SILVER: 500,
+  GOLD: 1000,
+  DIAMOND: 5000,
+  RADIOACTIVE: 15000,
+  ALIEN: 50000,
+  PRESIDENTIAL: 150000,
+  DARK_MATTER: 500000,
+  ANICHKIN_SINGULARITY: 2000000,
+  QUANTUM: 10000000,
+  TIME_MATRIX: 50000000,
+  TITAN: 200000000,
+  UNIVERSE: 1000000000,
+  ABSOLUTE: 5000000000
+};
 
 export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     const userId = (session.user as any).id;
+    
+    const { caseType } = await req.json();
+    const price = CASE_PRICES[caseType];
 
-    const { caseType } = await req.json(); // "BRONZE" (200 Dirt) or "GOLD" (1000 Dirt)
-
-    const prices: Record<string, number> = {
-      BRONZE: 200,
-      GOLD: 1000
-    };
-
-    const price = prices[caseType];
     if (!price) return NextResponse.json({ message: "Невідомий кейс" }, { status: 400 });
 
-    const result = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { id: userId } });
-      if (!user || user.balance < price) {
-        throw new Error("Недостатньо Dirt на балансі!");
-      }
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.balance < price) {
+      return NextResponse.json({ message: "Недостатньо Dirt" }, { status: 400 });
+    }
 
-      // Списуємо вартість
+    const rand = Math.random();
+    let rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC" = "COMMON";
+    let hashRate = 100;
+    
+    // 50% chance to lose everything on Anichkin Singularity
+    if (caseType === "ANICHKIN_SINGULARITY") {
+      if (rand < 0.5) {
+        await prisma.user.update({
+          where: { id: userId },
+          data: { balance: { decrement: price } }
+        });
+        return NextResponse.json({ message: "Сингулярність поглинула ваші гроші. Ви нічого не отримали." }, { status: 400 });
+      }
+    }
+
+    switch (caseType) {
+      case "TRASH":
+        if (rand < 0.8) return NextResponse.json({ message: "Кейс був порожній." }, { status: 400 }); // 80% nothing
+        rarity = "COMMON"; hashRate = 50 + Math.random() * 50; break;
+      case "BRONZE":
+        rarity = rand < 0.8 ? "COMMON" : "RARE";
+        hashRate = rarity === "COMMON" ? 80 + Math.random() * 40 : 150 + Math.random() * 50;
+        break;
+      case "SILVER":
+        rarity = rand < 0.6 ? "COMMON" : (rand < 0.95 ? "RARE" : "EPIC");
+        hashRate = rarity === "COMMON" ? 90 + Math.random() * 50 : (rarity === "RARE" ? 160 + Math.random() * 60 : 300 + Math.random() * 100);
+        break;
+      case "GOLD":
+        rarity = rand < 0.5 ? "RARE" : (rand < 0.9 ? "EPIC" : "LEGENDARY");
+        hashRate = rarity === "RARE" ? 180 + Math.random() * 80 : (rarity === "EPIC" ? 350 + Math.random() * 100 : 700 + Math.random() * 200);
+        break;
+      case "DIAMOND":
+        rarity = rand < 0.7 ? "EPIC" : "LEGENDARY";
+        hashRate = rarity === "EPIC" ? 400 + Math.random() * 150 : 800 + Math.random() * 300;
+        break;
+      case "RADIOACTIVE":
+        rarity = rand < 0.4 ? "EPIC" : "LEGENDARY";
+        hashRate = 600 + Math.random() * 600; // Wild variance
+        break;
+      case "ALIEN":
+        rarity = rand < 0.2 ? "EPIC" : "LEGENDARY";
+        hashRate = 1200 + Math.random() * 500;
+        break;
+      case "PRESIDENTIAL":
+        rarity = "LEGENDARY";
+        hashRate = 2000 + Math.random() * 1000;
+        break;
+      case "DARK_MATTER":
+        rarity = rand < 0.9 ? "LEGENDARY" : "MYTHIC";
+        hashRate = 5000 + Math.random() * 2000;
+        break;
+      case "ANICHKIN_SINGULARITY":
+        rarity = "MYTHIC";
+        hashRate = 15000;
+        break;
+      case "QUANTUM":
+        rarity = "MYTHIC";
+        hashRate = 25000 + Math.random() * 10000;
+        break;
+      case "TIME_MATRIX":
+        rarity = "MYTHIC";
+        hashRate = 60000 + Math.random() * 20000;
+        break;
+      case "TITAN":
+        rarity = "MYTHIC";
+        hashRate = 250000 + Math.random() * 50000;
+        break;
+      case "UNIVERSE":
+        rarity = "MYTHIC";
+        hashRate = 1000000 + Math.random() * 500000;
+        break;
+      case "ABSOLUTE":
+        rarity = "MYTHIC";
+        hashRate = 5000000 + Math.random() * 5000000;
+        break;
+      default:
+        rarity = "COMMON"; hashRate = 100;
+    }
+
+    const newWorm = await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
         data: { balance: { decrement: price } }
       });
-
-      // Визначаємо нагороду
-      const rand = Math.random();
-      let rarity: Rarity = Rarity.COMMON;
-      let hashRate = 1;
-      let name = "";
-
-      if (caseType === "BRONZE") {
-        if (rand > 0.8) {
-          rarity = Rarity.RARE;
-          hashRate = 5;
-        } else {
-          rarity = Rarity.COMMON;
-          hashRate = 2;
-        }
-      } else if (caseType === "GOLD") {
-        if (rand > 0.98) {
-          rarity = Rarity.ANICHKIN;
-          hashRate = 0.1;
-        } else if (rand > 0.8) {
-          rarity = Rarity.LEGENDARY;
-          hashRate = 50;
-        } else {
-          rarity = Rarity.EPIC;
-          hashRate = 15;
-        }
-      }
-
-      hashRate = Math.round(hashRate * (0.9 + Math.random() * 0.3) * 10) / 10;
-      const names = ["Кейсовий", "Скриньковий", "Скарбовий", "Таємничий"];
-      name = rarity === Rarity.ANICHKIN ? `Анічкін #${Math.floor(Math.random() * 1000)}` : `${names[Math.floor(Math.random() * names.length)]} ${Math.floor(Math.random() * 1000)}`;
-
-      const newWorm = await tx.worm.create({
+      return tx.worm.create({
         data: {
-          name,
+          name: `${caseType.charAt(0)}${caseType.slice(1).toLowerCase()} В'язень #${Math.floor(Math.random() * 9999)}`,
           rarity,
-          hashRate,
+          hashRate: Math.round(hashRate),
           ownerId: userId,
-          isForSale: false
+          role: "MINER"
         }
       });
-
-      return newWorm;
     });
 
-    return NextResponse.json({ message: "Кейс відкрито!", worm: result });
+    return NextResponse.json({ worm: newWorm, message: "Відкрито!" });
   } catch (error: any) {
-    return NextResponse.json({ message: error.message || "Помилка при відкритті кейса" }, { status: 400 });
+    return NextResponse.json({ message: "Помилка сервера" }, { status: 500 });
   }
 }

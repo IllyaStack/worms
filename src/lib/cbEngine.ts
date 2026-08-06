@@ -266,16 +266,47 @@ export async function processCentralBankTick() {
       const totalLoansAmount = b.loans.reduce((s: number, l: any) => s + l.amount, 0);
       const rrrRequired = totalLoansAmount * (cb.rrrPercentage / 100);
 
+      // 4.1 ШІ БАНКИ - Адаптація ставки
+      if (!b.ownerId) {
+        let newRate = b.interestRate;
+        if (b.reserve < rrrRequired * 1.5) {
+          newRate = Math.min(25.0, b.interestRate + (Math.random() * 2));
+        } else if (b.reserve > rrrRequired * 5) {
+          newRate = Math.max(2.0, b.interestRate - (Math.random() * 1.5));
+        }
+        if (Math.abs(newRate - b.interestRate) >= 0.1) {
+          await db.bank.update({ where: { id: b.id }, data: { interestRate: Math.round(newRate * 10) / 10 } });
+        }
+      }
+
+      // 4.2 САНКЦІЇ
       if (b.reserve < rrrRequired && totalLoansAmount > 5000) {
-        await db.cbSanctionLog.create({
-          data: {
-            bankId: b.id,
-            bankName: b.name,
-            sanctionType: "WARNING",
-            fineAmount: 0,
-            reason: `Порушення нормативу обов'язкових резервів (RRR 10%). Резерв ${Math.round(b.reserve)} Dirt < Потрібно ${Math.round(rrrRequired)} Dirt.`
-          }
-        });
+        const warnings = await db.cbSanctionLog.count({ where: { bankId: b.id, sanctionType: "WARNING" } });
+
+        if (warnings >= 3) {
+          // Закриття банку за систематичні порушення
+          await db.bank.update({ where: { id: b.id }, data: { isClosedByCB: true } });
+          await db.cbSanctionLog.create({
+            data: {
+              bankId: b.id,
+              bankName: b.name,
+              sanctionType: "CLOSURE",
+              fineAmount: 0,
+              reason: `Банк ліквідовано ЦБ за систематичне порушення нормативу RRR. Резерв ${Math.round(b.reserve)} < Потрібно ${Math.round(rrrRequired)} Dirt.`
+            }
+          });
+        } else {
+          // Попередження
+          await db.cbSanctionLog.create({
+            data: {
+              bankId: b.id,
+              bankName: b.name,
+              sanctionType: "WARNING",
+              fineAmount: 0,
+              reason: `Порушення нормативу обов'язкових резервів (RRR ${cb.rrrPercentage}%). Резерв ${Math.round(b.reserve)} Dirt < Потрібно ${Math.round(rrrRequired)} Dirt.`
+            }
+          });
+        }
       }
     }
   } catch (e) {

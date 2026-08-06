@@ -149,7 +149,7 @@ export async function GET() {
     const taxRate = (stateBudget?.dirtMiningTax || 2.0) / 100;
     let estimatedTaxRevenue = 0;
     for (const w of employedWorms) {
-      const gross = (w.hashRate + (w.equipment?.bonusRate || 0)) * 0.9;
+      const gross = w.hashRate * (1 + (w.equipment?.bonusRate || 0) / 100) * 0.9;
       const wage = gross * (((w as any).wagePercent ?? 20.0) / 100);
       const tax = (gross - wage) * taxRate;
       estimatedTaxRevenue += tax;
@@ -205,7 +205,7 @@ export async function POST(req: Request) {
     if (!session) return NextResponse.json({ message: "Необхідна авторизація" }, { status: 401 });
     const userId = (session.user as any).id;
 
-    const { action, candidateId, decreeId, voteType, actionId, ratingType, budgetType, amount, miningTax, tradeTax, forexTax, emergencyType, projectId, grantUserId, facilityType, facilityName } = await req.json();
+    const { action, candidateId, decreeId, voteType, actionId, ratingType, budgetType, amount, miningTax, tradeTax, forexTax, emergencyType, projectId, grantUserId, facilityType, facilityName, avatar, doctrine, doctrineTitle, manifesto } = await req.json();
 
     // 🗳️ 1. ГОЛОСУВАННЯ НА 24h ВИБОРАХ ПРЕЗИДЕНТА
     if (action === "VOTE_ELECTION") {
@@ -316,7 +316,11 @@ export async function POST(req: Request) {
             isAI: false,
             deposit: 10000,
             campaignFund: 0,
-            isEliminated: false
+            isEliminated: false,
+            avatar: avatar || "https://api.dicebear.com/7.x/bottts/svg?seed=player",
+            doctrine: doctrine || "POPULIST",
+            doctrineTitle: doctrineTitle || "Народна Свобода",
+            manifesto: manifesto || "Зробимо Worm-Place великим!"
           }
         })
       ]);

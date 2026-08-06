@@ -222,6 +222,7 @@ model Bank {
   name         String
   reserve      Float    @default(10000)
   interestRate Float    @default(8.0)
+  depositRate  Float    @default(3.0)
   isBankrupt   Boolean  @default(false)
   isClosedByCB Boolean  @default(false)
   ownerId      String?

@@ -1,10 +1,38 @@
 "use client";
 
+import { useState } from "react";
+
 export default function SideDecorations() {
+  const [isVisible, setIsVisible] = useState(false);
+
   return (
     <>
+      {/* Кнопка для розгортання маскотів */}
+      <div style={{ position: "fixed", bottom: "20px", left: "20px", zIndex: 9998 }}>
+        <button
+          onClick={() => setIsVisible(!isVisible)}
+          style={{
+            background: "linear-gradient(135deg, var(--secondary), var(--primary))",
+            color: "#fff",
+            border: "none",
+            borderRadius: "30px",
+            padding: "10px 16px",
+            fontWeight: "bold",
+            fontSize: "0.85rem",
+            boxShadow: "0 8px 25px rgba(0, 112, 255, 0.4)",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            transition: "transform 0.2s ease"
+          }}
+        >
+          {isVisible ? "Сховати Маскотів 👁️" : "Показати Маскотів 🐛"}
+        </button>
+      </div>
+
       {/* Ліва декоративна панель зі статичним барвистим черв'яком */}
-      <div className="side-decor left-decor">
+      <div className="side-decor left-decor" style={{ transform: isVisible ? "translateX(0)" : "translateX(-150%)", transition: "transform 0.5s ease" }}>
         <div className="side-decor-card">
           <svg width="120" height="220" viewBox="0 0 120 220" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -46,7 +74,7 @@ export default function SideDecorations() {
       </div>
 
       {/* Права декоративна панель зі статичним барвистим черв'яком */}
-      <div className="side-decor right-decor">
+      <div className="side-decor right-decor" style={{ transform: isVisible ? "translateX(0)" : "translateX(150%)", transition: "transform 0.5s ease" }}>
         <div className="side-decor-card">
           <svg width="120" height="220" viewBox="0 0 120 220" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>

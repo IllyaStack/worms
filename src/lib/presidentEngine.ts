@@ -432,7 +432,7 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
     let estimatedTaxRevenue = 0;
     for (const fac of allFacilities) {
       for (const w of fac.assignedWorms as any[]) {
-        const gross = (w.hashRate + (w.equipment?.bonusRate || 0)) * 0.9;
+        const gross = w.hashRate * (1 + (w.equipment?.bonusRate || 0) / 100) * 0.9;
         const wage = gross * ((w.wagePercent ?? 20.0) / 100);
         const tax = (gross - wage) * taxRate;
         estimatedTaxRevenue += tax;
@@ -442,14 +442,23 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
     
     if (estimatedTaxRevenue < facilityRentOutflow && allFacilities.length > 0) {
       const sortedByEmployed = [...allFacilities].sort((a, b) => a.assignedWorms.length - b.assignedWorms.length);
-      const worstFacility = sortedByEmployed[0];
+      const emptyFacilities = sortedByEmployed.filter(f => f.assignedWorms.length === 0);
       
-      if (worstFacility.assignedWorms.length === 0 || currStateBudget.treasury < 10000) {
+      if (emptyFacilities.length > 0) {
+        const toDelete = emptyFacilities.slice(0, 5); // Закриваємо до 5 пустих за раз
+        for (const f of toDelete) {
+          await db.stateFacility.delete({ where: { id: f.id } });
+        }
+        await logAction(`${titlePrefix}📉 Автономна Оптимізація: Закрито ${toDelete.length} пустих споруд`, `Для скорочення бюджетного дефіциту ліквідовано неефективні об'єкти.`, "CLOSE_FACILITY", 0);
+        return;
+      } else if (currStateBudget.treasury < 10000) {
+        // Якщо немає пустих, але критичний дефіцит - закриваємо найгіршу
+        const worstFacility = sortedByEmployed[0];
         if (worstFacility.assignedWorms.length > 0) {
           await db.worm.updateMany({ where: { facilityId: worstFacility.id }, data: { facilityId: null } });
         }
         await db.stateFacility.delete({ where: { id: worstFacility.id } });
-        await logAction(`${titlePrefix}📉 Автономна Оптимізація: Закрито ${worstFacility.name}`, `Для скорочення бюджетного дефіциту закрито неефективний об'єкт.`, "CLOSE_FACILITY", 0);
+        await logAction(`${titlePrefix}📉 Екстрена Оптимізація: Закрито ${worstFacility.name}`, `Для скорочення бюджетного дефіциту звільнено робітників і закрито об'єкт.`, "CLOSE_FACILITY", 0);
         return;
       }
     }
@@ -468,14 +477,23 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
         const allFacilities = await db.stateFacility.findMany({ include: { assignedWorms: true } });
         const totalCapacity = allFacilities.reduce((sum: number, f: any) => sum + (f.capacity || 25), 0);
         const totalEmployed = allFacilities.reduce((sum: number, f: any) => sum + f.assignedWorms.length, 0);
-        const totalActiveWorms = await db.worm.count({ where: { ownerId: { not: null } } });
-        const unemployedWorms = Math.max(0, totalActiveWorms - totalEmployed);
         const isCapacityFull = totalCapacity === 0 || (totalEmployed / totalCapacity) >= 0.80;
 
-        if (unemployedWorms >= 3 || isCapacityFull) {
-          neededType = "FARM";
-          reasonName = "🌾 Біо-Ферма";
-          buildReasonDesc = `ризик безробіття`;
+        if (isCapacityFull) {
+          const counts = {
+            FARM: allFacilities.filter(f => f.type === "FARM").length,
+            MEDICAL_CENTER: allFacilities.filter(f => f.type === "MEDICAL_CENTER").length,
+            WORKSHOP: allFacilities.filter(f => f.type === "WORKSHOP").length,
+            MINE: allFacilities.filter(f => f.type === "MINE").length,
+          };
+          const minType = Object.entries(counts).sort((a,b) => a[1] - b[1])[0][0];
+
+          if (minType === "FARM") { neededType = "FARM"; reasonName = "🌾 Біо-Ферма"; }
+          else if (minType === "MEDICAL_CENTER") { neededType = "MEDICAL_CENTER"; reasonName = "🏥 Медцентр"; }
+          else if (minType === "WORKSHOP") { neededType = "WORKSHOP"; reasonName = "🛠️ Майстерня"; }
+          else { neededType = "MINE"; reasonName = "💎 Копальня"; }
+
+          buildReasonDesc = `розширення ринку праці (баланс інфраструктури)`;
         }
       }
 
