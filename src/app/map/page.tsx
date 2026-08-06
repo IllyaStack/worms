@@ -310,7 +310,8 @@ export default function MapPage() {
             }}>
               <div className="glass-panel" style={{
                 width: "100%", maxWidth: "540px", padding: "1.8rem", borderRadius: "24px",
-                border: "2px solid #00cc88", background: "#ffffff", color: "#000000"
+                border: "2px solid #00cc88", background: "#ffffff", color: "#000000",
+                maxHeight: "90vh", overflowY: "auto"
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
                   <div>
@@ -387,7 +388,8 @@ export default function MapPage() {
             }}>
               <div className="glass-panel" style={{
                 width: "100%", maxWidth: "520px", padding: "1.8rem", borderRadius: "24px",
-                border: "2px solid var(--primary)", background: "#ffffff", color: "#000000"
+                border: "2px solid var(--primary)", background: "#ffffff", color: "#000000",
+                maxHeight: "90vh", overflowY: "auto"
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
                   <div>

@@ -59,7 +59,7 @@ export default function CasesPage() {
           background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
         }}>
-          <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', background: '#fff', maxWidth: '400px', width: '90%' }}>
+          <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', background: '#fff', maxWidth: '400px', width: '90%', maxHeight: '90vh', overflowY: 'auto' }}>
             <h2 style={{ color: 'var(--primary)' }}>🎉 Вітаємо з виграшем! 🎉</h2>
             <div style={{ margin: '1.5rem 0' }}>
               <WormCard worm={wonWorm} />
