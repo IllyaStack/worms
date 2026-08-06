@@ -441,7 +441,8 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
     const facilityRentOutflow = allFacilities.length * 50;
     
     const sortedByEmployed = [...allFacilities].sort((a, b) => a.assignedWorms.length - b.assignedWorms.length);
-    const emptyFacilities = sortedByEmployed.filter(f => f.assignedWorms.length === 0);
+    // Виключаємо склади з логіки видалення пустих споруд (вони пасивні)
+    const emptyFacilities = sortedByEmployed.filter(f => f.assignedWorms.length === 0 && f.type !== "WAREHOUSE");
 
     // БЕЗУМОВНО очищуємо до 30 порожніх споруд за тік, щоб розгрібти спам!
     if (emptyFacilities.length > 0) {
@@ -475,9 +476,24 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
       else if (resources.gemStock < 300) { neededType = "MINE"; reasonName = "💎 Копальня"; buildReasonDesc = "дефіцит коштовностей"; }
 
       if (!neededType) {
-        const allFacilities = await db.stateFacility.findMany({ include: { assignedWorms: true } });
-        const totalCapacity = allFacilities.reduce((sum: number, f: any) => sum + (f.capacity || 25), 0);
-        const totalEmployed = allFacilities.reduce((sum: number, f: any) => sum + f.assignedWorms.length, 0);
+        const warehousesCount = allFacilities.filter((f: any) => f.type === "WAREHOUSE").length;
+        const MAX_STOCK = 100000 + (warehousesCount * 250000);
+        const isFoodFull = resources.foodStock >= MAX_STOCK * 0.9;
+        const isGemFull = resources.gemStock >= MAX_STOCK * 0.9;
+        const isToolFull = resources.toolStock >= MAX_STOCK * 0.9;
+        const isMedFull = resources.medStock >= MAX_STOCK * 0.9;
+
+        if (isFoodFull || isGemFull || isToolFull || isMedFull) {
+            neededType = "WAREHOUSE";
+            reasonName = "📦 Державний Склад";
+            buildReasonDesc = "переповнення запасів ресурсів";
+        }
+      }
+
+      if (!neededType) {
+        const nonWarehouseFacilities = allFacilities.filter((f: any) => f.type !== "WAREHOUSE");
+        const totalCapacity = nonWarehouseFacilities.reduce((sum: number, f: any) => sum + (f.capacity || 25), 0);
+        const totalEmployed = nonWarehouseFacilities.reduce((sum: number, f: any) => sum + f.assignedWorms.length, 0);
         const isCapacityFull = totalCapacity === 0 || (totalEmployed / totalCapacity) >= 0.80;
 
         if (isCapacityFull) {

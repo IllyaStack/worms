@@ -383,8 +383,9 @@ export async function executeTickIfNeeded() {
       const medConsumption = woundedWormsCount;
 
       // Оновлюємо запаси: додаємо виробництво, віднімаємо споживання.
-      // Жорсткий ліміт запасів: максимум 1,000,000 (захист від гіпер-перевиробництва багів)
-      const MAX_STOCK = 1000000;
+      // Динамічний ліміт запасів: 100,000 база + 250,000 за кожен склад
+      const warehousesCount = facilities.filter((f: any) => f.type === "WAREHOUSE").length;
+      const MAX_STOCK = 100000 + (warehousesCount * 250000);
       const newFoodStock = Math.min(MAX_STOCK, Math.max(0, stateRes.foodStock + addFood - foodConsumption));
       const newGemStock = Math.min(MAX_STOCK, Math.max(0, stateRes.gemStock + addGems - gemConsumption));
       const newToolStock = Math.min(MAX_STOCK, Math.max(0, stateRes.toolStock + addTools - toolConsumption));
@@ -448,9 +449,15 @@ export async function executeTickIfNeeded() {
     }
 
     // ── РЕГЕНЕРАЦІЯ ХП ТА НАРАХУВАННЯ DIRT ГРАВЦЯМ ЗА ПРАЦЕВЛАШТОВАНИХ ЧЕРВ'ЯКІВ ──
-    // ── 🏢 ЗАКОРДОННА ОРЕНДА ПРИМІЩЕНЬ ДЕРЖАВНИХ СПОРУД (50 Dirt/хв за споруду) ──
-    const activeFacilitiesCount = facilities.length;
-    const totalFacilityRent = activeFacilitiesCount * 50;
+    // ── 🏢 УТРИМАННЯ ДЕРЖАВНИХ СПОРУД (50 Dirt/хв для звичайних, 500 Dirt/хв для Складів) ──
+    let totalFacilityRent = 0;
+    for (const f of facilities) {
+      if (f.type === "WAREHOUSE") {
+        totalFacilityRent += 500;
+      } else {
+        totalFacilityRent += 50;
+      }
+    }
     const currBudget = await prisma.stateBudget.findUnique({ where: { id: "singleton" } });
     if (totalFacilityRent > 0 && currBudget) {
       const currentTreasury = currBudget.treasury;

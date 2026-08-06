@@ -157,6 +157,9 @@ export async function GET() {
     estimatedTaxRevenue = Math.round(estimatedTaxRevenue * 10) / 10;
     const facilityRentOutflow = stateFacilities.length * 50;
 
+    const warehousesCount = stateFacilities.filter((f: any) => f.type === "WAREHOUSE").length;
+    const maxStock = 100000 + (warehousesCount * 250000);
+
     return NextResponse.json({
       government,
       stateBudget: {
@@ -176,6 +179,7 @@ export async function GET() {
       resourceHistory: resourceHistory.reverse(),
       stateResources: {
         ...stateResources,
+        maxStock,
         foodProduction,
         gemProduction,
         toolProduction,

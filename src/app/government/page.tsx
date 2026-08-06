@@ -292,8 +292,8 @@ export default function GovernmentPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem" }}>
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #16a34a" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🌾 Біо-Харчування</div>
-              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#16a34a", marginTop: "2px" }}>
-                📦 {Math.round(data?.stateResources?.foodStock || 2000).toLocaleString()} шт
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: (data?.stateResources?.foodStock >= (data?.stateResources?.maxStock || 100000)) ? "#dc2626" : "#16a34a", marginTop: "2px" }}>
+                📦 {Math.round(data?.stateResources?.foodStock || 2000).toLocaleString()} / {Math.round(data?.stateResources?.maxStock || 100000).toLocaleString()} шт
               </div>
               <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#047857", marginTop: "2px" }}>
                 ⚡ Виробництво: +{Math.round(data?.stateResources?.foodProduction || 0)} шт/хв
@@ -319,8 +319,8 @@ export default function GovernmentPage() {
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #0284c7" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>💎 Драгоцінності / Руда</div>
-              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#0284c7", marginTop: "2px" }}>
-                📦 {Math.round(data?.stateResources?.gemStock || 1000).toLocaleString()} шт
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: (data?.stateResources?.gemStock >= (data?.stateResources?.maxStock || 100000)) ? "#dc2626" : "#0284c7", marginTop: "2px" }}>
+                📦 {Math.round(data?.stateResources?.gemStock || 1000).toLocaleString()} / {Math.round(data?.stateResources?.maxStock || 100000).toLocaleString()} шт
               </div>
               <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#0369a1", marginTop: "2px" }}>
                 ⚡ Виробництво: +{Math.round(data?.stateResources?.gemProduction || 0)} шт/хв
@@ -345,8 +345,8 @@ export default function GovernmentPage() {
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #d97706" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🛠️ Інструменти</div>
-              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#d97706", marginTop: "2px" }}>
-                📦 {Math.round(data?.stateResources?.toolStock || 500).toLocaleString()} шт
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: (data?.stateResources?.toolStock >= (data?.stateResources?.maxStock || 100000)) ? "#dc2626" : "#d97706", marginTop: "2px" }}>
+                📦 {Math.round(data?.stateResources?.toolStock || 500).toLocaleString()} / {Math.round(data?.stateResources?.maxStock || 100000).toLocaleString()} шт
               </div>
               <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#b45309", marginTop: "2px" }}>
                 ⚡ Виробництво: +{Math.round(data?.stateResources?.toolProduction || 0)} шт/хв
@@ -371,8 +371,8 @@ export default function GovernmentPage() {
 
             <div className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", borderLeft: "4px solid #dc2626" }}>
               <div style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: "bold" }}>🏥 Медпрепарати</div>
-              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: "#dc2626", marginTop: "2px" }}>
-                📦 {Math.round(data?.stateResources?.medStock || 400).toLocaleString()} шт
+              <div style={{ fontSize: "1.3rem", fontWeight: "900", color: (data?.stateResources?.medStock >= (data?.stateResources?.maxStock || 100000)) ? "#dc2626" : "#dc2626", marginTop: "2px" }}>
+                📦 {Math.round(data?.stateResources?.medStock || 400).toLocaleString()} / {Math.round(data?.stateResources?.maxStock || 100000).toLocaleString()} шт
               </div>
               <div style={{ fontSize: "0.78rem", fontWeight: "bold", color: "#b91c1c", marginTop: "2px" }}>
                 ⚡ Виробництво: +{Math.round(data?.stateResources?.medProduction || 0)} шт/хв
@@ -416,6 +416,25 @@ export default function GovernmentPage() {
                 else if (fac.type === "WORKSHOP") realOutput = Math.max(1, Math.round((facSum / 500) * 10) / 10);
                 else if (fac.type === "MEDICAL_CENTER") realOutput = Math.max(1, Math.round((facSum / 600) * 10) / 10);
               }
+              if (fac.type === "WAREHOUSE") {
+                return (
+                  <div key={fac.id} className="glass-panel" style={{ padding: "1.2rem", background: "#f8fafc", border: "2px solid #64748b", borderRadius: "12px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <b style={{ fontSize: "1rem", color: "#475569" }}>📦 {fac.name}</b>
+                      <span style={{ fontSize: "0.75rem", background: "#e2e8f0", padding: "2px 8px", borderRadius: "8px", fontWeight: "bold" }}>
+                        Склад
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "0.85rem", color: "#334155", marginTop: "6px", fontWeight: "bold" }}>
+                      Місткість: <span style={{ color: "#0284c7" }}>+250,000 одиниць</span>
+                    </div>
+                    <div style={{ fontSize: "0.75rem", color: "#991b1b", marginTop: "4px" }}>
+                      Всі споруди (50/хв) та склади (500/хв)
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div key={fac.id} className="glass-panel" style={{ padding: "1.2rem", background: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "12px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -447,7 +466,7 @@ export default function GovernmentPage() {
               <h3 style={{ margin: 0, color: "#000", fontWeight: "900" }}>📊 Стан Державної Казни & Фінансове Сальдо</h3>
               {(() => {
                 const estTax = budget?.estimatedTaxRevenue || 0;
-                const rentCost = (data?.stateFacilities?.length || 0) * 50;
+                const rentCost = (data?.stateFacilities || []).reduce((acc: number, f: any) => acc + (f.type === "WAREHOUSE" ? 500 : 50), 0);
                 const net = estTax - rentCost;
                 return (
                   <span style={{
@@ -485,7 +504,7 @@ export default function GovernmentPage() {
               <div style={{ background: "#fef2f2", padding: "14px", borderRadius: "12px", border: "1px solid #fca5a5" }}>
                 <div style={{ fontSize: "0.8rem", color: "#991b1b", fontWeight: "bold" }}>💸 Оренда Споруд (Витрати)</div>
                 <div style={{ fontSize: "1.4rem", fontWeight: "900", color: "#991b1b" }}>
-                  -{( (data?.stateFacilities?.length || 0) * 50 ).toLocaleString()} Dirt / хв
+                  -{( (data?.stateFacilities || []).reduce((acc: number, f: any) => acc + (f.type === "WAREHOUSE" ? 500 : 50), 0) ).toLocaleString()} Dirt / хв
                 </div>
                 <div style={{ fontSize: "0.75rem", color: "#b91c1c", marginTop: "4px" }}>
                   Виплата закордонним власникам за {data?.stateFacilities?.length || 0} об'єктів
