@@ -139,7 +139,7 @@ export default function WormCard({ worm, facilities, onAction, onWageChange, onA
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.88rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
           <span style={{ color: 'var(--text-muted)' }}>Бойові стани:</span>
-          <span style={{ fontWeight: 'bold', color: '#fff' }}>
+          <span style={{ fontWeight: 'bold', color: '#000' }}>
             🗡️ {worm.atk ?? 0} ATK | 🛡️ {worm.def ?? 0} DEF
           </span>
         </div>

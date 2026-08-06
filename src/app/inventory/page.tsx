@@ -149,6 +149,36 @@ export default function Inventory() {
     } catch (e) {}
   };
 
+  const handleAutoAssign = async () => {
+    try {
+      const res = await fetch('/api/worms/my', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: "AUTO_ASSIGN" })
+      });
+      const data = await res.json();
+      alert(data.message);
+      if (res.ok) fetchData();
+    } catch (e) {
+      alert("Помилка автоматичного працевлаштування");
+    }
+  };
+
+  const handleAutoWage = async () => {
+    try {
+      const res = await fetch('/api/worms/my', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: "AUTO_WAGE" })
+      });
+      const data = await res.json();
+      alert(data.message);
+      if (res.ok) fetchData();
+    } catch (e) {
+      alert("Помилка автоматичної настройки зарплат");
+    }
+  };
+
   if (status === "loading" || loading) {
     return <div style={{ textAlign: 'center', marginTop: '3rem' }}>Завантаження інвентаря...</div>;
   }
@@ -213,8 +243,16 @@ export default function Inventory() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: "wrap", gap: "1rem" }}>
         <h1 style={{ color: 'var(--primary)', margin: 0 }}>Мій Інвентар</h1>
-        <div className="glass-panel" style={{ padding: '10px 20px', borderRadius: '10px' }}>
-          Чистий виробіток: <strong className="text-gradient">{netPlayerEarningsPerMin.toFixed(1)} Dirt/хв</strong> <span style={{ fontSize: "0.8rem", color: "#64748b" }}>(Потенціал: {potentialHashRate.toFixed(1)})</span>
+        <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary" onClick={handleAutoAssign} style={{ fontSize: '0.8rem', padding: '6px 12px' }}>
+            💼 Авто-влаштування на роботу
+          </button>
+          <button className="btn btn-secondary" onClick={handleAutoWage} style={{ fontSize: '0.8rem', padding: '6px 12px' }}>
+            💵 Авто-налаштування зарплат
+          </button>
+          <div className="glass-panel" style={{ padding: '10px 20px', borderRadius: '10px' }}>
+            Чистий виробіток: <strong className="text-gradient">{netPlayerEarningsPerMin.toFixed(1)} Dirt/хв</strong> <span style={{ fontSize: "0.8rem", color: "#64748b" }}>(Потенціал: {potentialHashRate.toFixed(1)})</span>
+          </div>
         </div>
       </div>
 

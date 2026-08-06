@@ -39,6 +39,45 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { wormId, wagePercent, facilityId, action } = body;
 
+    if (action === "AUTO_WAGE") {
+      const myWorms = await prisma.worm.findMany({ where: { ownerId: userId } });
+      for (const w of myWorms) {
+        const expectedWage = w.rarity === "COMMON" ? 3.0 : w.rarity === "RARE" ? 6.0 : w.rarity === "EPIC" ? 12.0 : w.rarity === "LEGENDARY" ? 25.0 : 50.0;
+        const equipBonus = 0; // Для спрощення беремо тільки базовий. Точніше можна з equipment, але для масовості достатньо приблизно
+        // Знайдемо відсоток, щоб actualWage >= expectedWage
+        // actualWage = hashRate * (wagePercent / 100)
+        // wagePercent = (expectedWage / hashRate) * 100
+        const requiredPercent = Math.ceil((expectedWage / Math.max(1, w.hashRate)) * 100);
+        const finalPercent = Math.min(75, Math.max(5, requiredPercent));
+        await prisma.worm.update({
+          where: { id: w.id },
+          data: { wagePercent: finalPercent }
+        });
+      }
+      return NextResponse.json({ message: "Усім черв'якам встановлено мінімально необхідну зарплату!" });
+    }
+
+    if (action === "AUTO_ASSIGN") {
+      const unemployedWorms = await prisma.worm.findMany({ where: { ownerId: userId, facilityId: null } });
+      if (unemployedWorms.length === 0) return NextResponse.json({ message: "У вас немає безробітних черв'яків!" });
+
+      const stateFacilities = await (prisma as any).stateFacility.findMany({
+        include: { assignedWorms: true }
+      });
+
+      let assignedCount = 0;
+      for (const worm of unemployedWorms) {
+        // Знайти споруду з вільним місцем
+        const fac = stateFacilities.find((f: any) => f.assignedWorms.length < f.capacity);
+        if (fac) {
+          await prisma.worm.update({ where: { id: worm.id }, data: { facilityId: fac.id } });
+          fac.assignedWorms.push(worm);
+          assignedCount++;
+        }
+      }
+      return NextResponse.json({ message: `Успішно влаштовано ${assignedCount} черв'яків!` });
+    }
+
     const worm = await prisma.worm.findUnique({ where: { id: wormId } });
     if (!worm || worm.ownerId !== userId) {
       return NextResponse.json({ message: "Немає доступу до цього черв'яка" }, { status: 403 });
