@@ -141,7 +141,7 @@ export default function Marketplace() {
     }
   };
 
-  let currentItemsList = tab === "worms" ? worms : tab === "equipment" ? equipments : p2pWorms;
+  let currentItemsList = [...(tab === "worms" ? worms : tab === "equipment" ? equipments : p2pWorms)];
 
   if (tab !== "equipment") {
     if (filterBy === "EMPLOYED") currentItemsList = currentItemsList.filter(w => w.facilityId);
