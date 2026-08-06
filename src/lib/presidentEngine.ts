@@ -440,18 +440,18 @@ async function autonomousBuildingCheck(currStateBudget: any, titlePrefix: string
     }
     const facilityRentOutflow = allFacilities.length * 50;
     
-    if (estimatedTaxRevenue < facilityRentOutflow && allFacilities.length > 0) {
-      const sortedByEmployed = [...allFacilities].sort((a, b) => a.assignedWorms.length - b.assignedWorms.length);
-      const emptyFacilities = sortedByEmployed.filter(f => f.assignedWorms.length === 0);
-      
+    const sortedByEmployed = [...allFacilities].sort((a, b) => a.assignedWorms.length - b.assignedWorms.length);
+    const emptyFacilities = sortedByEmployed.filter(f => f.assignedWorms.length === 0);
+
+    if (emptyFacilities.length > 2 || (estimatedTaxRevenue < facilityRentOutflow && allFacilities.length > 0)) {
       if (emptyFacilities.length > 0) {
-        const toDelete = emptyFacilities.slice(0, 5); // Закриваємо до 5 пустих за раз
+        const toDelete = emptyFacilities.slice(0, 10); // Закриваємо до 10 пустих за раз
         for (const f of toDelete) {
           await db.stateFacility.delete({ where: { id: f.id } });
         }
-        await logAction(`${titlePrefix}📉 Автономна Оптимізація: Закрито ${toDelete.length} пустих споруд`, `Для скорочення бюджетного дефіциту ліквідовано неефективні об'єкти.`, "CLOSE_FACILITY", 0);
+        await logAction(`${titlePrefix}📉 Автономна Оптимізація: Закрито ${toDelete.length} пустих споруд`, `Для оптимізації інфраструктури ліквідовано зайві пусті об'єкти.`, "CLOSE_FACILITY", 0);
         return;
-      } else if (currStateBudget.treasury < 10000) {
+      } else if (currStateBudget.treasury < 10000 && allFacilities.length > 0) {
         // Якщо немає пустих, але критичний дефіцит - закриваємо найгіршу
         const worstFacility = sortedByEmployed[0];
         if (worstFacility.assignedWorms.length > 0) {
