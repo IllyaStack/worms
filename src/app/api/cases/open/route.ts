@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     }
 
     const rand = Math.random();
-    let rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "MYTHIC" = "COMMON";
+    let rarity: "COMMON" | "RARE" | "EPIC" | "LEGENDARY" | "BOSS" | "ANICHKIN" = "COMMON";
     let hashRate = 100;
     
     // 50% chance to lose everything on Anichkin Singularity
@@ -87,31 +87,31 @@ export async function POST(req: Request) {
         hashRate = 2000 + Math.random() * 1000;
         break;
       case "DARK_MATTER":
-        rarity = rand < 0.9 ? "LEGENDARY" : "MYTHIC";
+        rarity = rand < 0.9 ? "LEGENDARY" : "BOSS";
         hashRate = 5000 + Math.random() * 2000;
         break;
       case "ANICHKIN_SINGULARITY":
-        rarity = "MYTHIC";
+        rarity = "ANICHKIN";
         hashRate = 15000;
         break;
       case "QUANTUM":
-        rarity = "MYTHIC";
+        rarity = "BOSS";
         hashRate = 25000 + Math.random() * 10000;
         break;
       case "TIME_MATRIX":
-        rarity = "MYTHIC";
+        rarity = "BOSS";
         hashRate = 60000 + Math.random() * 20000;
         break;
       case "TITAN":
-        rarity = "MYTHIC";
+        rarity = "BOSS";
         hashRate = 250000 + Math.random() * 50000;
         break;
       case "UNIVERSE":
-        rarity = "MYTHIC";
+        rarity = "BOSS";
         hashRate = 1000000 + Math.random() * 500000;
         break;
       case "ABSOLUTE":
-        rarity = "MYTHIC";
+        rarity = "BOSS";
         hashRate = 5000000 + Math.random() * 5000000;
         break;
       default:
