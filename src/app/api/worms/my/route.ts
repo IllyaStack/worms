@@ -16,7 +16,15 @@ export async function GET() {
       include: { equipment: true, facility: true, consumerEquip: true },
       orderBy: { hashRate: 'desc' }
     });
-    return NextResponse.json(myWorms);
+    const stateRes = await prisma.stateResource.findUnique({ where: { id: "singleton" } });
+    const foodPrice = stateRes?.foodPrice || 5.0;
+
+    const decrees = await prisma.presidentialDecree.findMany({
+      where: { isActive: true, isVetoed: false }
+    });
+    const hasFoodSubsidy = decrees.some(d => d.effectType === "FOOD_SUBSIDY");
+
+    return NextResponse.json({ worms: myWorms, foodPrice, hasFoodSubsidy });
   } catch (error) {
     return NextResponse.json({ message: "Error fetching inventory" }, { status: 500 });
   }

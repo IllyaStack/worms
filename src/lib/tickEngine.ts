@@ -550,11 +550,16 @@ export async function executeTickIfNeeded() {
         const foodPriceForWorm = hasFoodSubsidy ? Math.round(curFoodPrice * 0.5 * 100) / 100 : curFoodPrice;
         const foodSubsidyAmount = hasFoodSubsidy ? curFoodPrice - foodPriceForWorm : 0;
         const availableFood = (stateRes?.foodStock || 0) + addFood - actualFoodConsumed;
-        if (newHunger < 70 && wormDirtWallet >= foodPriceForWorm && availableFood >= 1) {
-          wormDirtWallet -= foodPriceForWorm;
-          newHunger = Math.min(100, newHunger + 50);
-          actualFoodConsumed += 1;
-          treasuryDelta += (foodPriceForWorm - foodSubsidyAmount);
+        if (newHunger < 70) {
+          if (wormDirtWallet >= foodPriceForWorm && availableFood >= 1) {
+            wormDirtWallet -= foodPriceForWorm;
+            newHunger = Math.min(100, newHunger + 50);
+            actualFoodConsumed += 1;
+            treasuryDelta += (foodPriceForWorm - foodSubsidyAmount);
+          } else if (wormDirtWallet < foodPriceForWorm) {
+            // Черв'як не має грошей на їжу! Невдоволення падає через бідність
+            newSatisfaction = Math.max(0.0, newSatisfaction - 5.0);
+          }
         }
 
         // Автономне лікування

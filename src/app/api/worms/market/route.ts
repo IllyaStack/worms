@@ -90,13 +90,20 @@ export async function GET() {
     await spawnMarketWormsIfNeeded();
     await ensureMarketReplenished();
 
-    const marketWorms = await prisma.worm.findMany({
+    const systemWorms = await prisma.worm.findMany({
       where: { isForSale: true, ownerId: null },
-      include: { equipment: true },
-      orderBy: { createdAt: 'desc' }
+      include: { equipment: true }
     });
+    
+    const stateRes = await prisma.stateResource.findUnique({ where: { id: "singleton" } });
+    const foodPrice = stateRes?.foodPrice || 5.0;
 
-    return NextResponse.json(marketWorms);
+    const decrees = await prisma.presidentialDecree.findMany({
+      where: { isActive: true, isVetoed: false }
+    });
+    const hasFoodSubsidy = decrees.some(d => d.effectType === "FOOD_SUBSIDY");
+
+    return NextResponse.json({ worms: systemWorms, foodPrice, hasFoodSubsidy });
   } catch (error) {
     return NextResponse.json({ message: "Error fetching market" }, { status: 500 });
   }

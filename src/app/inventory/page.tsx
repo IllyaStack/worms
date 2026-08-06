@@ -15,6 +15,12 @@ export default function Inventory() {
   const [sellPrice, setSellPrice] = useState<number>(300);
   const [equipSearch, setEquipSearch] = useState<string>("");
   
+  const [foodPrice, setFoodPrice] = useState(5);
+  const [hasFoodSubsidy, setHasFoodSubsidy] = useState(false);
+
+  const [filterBy, setFilterBy] = useState<string>("ALL");
+  const [sortBy, setSortBy] = useState<string>("HASH_DESC");
+  
   // Пагінація черв'яків
   const [currentPage, setCurrentPage] = useState(1);
   const wormsPerPage = 6;
@@ -30,7 +36,16 @@ export default function Inventory() {
         fetch("/api/equipment/my"),
         fetch("/api/government")
       ]);
-      if (wRes.ok) setWorms(await wRes.json());
+      if (wRes.ok) {
+        const data = await wRes.json();
+        if (Array.isArray(data)) {
+          setWorms(data);
+        } else {
+          setWorms(data.worms || []);
+          setFoodPrice(data.foodPrice || 5);
+          setHasFoodSubsidy(data.hasFoodSubsidy || false);
+        }
+      }
       if (eRes.ok) setEquipments(await eRes.json());
       if (bRes.ok) {
         const govData = await bRes.json();
@@ -169,8 +184,30 @@ export default function Inventory() {
   const forexTaxRate = stateBudget?.forexTax ?? 3.0;
   const estimatedMiningTaxPerMin = totalStateTaxPerMin.toFixed(2);
 
-  const totalPages = Math.ceil(worms.length / wormsPerPage) || 1;
-  const paginatedWorms = worms.slice((currentPage - 1) * wormsPerPage, currentPage * wormsPerPage);
+  // Фільтрація та Сортування
+  let processedWorms = [...worms];
+
+  if (filterBy === "EMPLOYED") processedWorms = processedWorms.filter(w => w.facilityId);
+  else if (filterBy === "UNEMPLOYED") processedWorms = processedWorms.filter(w => !w.facilityId);
+
+  const rarityValue: Record<string, number> = { COMMON: 1, RARE: 2, EPIC: 3, LEGENDARY: 4, BOSS: 5, ANICHKIN: 6, CHARLIE_KIRKA: 7 };
+
+  processedWorms.sort((a, b) => {
+    switch (sortBy) {
+      case "HASH_DESC": return b.hashRate - a.hashRate;
+      case "WALLET_DESC": return (b.dirtWallet || 0) - (a.dirtWallet || 0);
+      case "WALLET_ASC": return (a.dirtWallet || 0) - (b.dirtWallet || 0);
+      case "PROFIT_DESC":
+        const aProfit = (a.hashRate * ((a.wagePercent || 20) / 100));
+        const bProfit = (b.hashRate * ((b.wagePercent || 20) / 100));
+        return bProfit - aProfit;
+      case "RARITY": return (rarityValue[b.rarity] || 0) - (rarityValue[a.rarity] || 0);
+      default: return 0;
+    }
+  });
+
+  const totalPages = Math.ceil(processedWorms.length / wormsPerPage) || 1;
+  const paginatedWorms = processedWorms.slice((currentPage - 1) * wormsPerPage, currentPage * wormsPerPage);
 
   return (
     <div>
@@ -398,6 +435,28 @@ export default function Inventory() {
         </div>
       ) : (
         <>
+          {/* Панель Фільтрів */}
+          <div className="glass-panel" style={{ padding: '1rem', marginBottom: '1rem', display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', background: '#f8fafc', border: '1px solid #cbd5e1' }}>
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#64748b', marginRight: '8px' }}>Статус:</label>
+              <select value={filterBy} onChange={(e) => { setFilterBy(e.target.value); setCurrentPage(1); }} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #94a3b8' }}>
+                <option value="ALL">Всі</option>
+                <option value="EMPLOYED">Тільки Працевлаштовані</option>
+                <option value="UNEMPLOYED">Безробітні</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 'bold', color: '#64748b', marginRight: '8px' }}>Сортувати за:</label>
+              <select value={sortBy} onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #94a3b8' }}>
+                <option value="HASH_DESC">Найпродуктивніші (HashRate)</option>
+                <option value="PROFIT_DESC">Найбільша Зарплата</option>
+                <option value="WALLET_DESC">Найбагатші (За Гаманцем)</option>
+                <option value="WALLET_ASC">Найбідніші (За Гаманцем)</option>
+                <option value="RARITY">Найрідкісніші</option>
+              </select>
+            </div>
+          </div>
+
           <div className="grid" style={{ marginBottom: '1.5rem' }}>
             {paginatedWorms.map((worm) => (
               <WormCard
@@ -408,6 +467,8 @@ export default function Inventory() {
                 onWageChange={handleWageChange}
                 onAssignFacility={handleAssignFacility}
                 actionText={worm.isForSale ? "Зняти з продажу" : "Продати на P2P"}
+                foodPrice={foodPrice}
+                hasFoodSubsidy={hasFoodSubsidy}
               />
             ))}
           </div>

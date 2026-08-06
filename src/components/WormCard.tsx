@@ -33,6 +33,8 @@ interface WormCardProps {
   onAssignFacility?: (wormId: string, facilityId: string | null) => void;
   actionText?: string;
   isActionLoading?: boolean;
+  foodPrice?: number;
+  hasFoodSubsidy?: boolean;
 }
 
 const RarityColors: Record<Rarity, string> = {
@@ -55,7 +57,7 @@ const RarityLabels: Record<Rarity, string> = {
   CHARLIE_KIRKA: "Чарлі Кирка ⛏️",
 };
 
-export default function WormCard({ worm, facilities, onAction, onWageChange, onAssignFacility, actionText, isActionLoading }: WormCardProps) {
+export default function WormCard({ worm, facilities, onAction, onWageChange, onAssignFacility, actionText, isActionLoading, foodPrice = 5, hasFoodSubsidy = false }: WormCardProps) {
   const avatarColor = '#' + worm.id.slice(0, 6);
   const level = worm.level || 1;
   const xp = worm.xp || 0;
@@ -173,6 +175,14 @@ export default function WormCard({ worm, facilities, onAction, onWageChange, onA
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginTop: '3px', background: '#f1f5f9', padding: '3px 6px', borderRadius: '4px' }}>
               <span style={{ color: '#047857', fontWeight: 'bold' }}>💵 Зарплата: {actualWagePerMin} Dirt/хв</span>
               <span style={{ color: actualWagePerMin >= expectedWage ? '#16a34a' : '#dc2626', fontWeight: 'bold' }}>🎯 Потрібно: {expectedWage} Dirt/хв</span>
+            </div>
+
+            {/* Прожитковий мінімум */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.70rem', marginTop: '3px', background: '#fef2f2', padding: '3px 6px', borderRadius: '4px', border: '1px solid #fecaca' }}>
+              <span style={{ color: '#991b1b', fontWeight: 'bold' }}>🍞 Прожитковий мінімум:</span>
+              <span style={{ color: '#b91c1c', fontWeight: 'bold' }}>
+                {hasFoodSubsidy ? Math.round(foodPrice * 0.5 * 100) / 100 : foodPrice} Dirt / порція {hasFoodSubsidy && "(Субсидія 50%)"}
+              </span>
             </div>
 
             {onWageChange && (
